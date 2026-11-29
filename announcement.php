@@ -5,7 +5,7 @@ $categories = ['Disaster advisory', 'Evacuation instructions', 'Emergency announ
 $adding = ($_GET['action'] ?? '') === 'add';
 $withdrawing = ($_GET['action'] ?? '') === 'withdraw' && isset($_GET['id']);
 $managing = $adding || isset($_GET['id']);
-$notice = ['title' => '', 'category' => $categories[0], 'message' => '', 'status' => 'Draft', 'show_on_login' => false];
+$notice = ['title' => '', 'category' => $categories[0], 'message' => '', 'status' => 'Draft'];
 $id = filter_input(INPUT_GET, 'id', FILTER_VALIDATE_INT);
 if (isset($_GET['id'])) {
     $query = $pdo->prepare('SELECT * FROM announcements WHERE id = ?');
@@ -25,7 +25,7 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
     }
     $action = posted('action');
     if ($action === 'withdraw' && $id) {
-        $query = $pdo->prepare("UPDATE announcements SET status = 'Withdrawn', show_on_login = 0, revision=revision+1 WHERE id = ? AND revision=? AND status = 'Published'");
+        $query = $pdo->prepare("UPDATE announcements SET status = 'Withdrawn', revision=revision+1 WHERE id = ? AND revision=? AND status = 'Published'");
         $query->execute([$id, posted('revision')]);
         if (!$query->rowCount()) {
             $_SESSION['announcement_conflict'] = 'This notice changed. Review the latest version before trying again.';
@@ -37,16 +37,15 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
     $notice['title'] = trim(posted('title'));
     $notice['message'] = trim(posted('message'));
     $notice['category'] = posted('category');
-    $notice['show_on_login'] = posted('show_on_login') === 'yes';
     if ($notice['title'] === '' || mb_strlen($notice['title']) > 150 || $notice['message'] === '' || mb_strlen($notice['message']) > 3000) {
         $error = 'Enter a title of up to 150 characters and a message of up to 3,000 characters.';
     } elseif (!in_array($notice['category'], $categories, true) || !in_array($action, ['save', 'publish'], true)) {
         $error = 'Choose a listed category and action.';
     } else {
         $status = $action === 'publish' ? 'Published' : $notice['status'];
-        $values = [$notice['title'], $notice['category'], $notice['message'], (int)$notice['show_on_login']];
+        $values = [$notice['title'], $notice['category'], $notice['message']];
         if ($id) {
-            $query = $pdo->prepare("UPDATE announcements SET title=?, category=?, message=?, show_on_login=?,
+            $query = $pdo->prepare("UPDATE announcements SET title=?, category=?, message=?,
                 published_at=CASE WHEN status <> 'Published' AND ? = 'Published' THEN NOW() ELSE published_at END,
                 status=?, revision=revision+1 WHERE id=? AND revision=?");
             $values[] = $status;
@@ -54,8 +53,8 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
             $values[] = $id;
             $values[] = (int)posted('revision');
         } else {
-            $query = $pdo->prepare("INSERT INTO announcements (title,category,message,show_on_login,status,published_at)
-                VALUES (?,?,?,?,?,CASE WHEN ? = 'Published' THEN NOW() ELSE NULL END)");
+            $query = $pdo->prepare("INSERT INTO announcements (title,category,message,status,published_at)
+                VALUES (?,?,?,?,CASE WHEN ? = 'Published' THEN NOW() ELSE NULL END)");
             $values[] = $status;
             $values[] = $status;
         }
@@ -115,10 +114,7 @@ require __DIR__ . '/includes/header.php';
     <label class="d-block mb-2">Message
         <textarea class="form-control" name="message" rows="4" maxlength="3000" required><?= h($notice['message']) ?></textarea>
     </label>
-    <label class="d-block mb-3">
-        <input type="checkbox" name="show_on_login" value="yes" <?= $notice['show_on_login'] ? 'checked' : '' ?>>
-        Also show on login page when published
-    </label>
+    <p>The latest published announcement appears on the public sign-in page.</p>
     <button class="btn btn-primary" name="action" value="save"><?= $id ? 'Save changes' : 'Save draft' ?></button>
     <?php if ($notice['status'] !== 'Published'): ?>
         <button class="btn btn-outline-primary" name="action" value="publish">Publish announcement</button>
@@ -136,7 +132,7 @@ $query = $pdo->prepare("SELECT COUNT(*) FROM announcements WHERE title LIKE ? ES
 $query->execute([$term]);
 $total = (int)$query->fetchColumn();
 [$page, $offset, $pages] = pageWindow($total, (int)filter_input(INPUT_GET, 'page', FILTER_VALIDATE_INT));
-$rows = $pdo->prepare("SELECT id,title,status,show_on_login FROM announcements WHERE title LIKE ? ESCAPE '!' ORDER BY id DESC LIMIT 10 OFFSET $offset");
+$rows = $pdo->prepare("SELECT id,title,status FROM announcements WHERE title LIKE ? ESCAPE '!' ORDER BY id DESC LIMIT 10 OFFSET $offset");
 $rows->execute([$term]);
 ?>
 <form method="get" class="filter-panel"><label>Search titles <input class="form-control" name="q" value="<?= h($search) ?>"></label> <button class="btn btn-outline-secondary">Search</button></form>
@@ -144,7 +140,6 @@ $rows->execute([$term]);
 <?php foreach ($rows as $row): ?>
     <div class="dashboard-row content-card p-3">
         <p class="mb-0"><?= h($row['title']) ?> · <span class="status-badge status-<?= strtolower(h($row['status'])) ?>"><?= h($row['status']) ?></span>
-            <?= $row['status'] === 'Published' && $row['show_on_login'] ? '· Public login page' : '' ?>
         </p>
         <a class="btn btn-outline-secondary" href="?id=<?= (int)$row['id'] ?>">Edit</a>
     </div>

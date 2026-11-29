@@ -132,7 +132,7 @@ document.querySelectorAll(".location-picker").forEach((root) => {
     const availability = root.querySelector("[data-picker-availability]");
     if (typeof L === "undefined" && availability)
         availability.textContent =
-            "Map files could not load. Refresh the page or type the location and coordinates manually.";
+            "Map files could not load. Refresh the page or enter the written address.";
     if (typeof L !== "undefined") {
         map = L.map(el, { minZoom: Number(el.dataset.minZoom || 14) }).setView(
             [Number(el.dataset.lat), Number(el.dataset.lng)],
@@ -146,7 +146,7 @@ document.querySelectorAll(".location-picker").forEach((root) => {
             attribution:
                 '&copy; <a href="https://www.openstreetmap.org/copyright">OpenStreetMap</a> contributors',
         })
-            .on("tileerror", () => (status.textContent = "Tiles unavailable. Manual coordinates still work."))
+            .on("tileerror", () => (status.textContent = "Tiles unavailable. You can still enter the address."))
             .addTo(map);
         map.on("click", (e) => {
             request++;
@@ -187,7 +187,7 @@ document.querySelectorAll(".location-picker").forEach((root) => {
             return;
         }
         if (!insideAtok(a, b, boundary)) {
-            status.textContent = "Outside the approximate Atok boundary. Correct the coordinates or clear the pin.";
+            status.textContent = "Outside the approximate Atok boundary. Choose another point or clear the pin.";
             return;
         }
         if (map) {
@@ -239,7 +239,7 @@ document.querySelectorAll(".location-picker").forEach((root) => {
         cancelAddress();
         if (addressStatus) addressStatus.textContent = "";
         if (!navigator.geolocation) {
-            status.textContent = "Current location unavailable. Click the map or enter coordinates.";
+            status.textContent = "Current location unavailable. Click the map or enter the written address.";
             return;
         }
         const current = ++request;
@@ -268,7 +268,7 @@ document.querySelectorAll(".location-picker").forEach((root) => {
                         1: "Location permission denied.",
                         2: "Location unavailable.",
                         3: "Location request timed out.",
-                    }[e.code] || "Location failed.") + " Click the map or enter coordinates.";
+                    }[e.code] || "Location failed.") + " Click the map or enter the written address.";
             },
             { timeout: 10000, maximumAge: 0, enableHighAccuracy: true },
         );
