@@ -200,7 +200,7 @@ CREATE TABLE relief_points (
 CREATE TABLE relief_distributions (
     id INT UNSIGNED AUTO_INCREMENT PRIMARY KEY,
     household_id INT UNSIGNED NOT NULL,
-    point_id INT UNSIGNED NOT NULL,
+    point_id INT UNSIGNED NULL,
     receiver VARCHAR(100) NOT NULL,
     staff_id INT UNSIGNED NOT NULL,
     distributed_at TIMESTAMP NOT NULL DEFAULT CURRENT_TIMESTAMP,

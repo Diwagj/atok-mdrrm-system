@@ -38,7 +38,18 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
             if (posted('confirm') !== 'yes') {
                 throw new DomainException('Confirm permanent deletion first.');
             }
-            $query = $pdo->prepare('DELETE FROM response_teams WHERE id=?');
+            $query = $pdo->prepare("SELECT i.status FROM incidents i WHERE i.id IN (
+                SELECT incident_id FROM incident_assignments WHERE team_id=?
+                UNION SELECT incident_id FROM response_actions WHERE team_id=?
+            ) FOR UPDATE");
+            $query->execute([$id, $id]);
+            $statuses = $query->fetchAll(PDO::FETCH_COLUMN);
+            if (array_diff($statuses, ['Resolved', 'Rejected'])) {
+                throw new DomainException('Resolve or reject all linked incidents before removing this team.');
+            }
+            $query = $statuses
+                ? $pdo->prepare('UPDATE response_teams SET active=0 WHERE id=?')
+                : $pdo->prepare('DELETE FROM response_teams WHERE id=?');
             $query->execute([$id]);
         } elseif (posted('action') === 'save') {
             $team['name'] = trim(posted('name'));
@@ -100,10 +111,10 @@ require __DIR__ . '/includes/header.php';
 <?php if ($deleting): ?>
     <section class="form-panel col-md-7">
         <h2>Confirm team deletion</h2>
-        <p>Delete <strong><?= h($team['name']) ?></strong>? Teams with incident history cannot be deleted.</p>
+        <p>Delete <strong><?= h($team['name']) ?></strong>? Unused teams are permanently deleted. Teams with only resolved or rejected incidents are retired from dispatch and kept in history.</p>
         <form method="post">
             <?= csrfField() ?>
-            <label class="d-block mb-3"><input type="checkbox" name="confirm" value="yes" required> I confirm deletion of this unused team.</label>
+            <label class="d-block mb-3"><input type="checkbox" name="confirm" value="yes" required> I confirm removal of this team from dispatch.</label>
             <button class="btn btn-danger" name="action" value="delete">Delete team</button>
             <a class="btn btn-outline-secondary" href="?id=<?= (int)$id ?>">Cancel</a>
         </form>

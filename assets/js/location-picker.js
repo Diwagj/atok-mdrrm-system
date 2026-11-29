@@ -117,7 +117,7 @@ document.querySelectorAll('.location-picker').forEach((root) => {
                     }
                     if (version !== addressVersion || address.value !== previousText) return;
                     address.value = label;
-                    addressStatus.textContent = 'Address suggested; please confirm.';
+                    addressStatus.textContent = ['centers', 'walkins', 'relief_locations'].includes(root.dataset.kind) ? '' : 'Address suggested; please confirm.';
                 } catch (error) {
                     if (version === addressVersion) {
                         addressStatus.textContent =
@@ -250,7 +250,7 @@ document.querySelectorAll('.location-picker').forEach((root) => {
 
         if (addressStatus)
             addressStatus.textContent =
-                root.dataset.kind === 'households' ? 'Pin selected.' : 'Pin selected. Address lookup is optional; choose Suggest address only if you want to send these coordinates to Photon.';
+                root.dataset.kind !== 'incidents' ? 'Pin selected.' : 'Pin selected. Address lookup is optional; choose Suggest address only if you want to send these coordinates to Photon.';
     }
     [lat, lng].forEach((input) =>
         input.addEventListener('input', () => {

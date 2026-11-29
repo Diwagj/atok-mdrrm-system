@@ -187,7 +187,7 @@ require __DIR__ . '/../includes/header.php';
     </section>
 <?php else: ?>
     <h2 id="center-form"><?= $editing ? 'Edit center' : 'Add center' ?></h2>
-    <form method="post" class="col-md-8 form-panel workflow-form">
+    <form method="post" class="w-100 form-panel workflow-form">
         <?= csrfField() ?>
         <label class="d-block mb-2">Center name<input name="name" class="form-control" required maxlength="100" value="<?= h($form['name']) ?>"></label>
         <label class="d-block mb-2">Barangay<select name="barangay" class="form-select" required>

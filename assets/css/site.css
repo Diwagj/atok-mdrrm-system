@@ -1381,7 +1381,8 @@ main [role='alert'] {
 }
 
 .walkin-register-form {
-    max-width: 64rem;
+    width: 100%;
+    max-width: 100%;
 }
 
 .walkin-register-form > .row {

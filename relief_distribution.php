@@ -11,7 +11,7 @@ $pointId = posted('point');
 $receiver = trim(posted('receiver'));
 $quantities = $_POST['quantities'] ?? [];
 $editPoint = filter_input(INPUT_GET, 'edit_point', FILTER_VALIDATE_INT);
-$addingPoint = ($_GET['action'] ?? '') === 'point' || isset($_GET['edit_point']);
+$addingPoint = in_array($_GET['action'] ?? '', ['point','new_point'], true) || isset($_GET['edit_point']);
 $distributing = ($_GET['action'] ?? '') === 'distribute';
 $pointForm = ['name' => '', 'address' => '', 'barangay' => '', 'active' => 1];
 
@@ -87,11 +87,11 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
 
         if (
             !ctype_digit($household) ||
-            !ctype_digit($pointId) ||
+            ($pointId !== '' && !ctype_digit($pointId)) ||
             $receiver === '' ||
             mb_strlen($receiver) > 100
         ) {
-            throw new DomainException('Choose a household and relief point, and enter the actual receiver.');
+            throw new DomainException('Choose a household and enter the actual receiver.');
         }
         $lines = [];
 
@@ -125,16 +125,17 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
         ) {
             throw new DomainException('Select a registered affected household.');
         }
-        $query = $pdo->prepare('SELECT id FROM relief_points WHERE id=? AND active=1 FOR UPDATE');
-        $query->execute([$pointId]);
-
-        if (!$query->fetchColumn()) {
-            throw new DomainException('Choose an active distribution point.');
+        if ($pointId !== '') {
+            $query = $pdo->prepare('SELECT id FROM relief_points WHERE id=? AND active=1 FOR UPDATE');
+            $query->execute([$pointId]);
+            if (!$query->fetchColumn()) {
+                throw new DomainException('Choose an active distribution point.');
+            }
         }
         $query = $pdo->prepare(
             'INSERT INTO relief_distributions(household_id,point_id,receiver,staff_id,submission_key,barangay_at_issue) VALUES(?,?,?,?,?,?)'
         );
-        $query->execute([$household, $pointId, $receiver, $user['id'], $key, $recipient['barangay']]);
+        $query->execute([$household, $pointId === '' ? null : $pointId, $receiver, $user['id'], $key, $recipient['barangay']]);
         $distribution = $pdo->lastInsertId();
         $stock = $pdo->prepare('SELECT name,balance FROM relief_goods WHERE id=? FOR UPDATE');
         $deduct = $pdo->prepare('UPDATE relief_goods SET balance=balance-? WHERE id=?');
@@ -175,7 +176,7 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
 $historySql = 'SELECT d.id,d.distributed_at,d.receiver,d.barangay_at_issue,h.barangay,h.address,m.full_name AS representative,p.name AS point_name,a.full_name AS encoder
     FROM relief_distributions d JOIN households h ON h.id=d.household_id
     LEFT JOIN household_representatives r ON r.household_id=h.id LEFT JOIN household_members m ON m.id=r.member_id
-    JOIN relief_points p ON p.id=d.point_id JOIN accounts a ON a.id=d.staff_id';
+    LEFT JOIN relief_points p ON p.id=d.point_id JOIN accounts a ON a.id=d.staff_id';
 $receipt = null;
 
 if (isset($_GET['receipt'])) {
@@ -195,37 +196,41 @@ require __DIR__ . '/includes/header.php';
 ?>
 <h1>Relief distribution</h1>
 <?php if ($receipt): ?>
-    <h2 class="h4">Distribution receipt</h2>
+    <section class="content-card p-3 mb-3"><h2 class="h4">Distribution receipt</h2>
     <p>Barangay at issue: <?= h($receipt['barangay_at_issue'] ?? 'Unconfirmed (older record)') ?></p>
     <p>Current household: <?= h(($receipt['representative'] ?? 'Representative not selected').' · '.$receipt['barangay'].' · '.$receipt['address']) ?></p>
-    <p>Received by <?= h($receipt['receiver']) ?> at <?= h($receipt['point_name']) ?>.</p>
+    <p>Received by <?= h($receipt['receiver']) ?> at <?= h($receipt['point_name'] ?? 'No point recorded') ?>.</p>
     <p>Recorded <?= h($receipt['distributed_at'].' · '.$receipt['encoder']) ?></p>
-    <ul>
+    <table class="table"><thead><tr><th>Relief good</th><th>Quantity issued</th></tr></thead><tbody>
         <?php
         $query = $pdo->prepare('SELECT g.name,g.unit,i.quantity FROM distribution_items i JOIN relief_goods g ON g.id=i.good_id WHERE i.distribution_id=? ORDER BY g.name,g.unit');
         $query->execute([$receipt['id']]);
 
         foreach ($query as $line): ?>
-        <li><?= h($line['name'].' · '.$line['quantity'].' '.$line['unit']) ?></li>
+        <tr><td><?= h($line['name']) ?></td><td><?= h($line['quantity'].' '.$line['unit']) ?></td></tr>
     <?php endforeach; ?>
-</ul>
+</tbody></table>
+</section>
 <a class="btn btn-outline-secondary" href="relief_distribution.php">Return to distributions</a>
 <?php elseif ($addingPoint): ?>
 <?php if ($error): ?><p role="alert"><?= h($error) ?></p><?php endif; ?>
 <a class="btn btn-outline-secondary mb-3" href="relief_distribution.php">Return to distributions</a>
+<?php if (!$editPoint && ($_GET['action'] ?? '') === 'point'): ?>
 <section class="content-card p-3 p-md-4 mb-4">
     <h2 class="h4">Relief points</h2>
-    <ul>
+    <a class="btn btn-primary" href="?action=new_point">Add relief point</a>
+    <ul class="list-group mt-3">
         <?php foreach ($pdo->query('SELECT id,name,barangay,active FROM relief_points ORDER BY barangay,name') as $listed): ?>
-            <li><a href="?edit_point=<?= (int)$listed['id'] ?>"><?= h($listed['name'].' · '.$listed['barangay']) ?></a>
+            <li class="list-group-item"><a href="?edit_point=<?= (int)$listed['id'] ?>"><?= h($listed['name'].' · '.$listed['barangay']) ?></a>
                 <?= $listed['active'] ? '· Active' : '· Inactive' ?>
             </li>
         <?php endforeach; ?>
     </ul>
 </section>
-<section class="form-panel col-md-8">
+<?php else: ?>
+<section class="form-panel w-100">
     <h2 class="h4"><?= $editPoint ? 'Edit relief point' : 'Add relief point' ?></h2>
-    <form method="post" action="?action=point<?= $editPoint ? '&amp;edit_point='.(int)$editPoint : '' ?>" class="workflow-form">
+    <form method="post" action="?action=new_point<?= $editPoint ? '&amp;edit_point='.(int)$editPoint : '' ?>" class="workflow-form">
         <?= csrfField() ?>
         <label class="d-block">Point name<input class="form-control" name="name" required maxlength="100" value="<?= h($pointForm['name']) ?>"></label>
         <label class="d-block">Barangay<select class="form-select" name="barangay" required><option value="">Choose barangay</option>
@@ -237,11 +242,12 @@ require __DIR__ . '/includes/header.php';
 
             require __DIR__ . '/map/picker.php';
             ?>
-        <label class="d-block mb-2"><input type="checkbox" name="inactive" value="yes" <?= $pointForm['active'] ? '' : 'checked' ?>> Inactive (closed for distribution)</label>
+        <?php if ($editPoint): ?><label class="d-block mb-2"><input type="checkbox" name="inactive" value="yes" <?= $pointForm['active'] ? '' : 'checked' ?>> Inactive (closed for distribution)</label><?php endif; ?>
         <button class="btn btn-primary" name="action" value="add_point">Save relief point</button>
         <a class="btn btn-outline-secondary" href="relief_distribution.php">Cancel</a>
     </form>
 </section>
+<?php endif; ?>
 <?php elseif ($distributing): ?>
 <?php if ($error): ?><p role="alert"><?= h($error) ?></p><?php endif; ?>
 <p><a class="btn btn-outline-secondary" href="relief_distribution.php">Cancel</a></p>
@@ -262,9 +268,28 @@ require __DIR__ . '/includes/header.php';
             <?php endforeach; ?>
     </select></label>
     <p class="form-text">New households appear here. Relief can be recorded only for households classified as Affected or Monitored and affected in the <a href="households/index.php">household registry</a>.</p>
-    <label class="d-block mb-2">Actual receiving representative<input class="form-control" name="receiver" required maxlength="100" value="<?= h($receiver) ?>"></label>
-    <label class="d-block mb-3">Relief point<select class="form-select" name="point" required>
-            <option value="">Choose relief point</option>
+    <label class="d-block mb-2">Actual receiving representative<input class="form-control" name="receiver" list="receiver-names" required maxlength="100" value="<?= h($receiver) ?>"></label>
+    <datalist id="receiver-names"></datalist>
+    <script>
+        const householdSelect = document.querySelector('select[name="household"]');
+        const receiverNames = document.getElementById('receiver-names');
+        const members = <?= json_encode($pdo->query('SELECT household_id,full_name FROM household_members WHERE active=1 ORDER BY full_name')->fetchAll(), JSON_HEX_TAG) ?>;
+        function listReceivers() {
+            receiverNames.replaceChildren();
+            for (const member of members) {
+                if (String(member.household_id) === householdSelect.value) {
+                    receiverNames.append(new Option(member.full_name));
+                }
+            }
+        }
+        householdSelect.addEventListener('change', () => {
+            householdSelect.form.elements.receiver.value = '';
+            listReceivers();
+        });
+        listReceivers();
+    </script>
+    <label class="d-block mb-3">Relief point (optional)<select class="form-select" name="point">
+            <option value="">No point recorded</option>
             <?php foreach ($pdo->query('SELECT * FROM relief_points WHERE active=1 ORDER BY barangay,name') as $row): ?>
                 <option value="<?= (int)$row['id'] ?>" <?= $pointId === (string)$row['id'] ? 'selected' : '' ?>><?= h($row['name'].' · '.$row['barangay'].' · '.$row['address']) ?></option>
             <?php endforeach; ?>
@@ -291,7 +316,7 @@ require __DIR__ . '/includes/header.php';
     $search = is_string($_GET['q'] ?? null) ? trim($_GET['q']) : '';
     $term = searchPattern($search);
     $filter = " WHERE d.receiver LIKE ? ESCAPE '!' OR p.name LIKE ? ESCAPE '!'";
-    $query = $pdo->prepare('SELECT COUNT(*) FROM relief_distributions d JOIN relief_points p ON p.id=d.point_id' . $filter);
+    $query = $pdo->prepare('SELECT COUNT(*) FROM relief_distributions d LEFT JOIN relief_points p ON p.id=d.point_id' . $filter);
     $query->execute([$term,$term]);
     $total = (int)$query->fetchColumn();
     [$page, $offset, $pages] = pageWindow($total, (int)filter_input(INPUT_GET, 'page', FILTER_VALIDATE_INT));
@@ -307,7 +332,7 @@ require __DIR__ . '/includes/header.php';
                     <td><?= h($entry['distributed_at']) ?></td>
                     <td><?= h(($entry['representative'] ?? 'Representative not selected').' · '.($entry['barangay_at_issue'] ?? 'Unconfirmed')) ?></td>
                     <td><?= h($entry['receiver']) ?></td>
-                    <td><?= h($entry['point_name']) ?></td>
+                    <td><?= h($entry['point_name'] ?? 'No point recorded') ?></td>
                     <td><a class="btn btn-outline-secondary btn-sm" href="?receipt=<?= (int)$entry['id'] ?>">View receipt</a></td>
                 </tr>
         <?php endforeach; ?></tbody>

@@ -81,9 +81,9 @@ if (!$error) {
         GROUP BY g.id ORDER BY g.name,g.unit");
     $query->execute([...$goodsArgs, $area, $area]);
     $goods = $query->fetchAll();
-    $query = $pdo->prepare("SELECT p.name,d.barangay_at_issue AS barangay,
+    $query = $pdo->prepare("SELECT COALESCE(p.name,'No point recorded') AS name,d.barangay_at_issue AS barangay,
             COUNT(*) AS receipts,COUNT(DISTINCT d.household_id) AS households
-        FROM relief_distributions d JOIN relief_points p ON p.id=d.point_id
+        FROM relief_distributions d LEFT JOIN relief_points p ON p.id=d.point_id
         WHERE $goodsRange AND (?='' OR d.barangay_at_issue=?)
         GROUP BY p.id,p.name,d.barangay_at_issue ORDER BY p.name,barangay");
     $query->execute([...$goodsArgs, $area, $area]);

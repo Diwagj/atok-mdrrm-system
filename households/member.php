@@ -55,16 +55,27 @@ if ($saving) {
             $error = 'Remove the representative assignment before deleting this member.';
         } elseif (posted('confirm_delete') !== 'yes') {
             $error = 'Confirm permanent deletion first.';
+        } elseif ($member['account_id'] && posted('confirmed_account') !== (string)$member['account_id']) {
+            $error = 'Review and confirm deletion of the enrolled account first.';
         } else {
             try {
+                if ($member['account_id']) {
+                    $query = $pdo->prepare('DELETE FROM resident_enrollments WHERE member_id=? AND account_id=?');
+                    $query->execute([$member['id'], $member['account_id']]);
+                    $query = $pdo->prepare("DELETE FROM accounts WHERE id=? AND role='resident'");
+                    $query->execute([$member['account_id']]);
+                    if ($query->rowCount() !== 1) {
+                        throw new PDOException('Resident account could not be removed.');
+                    }
+                }
                 $query = $pdo->prepare('DELETE FROM household_members WHERE household_id=? AND id=?');
                 $query->execute([$id, $member['id']]);
                 $pdo->commit();
-                $_SESSION['notice'] = 'Household member deleted.';
+                $_SESSION['notice'] = $member['account_id'] ? 'Member and resident account deleted.' : 'Household member deleted.';
                 go('households/view.php?id=' . $id);
             } catch (PDOException $exception) {
                 $error = $exception->getCode() === '23000'
-                    ? 'This member has a linked enrollment or evacuation stay. Keep the record for history.'
+                    ? 'Deletion blocked by linked operational history, such as an incident report or evacuation stay. The member and any enrolled account were kept.'
                     : 'The member could not be deleted. Please try again.';
             }
         }
@@ -205,6 +216,8 @@ require __DIR__ . '/../includes/header.php';
 <?php if ($editing && !empty($member['account_id'])): ?>
     <p class="household-guidance">Deactivating this member also deactivates their linked sign-in account. Their past stays and distributions remain on record. Reactivating the member does not reactivate account access.</p>
 <?php endif; ?>
+<div class="row g-3"><div class="<?= $editing && $member['account_id'] ? 'col-lg-6' : 'col-12' ?>">
+<h2 class="h5">Member information</h2>
 <form method="post" class="household-member-form form-panel workflow-form">
     <?= csrfField() ?>
     <label class="d-block mb-2">Full name<input class="form-control" name="name" maxlength="100" required value="<?= h($member['full_name']) ?>"></label>
@@ -229,12 +242,16 @@ require __DIR__ . '/../includes/header.php';
             <p>Removing the assignment keeps this member in the household.</p>
             <button class="btn btn-outline-secondary" name="action" value="clear_representative">Remove representative</button>
         <?php else: ?>
-            <label class="d-block mb-2"><input type="checkbox" name="confirm_delete" value="yes" required> Permanently delete <?= h($member['full_name']) ?> from this household.</label>
+            <label class="d-block mb-2"><input type="checkbox" name="confirm_delete" value="yes" required> Permanently delete <?= h($member['full_name']) ?> from this household.<?php if ($member['account_id']): ?> This also permanently deletes their enrolled account (<?= h($member['email']) ?>) and ends sign-in access.<?php endif; ?></label>
+            <?php if ($member['account_id']): ?>
+                <input type="hidden" name="confirmed_account" value="<?= (int)$member['account_id'] ?>">
+            <?php endif; ?>
             <button class="btn btn-outline-danger" name="action" value="delete_member">Delete member</button>
         <?php endif; ?>
     </form>
 <?php endif; ?>
 <?php if ($editing && !empty($member['account_id'])): ?>
+    </div><div class="col-lg-6">
     <section class="household-password-reset form-panel" aria-labelledby="password-reset-heading">
         <h2 class="h5" id="password-reset-heading">Resident password help</h2>
         <?php if (empty($member['account_active']) && !empty($member['active'])): ?>
@@ -256,4 +273,5 @@ require __DIR__ . '/../includes/header.php';
         <?php endif; ?>
     </section>
 <?php endif; ?>
+</div></div>
 <?php require __DIR__ . '/../includes/footer.php'; ?>
