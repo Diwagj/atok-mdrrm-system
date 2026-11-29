@@ -343,7 +343,13 @@ require __DIR__ . '/../includes/header.php';
                         <td><strong><?= h($stay['person']) ?></strong></td>
                         <td class="log-time"><?= h($stay['arrived_at']) ?></td>
                         <td class="log-time"><?= h($stay['left_at'] ?? 'Currently staying') ?></td>
-                        <td><a class="btn btn-outline-secondary btn-sm" href="?id=<?= $id ?>&amp;stay_pdf=<?= (int)$stay['id'] ?>">Print PDF</a> <?php if (!$stay['left_at']): ?>
+                        <td><form method="post" action="../history_copies.php" class="d-inline">
+            <?= csrfField() ?>
+            <input type="hidden" name="kind" value="stay">
+            <input type="hidden" name="id" value="<?= (int)$stay['id'] ?>">
+            <button class="btn btn-outline-secondary btn-sm" name="action" value="save">Archive PDF copy</button>
+        </form>
+        <a class="btn btn-outline-secondary btn-sm" href="?id=<?= $id ?>&amp;stay_pdf=<?= (int)$stay['id'] ?>">Print PDF</a> <?php if (!$stay['left_at']): ?>
                                 <form method="post" class="m-0">
                                     <?= csrfField() ?>
                                     <input type="hidden" name="stay" value="<?= (int)$stay['id'] ?>">

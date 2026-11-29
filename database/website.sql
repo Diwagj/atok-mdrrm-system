@@ -19,6 +19,15 @@ CREATE TABLE accounts (
     session_version INT UNSIGNED NOT NULL DEFAULT 1
 ) ENGINE=InnoDB;
 
+CREATE TABLE IF NOT EXISTS history_copies (
+    id INT UNSIGNED AUTO_INCREMENT PRIMARY KEY,
+    title VARCHAR(140) NOT NULL,
+    saved_at DATETIME NOT NULL DEFAULT CURRENT_TIMESTAMP,
+    saved_by INT UNSIGNED NOT NULL,
+    document MEDIUMBLOB NOT NULL,
+    FOREIGN KEY (saved_by) REFERENCES accounts(id)
+) ENGINE=InnoDB;
+
 CREATE TABLE login_attempts (
     attempt_key CHAR(64) PRIMARY KEY,
     failed_attempts TINYINT UNSIGNED NOT NULL,
