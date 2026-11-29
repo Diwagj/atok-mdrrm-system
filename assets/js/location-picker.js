@@ -10,8 +10,8 @@ document.querySelectorAll('.location-picker').forEach((root) => {
     const boundary = JSON.parse(el.dataset.boundary);
     const form = root.closest('form');
     const address = form.querySelector('[name="location"], [name="address"]');
-    const addressStatus = root.querySelector('[data-address-status]');
-    const suggestButton = root.querySelector('[data-suggest-address]');
+    const addressStatus = form.querySelector('[data-address-status]');
+    const suggestButton = form.querySelector('[data-suggest-address]');
     let addressTimer = null;
     let addressRequest = null;
     let addressVersion = 0;
@@ -262,7 +262,7 @@ document.querySelectorAll('.location-picker').forEach((root) => {
             show();
         }),
     );
-    root.querySelector('[data-clear]').addEventListener('click', () => {
+    form.querySelector('[data-clear]').addEventListener('click', () => {
         request++;
         cancelAddress();
 

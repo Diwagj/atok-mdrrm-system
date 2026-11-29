@@ -99,7 +99,7 @@ require __DIR__ . '/../includes/header.php';
     <?= csrfField() ?>
     <div class="d-grid gap-3 align-content-start">
         <section class="form-section">
-            <h2>Household address and map</h2>
+            <h2>Household address</h2>
             <label class="d-block mb-3">Barangay
                 <select class="form-select" name="barangay" required>
                     <option value="">Choose</option>
@@ -114,6 +114,11 @@ require __DIR__ . '/../includes/header.php';
                     <input class="form-control" name="address" maxlength="255" value="<?= h($form['address']) ?>" aria-describedby="household-address-help" required>
                 </label>
                 <p class="small" id="household-address-help">Enter an address or landmark. You can also mark it on the map.</p>
+                <div class="d-flex flex-wrap gap-2">
+                    <button type="button" class="btn btn-outline-secondary" data-suggest-address disabled>Suggest address</button>
+                    <button type="button" class="btn btn-outline-secondary" data-clear>Clear pin</button>
+                </div>
+                <p data-address-status role="status" class="small"></p>
             </fieldset>
         </section>
         <section class="form-section">

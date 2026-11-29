@@ -11,19 +11,19 @@ $assetBase = h(rtrim($baseUrl, '/'));
 $addressField = $pickerKind === 'incidents' ? 'location' : 'address';
 ?>
 <fieldset class="location-picker mb-3" data-kind="<?= h($pickerKind) ?>" data-type="<?= h($point['incident_type'] ?? '') ?>" data-address-url="https://photon.komoot.io/reverse">
-    <legend><?= $pickerKind === 'households' ? 'Map' : 'Location' ?></legend>
+    <legend<?= $pickerKind === 'households' ? ' class="visually-hidden"' : '' ?>><?= $pickerKind === 'households' ? 'Map' : 'Location' ?></legend>
     <div class="row g-3">
-        <div class="col-md-5">
+        <div class="<?= $pickerKind === 'households' ? 'd-none' : 'col-md-5' ?>">
             <?php if ($pickerKind !== 'households'): ?>
                 <label class="d-block mb-2">Written address or nearby landmark
                     <input class="form-control" name="<?= h($addressField) ?>" maxlength="255" value="<?= h($point[$addressField] ?? '') ?>" required />
                 </label>
                 <p class="small">Enter an address or landmark. You can also mark it on the map.</p>
+                <button type="button" class="btn btn-outline-secondary mb-2" data-suggest-address disabled>Suggest address from selected pin</button>
+                <small class="d-block">Suggest address sends the selected point to Photon.</small>
+                <p data-address-status role="status" class="small"></p>
+                <button type="button" class="btn btn-outline-secondary" data-clear>Clear pin</button>
             <?php endif; ?>
-            <button type="button" class="btn btn-outline-secondary mb-2" data-suggest-address disabled>Suggest address from selected pin</button>
-            <?php if ($pickerKind !== 'households'): ?><small class="d-block">Suggest address sends the selected point to Photon.</small><?php endif; ?>
-            <p data-address-status role="status" class="small"></p>
-            <button type="button" class="btn btn-outline-secondary" data-clear>Clear pin</button>
             <?php if (in_array($pickerKind, ['incidents', 'households'], true)): ?>
                 <input type="hidden" data-coordinate="latitude" name="latitude" value="<?= h($point['latitude'] ?? '') ?>">
                 <input type="hidden" data-coordinate="longitude" name="longitude" value="<?= h($point['longitude'] ?? '') ?>">
@@ -56,4 +56,4 @@ $addressField = $pickerKind === 'incidents' ? 'location' : 'address';
 <link rel="stylesheet" href="<?= $assetBase ?>/assets/vendor/leaflet/leaflet.css">
 <script src="<?= $assetBase ?>/assets/vendor/leaflet/leaflet.js"></script>
 <script src="<?= $assetBase ?>/assets/js/map.js?v=4"></script>
-<script src="<?= $assetBase ?>/assets/js/location-picker.js?v=4" defer></script>
+<script src="<?= $assetBase ?>/assets/js/location-picker.js?v=5" defer></script>
