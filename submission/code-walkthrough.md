@@ -4,7 +4,7 @@ The URL opens a PHP page directly. The page checks the session, validates submit
 
 | Presenter | Open this code | Follow the data and show the result |
 |---|---|---|
-| 1 · Client and database | config.php, database/presentation.sql | The configured database selects the dataset. Follow one household ID into member, representative and distribution rows. |
+| 1 · Client and database | config.php, database/website.sql | The configured database selects the local test dataset. Follow one synthetic household ID into member, representative and distribution rows. |
 | 2 · Registry | households/form.php, households/member.php, households/enroll.php | An address and registry reason create the household. Selecting an active member establishes its representative. Staff verification links a member to one resident account. |
 | 3 · Resident intake | index.php, includes/session.php, incidents/add.php, incidents/image.php | Login checks the password hash. The incident form takes ownership from the session and contact details from the submitted form. Image and incident are saved together. |
 | 4 · Response | response_teams.php, incidents/view.php | Verify and assign writes the assignment and action. Completing the last outstanding assignment updates the incident and adds a dated remark. |

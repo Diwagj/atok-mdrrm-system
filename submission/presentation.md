@@ -1,6 +1,6 @@
 # Nine-member live demonstration
 
-30 minutes including live actions. Q&A follows. Open the classroom database, staff and resident sessions in separate browser profiles, and a signed-out window. Start the timer at slide 1.
+30 minutes including live actions. Q&A follows. Import database/website.sql into a fresh local MySQL database and sign in using the demo staff credentials in README.md. For resident workflows, enroll one of the synthetic household members and sign in with the issued resident account. Use separate browser profiles and keep a signed-out window available.
 
 ## ATOK MDRRM SYSTEM  /  MEMBER 1 · 00:00–00:35 — Atok MDRRM System for Atok
 
@@ -16,15 +16,15 @@ The staff emphasized the dashboard and asked for weather information and printab
 
 ## ATOK MDRRM SYSTEM  /  MEMBER 1 · 02:00–04:00 — Read the fictional database records
 
-Open database/presentation.sql at the household and member inserts. Mila represents the household. Ari can receive supplies for it. In config.php show how PDO opens this database. Staff use the same internal household record even when the person receiving aid changes.
+Open database/website.sql at the synthetic household and member inserts. Records are fictional and marked TEST ONLY. In config.php show how PDO opens this local test database. The test import supplies a staff account; enroll a synthetic member to create a resident login.
 
 ## ATOK MDRRM SYSTEM  /  MEMBER 2 · 04:00–07:15 — Plain PHP modules and household registration
 
-Open Households, search Ramos, then open the household and its two members. In households/form.php follow one address from POST to the prepared statement. In households/enroll.php show the member-to-account link. Mila already has an account, so leave the existing enrollment in place.
+Open Households and search for TEST ONLY. Open a synthetic household and enroll one of its members. In households/form.php follow one address from POST to the prepared statement. In households/enroll.php show the member-to-account link and hand over the generated temporary password privately.
 
 ## ATOK MDRRM SYSTEM  /  MEMBER 3 · 07:15–10:45 — Submit an incident as a resident
 
-In the resident window open Report an incident. Enter a flooding report in Paoay using the training lane, check the prefilled phone, and submit. In incidents/add.php point to the signed-in account ID saved beside the editable contact details. Read the new reference aloud for the staff presenter.
+In the enrolled resident window open Report an incident. Enter a clearly synthetic training report and submit it. In incidents/add.php point to the signed-in account ID saved beside the editable contact details. Read the new reference aloud for the staff presenter.
 
 ## ATOK MDRRM SYSTEM  /  MEMBER 4 · 10:45–14:00 — Keep response and incident status in step
 
@@ -32,15 +32,15 @@ Use Incident reports to find that exact reference; an older pending example is a
 
 ## ATOK MDRRM SYSTEM  /  MEMBER 5 · 14:00–17:15 — Count the people who actually arrive
 
-Open Training Assembly Hall. One walk-in is already staying there. Select the Ramos household and check in both members. Show three staying and two places remaining. In evacuation/view.php find the capacity check inside the transaction. Attempt a repeat arrival and show that the total stays at three.
+Open TEST ONLY - Center 01 in Abiang. A synthetic member is already staying there. Select another active test member and check them in. In evacuation/view.php find the capacity check inside the transaction. Attempt a repeat arrival and show that the person is not counted twice.
 
 ## ATOK MDRRM SYSTEM  /  MEMBER 6 · 17:15–20:30 — Distribute several goods in one transaction
 
-Open municipal inventory and read the starting balances of eighteen. Record a stock-in of five units for each good, then distribute two food packs and two bottles to the Ramos household at Supply desk. Enter Ari as the receiver. Open the receipt and verify twenty-one of each remain. In relief_distribution.php show the commit after all lines.
+Open municipal inventory and review the TEST ONLY goods and their opening balances. Use the synthetic Abiang household and distribution point to issue a small quantity of food packs and drinking water. Open the receipt and verify the corresponding balances. In relief_distribution.php show the commit after all lines.
 
 ## ATOK MDRRM SYSTEM  /  MEMBER 7 · 20:30–23:30 — Publish and withdraw a preparedness notice
 
-Create a preparedness reminder as a draft. Refresh Mila’s dashboard and locate the existing published notice. Publish the new reminder for residents, then explicitly enable login-page display. Check the signed-out page. Withdraw and refresh. Show the publication and visibility conditions in index.php.
+Create a preparedness reminder as a draft. Locate one of the TEST ONLY published notices. Publish the new reminder for residents, then explicitly enable login-page display. Check the signed-out page. Withdraw and refresh. Show the publication and visibility conditions in index.php.
 
 ## ATOK MDRRM SYSTEM  /  MEMBER 8 · 23:30–25:20 — Read the dashboard in people and records
 
@@ -52,7 +52,7 @@ Open Disaster Reports on the staff dashboard, select Paoay and use today for bot
 
 ## ATOK MDRRM SYSTEM  /  MEMBER 9 · 27:00–29:20 — Find the same incident on the shared map
 
-Open the community map as Mila. Point out the verified road obstruction and the open center. In map/index.php show that household rows are requested only for staff. Open Mila’s incident and open the resident print copy. Compare it to the staff download; response remarks appear only in the staff copy.
+Open the community map in the resident session. Point out a visible verified TEST ONLY incident and open center. In map/index.php show that household rows are requested only for staff. Open the resident’s incident and its print copy. Compare it to the staff download; response remarks appear only in the staff copy.
 
 ## ATOK MDRRM SYSTEM  /  MEMBER 9 · 29:20–30:00 — Documentation and handoff
 
@@ -60,4 +60,4 @@ Return to the interview requests. Demonstrate the dashboard weather summary, the
 
 ## Supporting documents
 
-Use the team’s 17 November visit record for client inputs, and the supplied sample for the proposed print layout. Bring a permitted photograph separately. For the weather demonstration use PAGASA’s [national weather forecast](https://bagong.pagasa.dost.gov.ph/weather) and [Northern Luzon regional forecast](https://bagong.pagasa.dost.gov.ph/regional-forecast/nlprsd). Demonstrate counts with the fictional records in database/presentation.sql.
+Use the team’s 17 November visit record for client inputs, and the supplied sample for the proposed print layout. Bring a permitted photograph separately. For the weather demonstration use PAGASA’s [national weather forecast](https://bagong.pagasa.dost.gov.ph/weather) and [Northern Luzon regional forecast](https://bagong.pagasa.dost.gov.ph/regional-forecast/nlprsd). Demonstrate counts with the fictional records in database/website.sql.
