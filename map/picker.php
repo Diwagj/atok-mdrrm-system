@@ -11,13 +11,15 @@ $assetBase = h(rtrim($baseUrl, '/'));
 $addressField = $pickerKind === 'incidents' ? 'location' : 'address';
 ?>
 <fieldset class="location-picker mb-3" data-kind="<?= h($pickerKind) ?>" data-type="<?= h($point['incident_type'] ?? '') ?>" data-address-url="https://photon.komoot.io/reverse">
-    <legend>Location</legend>
+    <legend><?= $pickerKind === 'households' ? 'Map' : 'Location' ?></legend>
     <div class="row g-3">
         <div class="col-md-5">
-            <label class="d-block mb-2">Written address or nearby landmark
-                <input class="form-control" name="<?= h($addressField) ?>" maxlength="255" value="<?= h($point[$addressField] ?? '') ?>" required />
-            </label>
-            <p class="small">Enter an address or landmark. You can also mark it on the map.</p>
+            <?php if ($pickerKind !== 'households'): ?>
+                <label class="d-block mb-2">Written address or nearby landmark
+                    <input class="form-control" name="<?= h($addressField) ?>" maxlength="255" value="<?= h($point[$addressField] ?? '') ?>" required />
+                </label>
+                <p class="small">Enter an address or landmark. You can also mark it on the map.</p>
+            <?php endif; ?>
             <button type="button" class="btn btn-outline-secondary mb-2" data-suggest-address disabled>Suggest address from selected pin</button>
             <?php if ($pickerKind !== 'households'): ?><small class="d-block">Suggest address sends the selected point to Photon.</small><?php endif; ?>
             <p data-address-status role="status" class="small"></p>
