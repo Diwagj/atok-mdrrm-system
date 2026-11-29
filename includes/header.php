@@ -9,7 +9,7 @@ $base = h(rtrim($baseUrl, '/'), ENT_QUOTES, 'UTF-8');
     <meta name="viewport" content="width=device-width, initial-scale=1">
     <title><?= h($pageTitle) ?> | Atok MDRRM System</title>
     <link rel="stylesheet" href="<?= $base ?>/assets/vendor/bootstrap.min.css">
-    <link rel="stylesheet" href="<?= $base ?>/assets/css/site.css?v=11">
+    <link rel="stylesheet" href="<?= $base ?>/assets/css/site.css?v=12">
 </head>
 <body>
 <a class="visually-hidden-focusable" href="#main">Skip to content</a>
