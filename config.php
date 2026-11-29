@@ -6,6 +6,11 @@ $username = 'root';
 $password = '';
 $baseUrl = '/atok-mdrrm-system';
 
+$localConfig = __DIR__ . '/config.local.php';
+if (is_file($localConfig)) {
+    require $localConfig;
+}
+
 try {
     $dsn = "mysql:host=$host;port=$port;dbname=$database;charset=utf8mb4";
     $pdo = new PDO($dsn, $username, $password);

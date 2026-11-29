@@ -23,7 +23,16 @@ Use a text municipal masthead, square-cornered controls, Bootstrap tables and re
 ## Local setup
 
 1. Place the folder in htdocs and start Apache and MySQL.
-2. Set host, port, username, password and base URL in the ignored `config.local.php` for your machine. It overrides the safe defaults in `config.php`; do not commit local credentials.
+2. Create the ignored `config.local.php` for your machine and set `$host`, `$port`, `$database`, `$username`, `$password` and `$baseUrl`. It overrides the safe defaults in `config.php`; do not commit local credentials. For example:
+   ```php
+   <?php
+   $host = '127.0.0.1';
+   $port = 8889;
+   $database = 'atok_mdrrm_rebuild';
+   $username = 'root';
+   $password = 'your-local-mysql-password';
+   $baseUrl = '/atok-mdrrm-system';
+   ```
 3. On a fresh local MySQL installation, import the single SQL file `database/website.sql` in phpMyAdmin. It creates `atok_mdrrm_rebuild`, all application tables, clearly marked fictional test records, and a demo staff account.
 4. The demo login is `demo.staff@atok.example.org` with password `AtokDemo-Local!2026`. It can sign in without a forced password change. This shared account and synthetic dataset are for local testing only; never use them in an operational deployment. This system has staff and resident roles, not a separate admin role.
 5. Typical MySQL ports are 3306 on XAMPP and 8889 on MAMP. Set `$baseUrl` to the project folder with a leading slash. Use PHP 8.2+ with PDO MySQL, mbstring, fileinfo and iconv.

@@ -13,7 +13,8 @@ if ($search !== '') {
     $args = [$term, $term, $term];
 }
 $affected = ($_GET['affected'] ?? '') === '1';
-$area = is_string($_GET['barangay'] ?? null) ? $_GET['barangay'] : '';
+$requestedArea = $_GET['barangay'] ?? '';
+$area = is_string($requestedArea) && in_array($requestedArea, BARANGAYS, true) ? $requestedArea : '';
 if ($affected) {
     $conditions[] = "h.registry_reason IN ('Affected','Monitored and affected')";
 }
