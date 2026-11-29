@@ -1600,3 +1600,5 @@ select:focus-visible {
         min-height: 12rem;
     }
 }
+
+.household-form .location-picker .row > div { width: 100%; }

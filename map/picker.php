@@ -19,10 +19,10 @@ $addressField = $pickerKind === 'incidents' ? 'location' : 'address';
             </label>
             <p class="small">Enter an address or landmark. You can also mark it on the map.</p>
             <button type="button" class="btn btn-outline-secondary mb-2" data-suggest-address disabled>Suggest address from selected pin</button>
-            <small class="d-block">Suggest address sends the selected point to Photon.</small>
+            <?php if ($pickerKind !== 'households'): ?><small class="d-block">Suggest address sends the selected point to Photon.</small><?php endif; ?>
             <p data-address-status role="status" class="small"></p>
             <button type="button" class="btn btn-outline-secondary" data-clear>Clear pin</button>
-            <?php if ($pickerKind === 'incidents'): ?>
+            <?php if (in_array($pickerKind, ['incidents', 'households'], true)): ?>
                 <input type="hidden" data-coordinate="latitude" name="latitude" value="<?= h($point['latitude'] ?? '') ?>">
                 <input type="hidden" data-coordinate="longitude" name="longitude" value="<?= h($point['longitude'] ?? '') ?>">
             <?php else: ?>
@@ -54,4 +54,4 @@ $addressField = $pickerKind === 'incidents' ? 'location' : 'address';
 <link rel="stylesheet" href="<?= $assetBase ?>/assets/vendor/leaflet/leaflet.css">
 <script src="<?= $assetBase ?>/assets/vendor/leaflet/leaflet.js"></script>
 <script src="<?= $assetBase ?>/assets/js/map.js?v=4"></script>
-<script src="<?= $assetBase ?>/assets/js/location-picker.js?v=3" defer></script>
+<script src="<?= $assetBase ?>/assets/js/location-picker.js?v=4" defer></script>

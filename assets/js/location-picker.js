@@ -250,7 +250,7 @@ document.querySelectorAll('.location-picker').forEach((root) => {
 
         if (addressStatus)
             addressStatus.textContent =
-                'Pin selected. Address lookup is optional; choose Suggest address only if you want to send these coordinates to Photon.';
+                root.dataset.kind === 'households' ? 'Pin selected.' : 'Pin selected. Address lookup is optional; choose Suggest address only if you want to send these coordinates to Photon.';
     }
     [lat, lng].forEach((input) =>
         input.addEventListener('input', () => {

@@ -97,15 +97,49 @@ require __DIR__ . '/../includes/header.php';
 <?php if ($error): ?><p role="alert"><?= h($error) ?></p><?php endif; ?>
 <form method="post" class="household-form form-panel workflow-form">
     <?= csrfField() ?>
+    <div class="d-grid gap-3 align-content-start">
+        <section class="form-section">
+            <h2>Household barangay</h2>
+            <label class="d-block mb-3">Barangay
+                <select class="form-select" name="barangay" required>
+                    <option value="">Choose</option>
+                    <?php foreach (BARANGAYS as $value): ?>
+                        <option <?= $form['barangay'] === $value ? 'selected' : '' ?>><?= h($value) ?></option>
+                    <?php endforeach; ?>
+                </select>
+            </label>
+
+        </section>
+        <section class="form-section">
+            <h2>Registry and assistance</h2>
+            <label class="d-block mb-3">Registry reason
+                <select class="form-select" name="registry_reason" required>
+                    <option value="">Choose</option>
+                    <?php foreach (REASONS as $value): ?>
+                        <option <?= $form['registry_reason'] === $value ? 'selected' : '' ?>><?= h($value) ?></option>
+                    <?php endforeach; ?>
+                </select>
+            </label>
+            <label class="d-block mb-3">Manual assistance assessment
+                <select class="form-select" name="vulnerability" required>
+                    <option value="">Choose</option>
+                    <?php foreach (VULNERABILITY as $value): ?>
+                        <option <?= $form['vulnerability'] === $value ? 'selected' : '' ?>><?= h($value) ?></option>
+                    <?php endforeach; ?>
+                </select>
+            </label>
+            <label class="d-block mb-3">Recorded hazard notes (optional)
+                <input class="form-control" name="hazard_notes" maxlength="500" value="<?= h($form['hazard_notes']) ?>">
+            </label>
+        </section>
+    </div>
     <section class="form-section">
-        <h2>Household location</h2>
-        <label class="d-block mb-3">Barangay
-            <select class="form-select" name="barangay" required>
-                <option value="">Choose</option>
-                <?php foreach (BARANGAYS as $value): ?>
-                    <option <?= $form['barangay'] === $value ? 'selected' : '' ?>><?= h($value) ?></option>
-                <?php endforeach; ?>
-            </select>
+        <h2>Emergency contact</h2>
+        <label class="d-block mb-3">Emergency contact name
+            <input class="form-control" name="emergency_name" maxlength="100" required value="<?= h($form['emergency_name']) ?>">
+        </label>
+        <label class="d-block mb-3">Emergency contact number
+            <input class="form-control" name="emergency_phone" maxlength="13" required value="<?= h($form['emergency_phone']) ?>">
         </label>
         <?php
         $pickerKind = 'households';
@@ -117,37 +151,6 @@ require __DIR__ . '/../includes/header.php';
         }
         require __DIR__ . '/../map/picker.php';
         ?>
-    </section>
-    <section class="form-section">
-        <h2>Emergency contact</h2>
-        <label class="d-block mb-3">Emergency contact name
-            <input class="form-control" name="emergency_name" maxlength="100" required value="<?= h($form['emergency_name']) ?>">
-        </label>
-        <label class="d-block mb-3">Emergency contact number
-            <input class="form-control" name="emergency_phone" maxlength="13" required value="<?= h($form['emergency_phone']) ?>">
-        </label>
-    </section>
-    <section class="form-section">
-        <h2>Registry and assistance</h2>
-        <label class="d-block mb-3">Registry reason
-            <select class="form-select" name="registry_reason" required>
-                <option value="">Choose</option>
-                <?php foreach (REASONS as $value): ?>
-                    <option <?= $form['registry_reason'] === $value ? 'selected' : '' ?>><?= h($value) ?></option>
-                <?php endforeach; ?>
-            </select>
-        </label>
-        <label class="d-block mb-3">Manual assistance assessment
-            <select class="form-select" name="vulnerability" required>
-                <option value="">Choose</option>
-                <?php foreach (VULNERABILITY as $value): ?>
-                    <option <?= $form['vulnerability'] === $value ? 'selected' : '' ?>><?= h($value) ?></option>
-                <?php endforeach; ?>
-            </select>
-        </label>
-        <label class="d-block mb-3">Recorded hazard notes (optional)
-            <input class="form-control" name="hazard_notes" maxlength="500" value="<?= h($form['hazard_notes']) ?>">
-        </label>
     </section>
     <div class="household-form-actions">
         <button class="btn btn-primary">Save household</button>
