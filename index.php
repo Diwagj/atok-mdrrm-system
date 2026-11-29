@@ -18,7 +18,9 @@ require __DIR__ . '/includes/header.php';
     <section class="login-panel" aria-labelledby="sign-in-heading">
         <h2 id="sign-in-heading">Sign in</h2>
         <p>Use your resident or staff account to access this system.</p>
-        <?php if ($error): ?><p role="alert"><?= h($error) ?></p><?php endif; ?>
+            <?php if ($error): ?>
+                <p role="alert"><?= h($error) ?></p>
+            <?php endif; ?>
         <form method="post" action="login.php">
             <?= csrfField() ?>
             <label class="d-block mb-3">Email<input class="form-control" name="email" type="email" value="<?= h($email) ?>" required autocomplete="username"></label>
