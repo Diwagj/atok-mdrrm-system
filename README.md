@@ -6,7 +6,7 @@ WEBSYS1 rebuild for the Municipal Disaster Risk Reduction and Management Office 
 
 Use grouped folders for multi-page workflows and root-level pages for standalone modules, with PHP sessions for named staff and resident accounts and one PDO/MySQL connection using prepared statements. Use ordinary forms, four-space indentation and simple classes where they clarify an operation. Keep map selection, weather and report exports separate from core CRUD.
 
-Each page handles its own request with ordinary PHP and PDO. There is no MVC router, framework, or Composer install step. Leaflet and FPDF are included directly for maps and PDF reports.
+Each page handles its own request with ordinary PHP and PDO. Bootstrap CSS provides the visual layout. The PHP pages use no application framework, MVC router, or Composer install step. Leaflet and FPDF are included directly for maps and PDF reports.
 
 ## Implementation practices
 
