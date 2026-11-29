@@ -4,7 +4,7 @@ if (!isset($pickerKind, $point)) {
     exit;
 }
 $boundary = atokBoundary();
-$assetBase = h(rtrim($baseUrl, '/'), ENT_QUOTES, 'UTF-8');
+$assetBase = h(rtrim($baseUrl, '/'));
 $addressField = $pickerKind === 'incidents' ? 'location' : 'address';
 ?>
 <fieldset class="location-picker mb-3" data-kind="<?= h($pickerKind) ?>" data-type="<?= h($point['incident_type'] ?? '') ?>" data-address-url="https://photon.komoot.io/reverse">

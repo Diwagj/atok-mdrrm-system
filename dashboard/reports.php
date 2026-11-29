@@ -7,22 +7,17 @@ $dates = [];
 $error = '';
 foreach (['from','through'] as $field) {
     $date = $_GET[$field] ?? '';
-    if (!is_string($date) || strlen($date) > 10 || str_contains($date, chr(0))) {
+    if (!is_string($date) || ($date !== '' && !validDate($date))) {
         $date = '';
         $error = 'Enter valid dates.';
-    }
-    if ($date !== '') {
-        $parsed = DateTime::createFromFormat('!Y-m-d', $date);
-        if (!$parsed || $parsed->format('Y-m-d') !== $date) {
-            $error = 'Enter valid dates.';
-        }
     }
     $dates[$field] = $date;
 }
 if ($dates['from'] && $dates['through'] && $dates['from'] > $dates['through']) {
     $error = 'The end date must be on or after the start date.';
 }
-$dateRange = static function (string $column) use ($dates): array {
+function reportDateRange(string $column, array $dates): array
+{
     $conditions = [];
     $arguments = [];
     if ($dates['from'] !== '') {
@@ -34,8 +29,7 @@ $dateRange = static function (string $column) use ($dates): array {
         $arguments[] = $dates['through'] . ' 23:59:59';
     }
     return [$conditions ? implode(' AND ', $conditions) : '1=1', $arguments];
-};
-$affected = 0;
+}
 $affectedTotal = 0;
 $householdSummary = [];
 $centers = [];
@@ -52,13 +46,13 @@ if (!$error) {
     $query = $pdo->prepare("SELECT COUNT(*) FROM households WHERE registry_reason IN ('Affected','Monitored and affected')
         AND (?='' OR barangay=?)");
     $query->execute([$area,$area]);
-    $affected = $query->fetchColumn();
+    $affectedTotal = (int)$query->fetchColumn();
     $query = $pdo->prepare("SELECT registry_reason,vulnerability,COUNT(*) AS total FROM households
         WHERE registry_reason IN ('Affected','Monitored and affected') AND (?='' OR barangay=?)
         GROUP BY registry_reason,vulnerability ORDER BY registry_reason,vulnerability");
     $query->execute([$area,$area]);
     $householdSummary = $query->fetchAll();
-    [$arrivalRange, $arrivalArgs] = $dateRange('arrived_at');
+    [$arrivalRange, $arrivalArgs] = reportDateRange('arrived_at', $dates);
     $query = $pdo->prepare("SELECT c.name,c.barangay,c.status,c.capacity,
         COALESCE(current_stays.staying,0) AS staying,COALESCE(period_arrivals.arrivals,0) AS arrivals
         FROM evacuation_centers c
@@ -69,38 +63,35 @@ if (!$error) {
         WHERE (?='' OR c.barangay=?) ORDER BY c.name");
     $query->execute([...$arrivalArgs,$area,$area]);
     $centers = $query->fetchAll();
-    [$incidentRange, $incidentArgs] = $dateRange('reported_at');
+    [$incidentRange, $incidentArgs] = reportDateRange('reported_at', $dates);
     $query = $pdo->prepare("SELECT incident_type,status,COUNT(*) AS total FROM incidents
         WHERE $incidentRange AND (?='' OR barangay=?) GROUP BY incident_type,status ORDER BY incident_type,status");
     $query->execute([...$incidentArgs,$area,$area]);
     $incidents = $query->fetchAll();
-    [$goodsRange, $goodsArgs] = $dateRange('d.distributed_at');
+    [$goodsRange, $goodsArgs] = reportDateRange('d.distributed_at', $dates);
     $query = $pdo->prepare("SELECT g.name,g.unit,SUM(i.quantity) AS issued FROM distribution_items i
         JOIN relief_goods g ON g.id=i.good_id JOIN relief_distributions d ON d.id=i.distribution_id
         WHERE $goodsRange AND (?='' OR d.barangay_at_issue=?)
         GROUP BY g.id ORDER BY g.name,g.unit");
     $query->execute([...$goodsArgs,$area,$area]);
     $goods = $query->fetchAll();
-    [$pointDistributionRange, $pointDistributionArgs] = $dateRange('d.distributed_at');
     $query = $pdo->prepare("SELECT p.name,d.barangay_at_issue AS barangay,
             COUNT(*) AS receipts,COUNT(DISTINCT d.household_id) AS households
         FROM relief_distributions d JOIN relief_points p ON p.id=d.point_id
-        WHERE $pointDistributionRange AND (?='' OR d.barangay_at_issue=?)
+        WHERE $goodsRange AND (?='' OR d.barangay_at_issue=?)
         GROUP BY p.id,p.name,d.barangay_at_issue ORDER BY p.name,barangay");
-    $query->execute([...$pointDistributionArgs,$area,$area]);
+    $query->execute([...$goodsArgs,$area,$area]);
     $distributionPoints = $query->fetchAll();
-    [$distributionSummaryRange, $distributionSummaryArgs] = $dateRange('distributed_at');
+    [$distributionSummaryRange, $distributionSummaryArgs] = reportDateRange('distributed_at', $dates);
     $query = $pdo->prepare("SELECT COUNT(*) AS receipts,COUNT(DISTINCT household_id) AS households
         FROM relief_distributions WHERE $distributionSummaryRange AND (?='' OR barangay_at_issue=?)");
     $query->execute([...$distributionSummaryArgs,$area,$area]);
     $distributionSummary = $query->fetch();
-    [$unconfirmedRange, $unconfirmedArgs] = $dateRange('distributed_at');
-    $query = $pdo->prepare("SELECT COUNT(*) FROM relief_distributions WHERE barangay_at_issue IS NULL AND $unconfirmedRange");
-    $query->execute($unconfirmedArgs);
+    $query = $pdo->prepare("SELECT COUNT(*) FROM relief_distributions WHERE barangay_at_issue IS NULL AND $distributionSummaryRange");
+    $query->execute($distributionSummaryArgs);
     $unconfirmed = (int)$query->fetchColumn();
-    $affectedTotal = (int)$affected;
-    $stayingTotal = array_sum(array_map(static fn($row): int => (int)$row['staying'], $centers));
-    $incidentTotal = array_sum(array_map(static fn($row): int => (int)$row['total'], $incidents));
+    $stayingTotal = array_sum(array_column($centers, 'staying'));
+    $incidentTotal = array_sum(array_column($incidents, 'total'));
 }
 if (!$error && $export === 'pdf') {
     require_once __DIR__ . '/../includes/report_pdf.php';
@@ -114,28 +105,37 @@ if (!$error && $export === 'pdf') {
         'Receipts'=>$distributionSummary['receipts'],
     ]);
     $pdf->section('I. Affected households');
-    $householdRows = array_map(static fn($row): array => [
-        $row['registry_reason'], $row['vulnerability'], (int)$row['total'],
-    ], $householdSummary);
+    $householdRows = [];
+    foreach ($householdSummary as $row) {
+        $householdRows[] = [
+            $row['registry_reason'], $row['vulnerability'], (int)$row['total'],
+        ];
+    }
     if ($householdRows) {
         $pdf->table(['Registry classification', 'Assistance assessment', 'Households'], $householdRows, [66, 78, 32]);
     } else {
         $pdf->lineText('No affected household summary for this selection.');
     }
     $pdf->section('II. Evacuation center occupancy');
-    $centerRows = array_map(static fn($center): array => [
-        $center['name'], $center['barangay'], $center['status'], (int)$center['capacity'],
-        (int)$center['staying'], (int)$center['arrivals'],
-    ], $centers);
+    $centerRows = [];
+    foreach ($centers as $center) {
+        $centerRows[] = [
+            $center['name'], $center['barangay'], $center['status'], (int)$center['capacity'],
+            (int)$center['staying'], (int)$center['arrivals'],
+        ];
+    }
     if ($centerRows) {
         $pdf->table(['Center', 'Barangay', 'Status', 'Capacity', 'Staying now', 'Arrivals'], $centerRows, [50, 34, 28, 20, 22, 22]);
     } else {
         $pdf->lineText('No centers registered for this selection.');
     }
     $pdf->section('III. Incidents reported during the period');
-    $incidentRows = array_map(static fn($row): array => [
-        $row['incident_type'], $row['status'], (int)$row['total'],
-    ], $incidents);
+    $incidentRows = [];
+    foreach ($incidents as $row) {
+        $incidentRows[] = [
+            $row['incident_type'], $row['status'], (int)$row['total'],
+        ];
+    }
     if ($incidentRows) {
         $pdf->table(['Incident type', 'Status', 'Reports'], $incidentRows, [78, 66, 32]);
     } else {
@@ -143,18 +143,24 @@ if (!$error && $export === 'pdf') {
     }
     $pdf->section('IV. Distribution activity by location');
     $pdf->fields(['Receipts'=>$distributionSummary['receipts'], 'Households issued aid'=>$distributionSummary['households']]);
-    $pointRows = array_map(static fn($row): array => [
-        $row['name'], $row['barangay'] ?? 'Unconfirmed', (int)$row['receipts'], (int)$row['households'],
-    ], $distributionPoints);
+    $pointRows = [];
+    foreach ($distributionPoints as $row) {
+        $pointRows[] = [
+            $row['name'], $row['barangay'] ?? 'Unconfirmed', (int)$row['receipts'], (int)$row['households'],
+        ];
+    }
     if ($pointRows) {
         $pdf->table(['Distribution point', 'Barangay at issue', 'Receipts', 'Households'], $pointRows, [62, 54, 30, 30]);
     } else {
         $pdf->lineText('No distribution receipts for this selection.');
     }
     $pdf->section('V. Relief goods distributed during the period');
-    $goodRows = array_map(static fn($row): array => [
-        $row['name'], (int)$row['issued'], $row['unit'],
-    ], $goods);
+    $goodRows = [];
+    foreach ($goods as $row) {
+        $goodRows[] = [
+            $row['name'], (int)$row['issued'], $row['unit'],
+        ];
+    }
     if ($goodRows) {
         $pdf->table(['Relief good', 'Quantity', 'Unit'], $goodRows, [92, 42, 42]);
     } else {

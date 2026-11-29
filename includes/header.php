@@ -1,6 +1,6 @@
 <?php
 $pageTitle = isset($pageTitle) && is_string($pageTitle) ? $pageTitle : 'Atok MDRRM System';
-$base = h(rtrim($baseUrl, '/'), ENT_QUOTES, 'UTF-8');
+$base = h(rtrim($baseUrl, '/'));
 ?>
 <!doctype html>
 <html lang="en">

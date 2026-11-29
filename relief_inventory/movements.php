@@ -24,7 +24,6 @@ $reason = trim(posted('reason'));
 $error = '';
 if ($_SERVER['REQUEST_METHOD'] === 'POST') {
     $date = posted('movement_date');
-    $parts = explode('-', $date);
     $quantity = filter_var(posted('quantity'), FILTER_VALIDATE_INT, ['options'=>['min_range'=>1,'max_range'=>1000000000]]);
     $goodId = filter_var(posted('good'), FILTER_VALIDATE_INT);
     if ($correcting) {
@@ -82,7 +81,7 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
         }
     } elseif (!$quantity || !$goodId || !in_array($direction,['Stock-in','Stock-out'],true)) {
         $error = 'Choose a good, movement type and positive whole quantity.';
-    } elseif (count($parts) !== 3 || !ctype_digit(implode('', $parts)) || !checkdate((int)$parts[1],(int)$parts[2],(int)$parts[0]) || strlen($date) !== 10 || $date < '1000-01-01' || $date > $today) {
+    } elseif (!validDate($date) || $date < '1000-01-01' || $date > $today) {
         $error = 'Enter a valid movement date on or before today.';
     } elseif ($reason === '' || mb_strlen($reason) > 255) {
         $error = 'Enter a reason of up to 255 characters.';

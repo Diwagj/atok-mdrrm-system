@@ -138,7 +138,7 @@ require __DIR__ . '/../includes/header.php';
     $query = $pdo->prepare('SELECT a.team_id,a.status,t.name FROM incident_assignments a JOIN response_teams t ON t.id=a.team_id WHERE incident_id=? ORDER BY t.name');
     $query->execute([$id]);
     $assignments = $query->fetchAll();
-    $hasActiveAssignment = (bool)array_filter($assignments, static fn($assignment) => $assignment['status'] === 'Assigned');
+    $hasActiveAssignment = in_array('Assigned', array_column($assignments, 'status'), true);
     ?>
     <?php if ($error): ?><p role="alert"><?= h($error) ?></p><?php endif; ?>
     <?php if (!$hasActiveAssignment && in_array($report['status'], ['Pending','Verified','Responding'], true)): ?>

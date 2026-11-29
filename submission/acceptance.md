@@ -27,3 +27,23 @@ The team's visit record identifies the MDRRM Office, Atok, on 17 November 2026. 
 - Issue supplies from a synthetic household and verify the distribution summary. The repository now ships a fresh-install test import only; existing databases require a separately managed upgrade process and must not be re-imported with `database/website.sql`.
 - Open Print incident report in each role and Print disaster summary with a barangay filter. Checked the A4 output and the inline PDF response; private response remarks appeared only on the staff copy. Use the PDF viewer’s Print control.
 - Rechecked the eight-module suite, including simultaneous arrivals, failed stock deductions, resident ownership, and map privacy. Primary actions on the module entry pages passed browser checks at 390 and 1280 pixels.
+
+## Review of review-simplify-audit · 29 November 2026
+
+Started from commit `370ce12`. Imported `database/website.sql` into a disposable MySQL 8 database and used the real PHP page URLs with separate anonymous, staff and resident sessions. The checks used fictional records.
+
+| Area | Result of this run |
+| --- | --- |
+| Household registry and access | Created an affected household, added its representative, searched by member name, enrolled the resident and changed the temporary password. An attempt to restore an already-active account now leaves its password intact. Linked household deletion was blocked. |
+| Incident and response | Submitted a resident incident, searched by description, verified and assigned it, then completed the assignment. The resident PDF showed Resolved and omitted the staff remark. Access to another submission's PDF and image was denied. Invalid image content was rejected, and a valid PNG was retrieved intact. |
+| Evacuation | Checked in a household member, submitted the same arrival again, verified there was exactly one stay, and checked the person out. |
+| Relief | Added a good with 18 units. Issuing two left 16. An excessive issue left 16 and created no extra receipt. Receiving three and recording a correction returned the balance to 16. A malformed movement date did not change stock. |
+| Announcements | Published a fictional notice, verified it on anonymous sign-in, withdrew it and verified its removal. |
+| Analytics | Compared pending and responding cards with independent SQL counts and filtered incident lists. Opened the filtered household registry, inventory attention list, a second registry page, an empty incident search, a historical date range and the Paoay summary PDF. |
+| Map, weather and layout | Verified the Paoay resident map response contained only public fields and excluded households. The staff response included household markers. The weather page loaded. Ten staff pages had no horizontal page overflow at 390 and 1280 CSS pixels in Brave; saved map markers rendered at both widths. |
+
+### Course alignment and remaining decisions
+
+The reviewed Git revision contains no tracked ALL directory. The local WEBSYS ALL course collection supplied the reference materials. Units 1–2 and FG Labs 1–2 cover PHP forms and CRUD. The login exercise demonstrates sessions and role redirects. Unit 4 and MG Lab 2 support prepared PDO queries, Unit 3 and MG Lab 1 cover classes, and Unit 5 covers security. The application follows direct PHP pages with shared sessions and PDO. Leaflet, the office PDF library, and PAGASA page parsing are feature-specific additions. Database transactions protect related writes during arrivals and relief issues.
+
+The final assessment's role criterion lists System Administrator, LGU/Office Personnel, Inspectors/Officers and Residents/Applicants, with merged roles listed as a possible deduction. This branch intentionally implements staff and resident access. The tested workflows support a classroom demonstration; acceptance of that role mapping remains unresolved. Live PAGASA bulletin accuracy, device GPS permission prompts, and simultaneous submissions were not independently rechecked in this run. The boundary, signatories and live-use account/data setup still require office review.

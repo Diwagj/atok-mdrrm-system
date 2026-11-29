@@ -39,6 +39,17 @@ function validMobileNumber(string $value): bool
     return preg_match('/^(?:09[0-9]{9}|[+]639[0-9]{9})$/D', $value) === 1;
 }
 
+function validDate(string $date): bool
+{
+    $parts = explode('-', $date);
+    if (count($parts) !== 3) {
+        return false;
+    }
+    [$year, $month, $day] = $parts;
+    return strlen($year) === 4 && strlen($month) === 2 && strlen($day) === 2
+        && ctype_digit($year . $month . $day) && checkdate((int)$month, (int)$day, (int)$year);
+}
+
 function pageWindow(int $total, int $requestedPage, int $perPage = 10): array
 {
     $pages = max(1, (int)ceil($total / $perPage));
@@ -46,9 +57,9 @@ function pageWindow(int $total, int $requestedPage, int $perPage = 10): array
     return [$page, ($page - 1) * $perPage, $pages];
 }
 
-function h(mixed $value, int $flags = ENT_QUOTES | ENT_SUBSTITUTE, string $encoding = 'UTF-8'): string
+function h(mixed $value): string
 {
-    return htmlspecialchars((string)$value, $flags, $encoding);
+    return htmlspecialchars((string)$value, ENT_QUOTES | ENT_SUBSTITUTE, 'UTF-8');
 }
 
 function csrfField(): string

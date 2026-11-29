@@ -15,11 +15,10 @@ $query = $pdo->prepare("SELECT incident_type,COUNT(*) AS total,
     FROM incidents WHERE (?='' OR barangay=?) GROUP BY incident_type ORDER BY incident_type");
 $query->execute($args);
 $typeCounts = $query->fetchAll();
-$query = $pdo->prepare("SELECT COALESCE(SUM(status='Pending'),0) AS pending,
-        COALESCE(SUM(status='Responding'),0) AS responding
-    FROM incidents WHERE (?='' OR barangay=?)");
-$query->execute($args);
-$incidentStatusTotals = $query->fetch();
+$incidentStatusTotals = [
+    'pending' => array_sum(array_column($typeCounts, 'pending')),
+    'responding' => array_sum(array_column($typeCounts, 'responding')),
+];
 $query = $pdo->prepare("SELECT COUNT(DISTINCT c.id) AS centers,COUNT(s.id) AS staying
     FROM evacuation_centers c LEFT JOIN evacuation_stays s ON s.center_id=c.id AND s.left_at IS NULL
     WHERE c.status='Open' AND (?='' OR c.barangay=?)");

@@ -1,5 +1,9 @@
 <?php
-$fetchPagasa = static function (string $key, string $url): ?string {
+function fetchPagasa(string $key, string $url): ?string
+{
+    if (!function_exists('curl_init') || !class_exists('DOMDocument')) {
+        return null;
+    }
     $cached = $_SESSION['pagasa_weather'][$key] ?? null;
     if (
         is_array($cached) &&
@@ -33,13 +37,14 @@ $fetchPagasa = static function (string $key, string $url): ?string {
 
     $_SESSION['pagasa_weather'][$key] = ['html'=>$html,'fetched'=>time()];
     return $html;
-};
+}
 
-$pageText = static function (DOMNode $node): string {
+function pagasaText(DOMNode $node): string
+{
     return trim(preg_replace('/\s+/u', ' ', $node->textContent) ?? '');
-};
+}
 
-$nationalHtml = $fetchPagasa('national', 'https://bagong.pagasa.dost.gov.ph/weather');
+$nationalHtml = fetchPagasa('national', 'https://bagong.pagasa.dost.gov.ph/weather');
 $forecast = null;
 $nationalIssued = '';
 if ($nationalHtml !== null) {
@@ -48,22 +53,22 @@ if ($nationalHtml !== null) {
     $xpath = new DOMXPath($document);
     $issueNode = $xpath->query('//*[contains(concat(" ",normalize-space(@class)," ")," issue ")]')->item(0);
     if ($issueNode) {
-        $nationalIssued = $pageText($issueNode);
+        $nationalIssued = pagasaText($issueNode);
     }
     foreach ($xpath->query('//h3[normalize-space(.)="Forecast Weather Conditions"]/following-sibling::table[1]/tbody/tr') as $row) {
         $cells = $xpath->query('./td', $row);
-        if ($cells->length === 4 && str_contains($pageText($cells->item(0)), 'rest of Cordillera Administrative Region')) {
+        if ($cells->length === 4 && str_contains(pagasaText($cells->item(0)), 'rest of Cordillera Administrative Region')) {
             $forecast = [
-                'condition'=>$pageText($cells->item(1)),
-                'cause'=>$pageText($cells->item(2)),
-                'impacts'=>$pageText($cells->item(3)),
+                'condition'=>pagasaText($cells->item(1)),
+                'cause'=>pagasaText($cells->item(2)),
+                'impacts'=>pagasaText($cells->item(3)),
             ];
             break;
         }
     }
 }
 
-$regionalHtml = $fetchPagasa('regional', 'https://bagong.pagasa.dost.gov.ph/regional-forecast/nlprsd');
+$regionalHtml = fetchPagasa('regional', 'https://bagong.pagasa.dost.gov.ph/regional-forecast/nlprsd');
 $regionalAdvisory = '';
 if ($regionalHtml !== null) {
     $document = new DOMDocument();

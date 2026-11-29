@@ -12,12 +12,9 @@ foreach (['q','reference','type','status','date','barangay'] as $field) {
     $filters[$field] = is_string($_GET[$field] ?? null) ? trim($_GET[$field]) : '';
 }
 $filterError = '';
-if ($filters['date'] !== '') {
-    $parsedDate = DateTime::createFromFormat('!Y-m-d', $filters['date']);
-    if (!$parsedDate || $parsedDate->format('Y-m-d') !== $filters['date']) {
-        $filters['date'] = '';
-        $filterError = 'Enter a valid reported date.';
-    }
+if ($filters['date'] !== '' && !validDate($filters['date'])) {
+    $filters['date'] = '';
+    $filterError = 'Enter a valid reported date.';
 }
 if (!$staff && $filters['q'] !== '') {
     $pattern = searchPattern($filters['q']);

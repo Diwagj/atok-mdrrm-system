@@ -29,30 +29,27 @@ $active = (bool)$member['active'];
 if ($saving) {
     $accountAction = posted('action');
     if (in_array($accountAction, ['reset_password','activate_account'], true)) {
-        if (empty($member['account_id']) || !$member['active'] || !$member['account_active']) {
-            if ($accountAction === 'activate_account' && !empty($member['account_id']) && $member['active'] && !$member['account_active']) {
-                if (posted('verified') !== 'yes') {
-                    $error = 'Verify the resident’s identity before restoring account access.';
-                } else {
-                    try {
-                        $query = $pdo->prepare('UPDATE accounts SET active=1,session_version=session_version+1 WHERE id=? AND role=\'resident\' AND active=0');
-                        $query->execute([$member['account_id']]);
-                        if ($query->rowCount() !== 1) {
-                            $error = 'The resident account changed. Reload this page and try again.';
-                        } else {
-                            $pdo->commit();
-                            $_SESSION['notice'] = 'Resident sign-in access restored. If they do not know their password, issue a separate reset.';
-                            go('households/view.php?id=' . $id);
-                        }
-                    } catch (PDOException $exception) {
-                        $error = 'Account reactivation failed. Reload the page and try again.';
-                    }
-                }
-            } else {
-                $error = 'Password reset is available only for an active resident account.';
-            }
+        if (empty($member['account_id']) || !$member['active']) {
+            $error = 'Choose an active member with a resident account.';
+        } elseif ($accountAction === 'activate_account' && $member['account_active']) {
+            $error = 'Resident access is already active.';
+        } elseif ($accountAction === 'reset_password' && !$member['account_active']) {
+            $error = 'Restore resident access before issuing a password reset.';
         } elseif (posted('verified') !== 'yes') {
             $error = 'Verify the resident’s identity before resetting their password.';
+        } elseif ($accountAction === 'activate_account') {
+            try {
+                $query = $pdo->prepare("UPDATE accounts SET active=1,session_version=session_version+1 WHERE id=? AND role='resident' AND active=0");
+                $query->execute([$member['account_id']]);
+                if ($query->rowCount() === 1) {
+                    $pdo->commit();
+                    $_SESSION['notice'] = 'Resident sign-in access restored. If they do not know their password, issue a separate reset.';
+                    go('households/view.php?id=' . $id);
+                }
+                $error = 'The resident account changed. Reload this page and try again.';
+            } catch (PDOException $exception) {
+                $error = 'Account reactivation failed. Reload the page and try again.';
+            }
         } else {
             try {
                 $temporary = temporaryPassword();
