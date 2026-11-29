@@ -4,6 +4,7 @@
 -- All names, addresses, contact numbers and descriptions below are fictional.
 -- Coordinates are synthetic points inside the approximate map boundary, not surveyed locations.
 -- Demo login: demo.staff@atok.example.org / AtokDemo-Local!2026
+-- The seeded test account can sign in without a forced first-login password change.
 -- This application has staff and resident roles, not an admin role.
 -- Never import this fixture or use its demo password in an operational database.
 USE atok_mdrrm_rebuild;
