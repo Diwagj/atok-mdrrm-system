@@ -42,7 +42,33 @@ $active = (bool) $member['active'];
 
 if ($saving) {
     $accountAction = posted('action');
-    if (in_array($accountAction, ['reset_password', 'activate_account'], true)) {
+    if (in_array($accountAction, ['clear_representative', 'delete_member'], true)) {
+        if (!$editing) {
+            $error = 'Choose a saved member first.';
+        } elseif ($accountAction === 'clear_representative') {
+            $query = $pdo->prepare('DELETE FROM household_representatives WHERE household_id=? AND member_id=?');
+            $query->execute([$id, $member['id']]);
+            $pdo->commit();
+            $_SESSION['notice'] = $query->rowCount() ? 'Representative cleared. The member remains registered.' : 'This member is no longer the representative.';
+            go('households/view.php?id=' . $id);
+        } elseif ($member['representative']) {
+            $error = 'Remove the representative assignment before deleting this member.';
+        } elseif (posted('confirm_delete') !== 'yes') {
+            $error = 'Confirm permanent deletion first.';
+        } else {
+            try {
+                $query = $pdo->prepare('DELETE FROM household_members WHERE household_id=? AND id=?');
+                $query->execute([$id, $member['id']]);
+                $pdo->commit();
+                $_SESSION['notice'] = 'Household member deleted.';
+                go('households/view.php?id=' . $id);
+            } catch (PDOException $exception) {
+                $error = $exception->getCode() === '23000'
+                    ? 'This member has a linked enrollment or evacuation stay. Keep the record for history.'
+                    : 'The member could not be deleted. Please try again.';
+            }
+        }
+    } elseif (in_array($accountAction, ['reset_password', 'activate_account'], true)) {
         if (empty($member['account_id']) || !$member['active']) {
             $error = 'Choose an active member with a resident account.';
         } elseif ($accountAction === 'activate_account' && $member['account_active']) {
@@ -105,7 +131,7 @@ if ($saving) {
         ) {
             $error = 'Enter a valid login email address.';
         } elseif (!$active && ($member['representative'] || $represent)) {
-            $error = 'Select another active member as representative first.';
+            $error = 'Clear the representative assignment or select another active representative first.';
         } else {
             try {
                 if ($editing) {
@@ -162,7 +188,7 @@ if ($saving) {
     if ($pdo->inTransaction()) {
         $pdo->rollBack();
     }
-    if (!in_array($accountAction, ['reset_password', 'activate_account'], true)) {
+    if ($accountAction === '') {
         $member['full_name'] = $name;
         $member['email'] = $email;
         $member['active'] = $active;
@@ -196,6 +222,18 @@ require __DIR__ . '/../includes/header.php';
     <button class="btn btn-primary">Save member</button>
     <a class="btn btn-outline-secondary" href="view.php?id=<?= $id ?>">Return to household</a>
 </form>
+<?php if ($editing): ?>
+    <form method="post" class="form-panel mt-3">
+        <?= csrfField() ?>
+        <?php if ($member['representative']): ?>
+            <p>Removing the assignment keeps this member in the household.</p>
+            <button class="btn btn-outline-secondary" name="action" value="clear_representative">Remove representative</button>
+        <?php else: ?>
+            <label class="d-block mb-2"><input type="checkbox" name="confirm_delete" value="yes" required> Permanently delete <?= h($member['full_name']) ?> from this household.</label>
+            <button class="btn btn-outline-danger" name="action" value="delete_member">Delete member</button>
+        <?php endif; ?>
+    </form>
+<?php endif; ?>
 <?php if ($editing && !empty($member['account_id'])): ?>
     <section class="household-password-reset form-panel" aria-labelledby="password-reset-heading">
         <h2 class="h5" id="password-reset-heading">Resident password help</h2>
