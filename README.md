@@ -86,7 +86,7 @@ Keep request handling, prepared SQL and the form for a task together. The househ
 
 ## Household relief distribution
 
-Open Relief distribution on the staff dashboard, register a relief point, select an affected household, enter the actual receiver and choose quantities. One POST saves the distribution, receipt lines and municipal stock movements together. History opens the receipt for each issue.
+Open Relief distribution, find an affected household, choose or type the actual receiver, then add a row for each good and quantity. One POST saves the distribution, receipt lines and municipal stock movements together. History opens the receipt for each issue.
 
 ## Announcements
 
@@ -94,7 +94,7 @@ From the staff dashboard choose Manage announcements. Save a draft or publish a 
 
 ## Dashboards, disaster summaries and maps
 
-Open Manage relief points to edit an existing point or mark it inactive. Existing records keep their written locations and start without pins. Household details now include deletion confirmation. Incident details also serve their print copy; image access is a separate binary response. The map legend uses compact text codes and wraps for narrow screens; Show all mapped locations fits the current pins without replacing Show all Atok.
+New distributions record the receiving household directly. Existing records keep their written locations and start without pins. Household details now include deletion confirmation. Incident details also serve their print copy; image access is a separate binary response. The map legend uses compact text codes and wraps for narrow screens; Show all mapped locations fits the current pins without replacing Show all Atok.
 
 The staff dashboard has Overview and Disaster Reports tabs. Overview links the current incident and household counts to the selected barangay. Inventory covers the whole municipality. Disaster Reports shows four totals, expandable breakdowns and a filtered office PDF. Household classification and occupancy are current; incident counts, arrivals and distributions use the selected dates.
 

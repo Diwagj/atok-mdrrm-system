@@ -413,6 +413,7 @@ FROM (
     UNION ALL SELECT 'TEST ONLY - Battery 09','packs',4
     UNION ALL SELECT 'TEST ONLY - Sleeping mat 10','pieces',3
     UNION ALL SELECT 'TEST ONLY - Soap 11','bars',10
+    UNION ALL SELECT 'TEST ONLY - Paracetamol','tablets',10
     UNION ALL SELECT 'TEST ONLY - Water container 12','pieces',2
 ) AS s
 WHERE NOT EXISTS (SELECT 1 FROM relief_goods g WHERE g.name=s.name AND g.unit=s.unit);

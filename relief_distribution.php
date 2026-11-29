@@ -2,80 +2,25 @@
 // Save the receipt, its items, and the stock deductions together.
 
 require __DIR__ . '/includes/session.php';
-require_once __DIR__ . '/map/boundary.php';
 
 $user = requireRole('staff');
+if (isset($_GET['members'])) {
+    $query = $pdo->prepare('SELECT m.full_name FROM household_members m JOIN households h ON h.id=m.household_id
+        WHERE m.household_id=? AND m.active=1 AND h.registry_reason IN ("Affected","Monitored and affected") ORDER BY m.full_name');
+    $query->execute([filter_input(INPUT_GET, 'members', FILTER_VALIDATE_INT)]);
+    header('Content-Type: application/json');
+    echo json_encode($query->fetchAll(PDO::FETCH_COLUMN));
+    exit;
+}
 $error = '';
 $household = posted('household');
-$pointId = posted('point');
 $receiver = trim(posted('receiver'));
 $quantities = $_POST['quantities'] ?? [];
-$editPoint = filter_input(INPUT_GET, 'edit_point', FILTER_VALIDATE_INT);
-$addingPoint = in_array($_GET['action'] ?? '', ['point','new_point'], true) || isset($_GET['edit_point']);
 $distributing = ($_GET['action'] ?? '') === 'distribute';
-$pointForm = ['name' => '', 'address' => '', 'barangay' => '', 'active' => 1];
-
-if (isset($_GET['edit_point'])) {
-    $query = $pdo->prepare('SELECT * FROM relief_points WHERE archived_at IS NULL AND id=?');
-    $query->execute([$editPoint]);
-    $pointForm = $query->fetch();
-
-    if (!$pointForm) {
-        http_response_code(404);
-        exit('Relief point not found.');
-    }
-}
 $key = bin2hex(random_bytes(16));
 
 if ($_SERVER['REQUEST_METHOD'] === 'POST') {
     try {
-        if (posted('action') === 'add_point') {
-            $name = trim(posted('name'));
-            $address = trim(posted('address'));
-            $area = posted('barangay');
-            $active = posted('inactive') === 'yes' ? 0 : 1;
-            $pointForm = [
-                'name' => $name,
-                'address' => $address,
-                'barangay' => $area,
-                'active' => $active,
-                'latitude' => posted('latitude'),
-                'longitude' => posted('longitude')
-            ];
-
-            if (
-                $name === '' ||
-                mb_strlen($name) > 100 ||
-                $address === '' ||
-                mb_strlen($address) > 255 ||
-                !in_array($area, BARANGAYS, true)
-            ) {
-                throw new DomainException('Enter a point name, barangay and written address.');
-            }
-            $lat = trim(posted('latitude'));
-            $lng = trim(posted('longitude'));
-            $problems = locationErrors($address, $lat, $lng);
-
-            if ($problems) {
-                throw new DomainException($problems[0]);
-            }
-            $lat = $lat === '' ? null : $lat;
-            $lng = $lng === '' ? null : $lng;
-            $values = [$name, $area, $address, $lat, $lng, $active];
-
-            if ($editPoint) {
-                $query = $pdo->prepare(
-                    'UPDATE relief_points SET name=?,barangay=?,address=?,latitude=?,longitude=?,active=? WHERE archived_at IS NULL AND id=?'
-                );
-                $values[] = $editPoint;
-            } else {
-                $query = $pdo->prepare(
-                    'INSERT INTO relief_points(name,barangay,address,latitude,longitude,active) VALUES(?,?,?,?,?,?)'
-                );
-            }
-            $query->execute($values);
-            go('relief_distribution.php');
-        }
         if (
             posted('action') !== 'distribute' ||
             !ctype_xdigit(posted('submission_key')) ||
@@ -87,11 +32,22 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
 
         if (
             !ctype_digit($household) ||
-            ($pointId !== '' && !ctype_digit($pointId)) ||
             $receiver === '' ||
             mb_strlen($receiver) > 100
         ) {
             throw new DomainException('Choose a household and enter the actual receiver.');
+        }
+        if (isset($_POST['goods'])) {
+            $quantities = [];
+            foreach ((array)$_POST['goods'] as $index => $id) {
+                if (!is_string($id) || !ctype_digit($id) || isset($quantities[$id])) {
+                    throw new DomainException('Choose a different good on each row.');
+                }
+                $quantities[$id] = $_POST['amounts'][$index] ?? null;
+                if (!$quantities[$id]) {
+                    throw new DomainException('Enter a positive quantity on each row.');
+                }
+            }
         }
         $lines = [];
 
@@ -125,17 +81,10 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
         ) {
             throw new DomainException('Select a registered affected household.');
         }
-        if ($pointId !== '') {
-            $query = $pdo->prepare('SELECT id FROM relief_points WHERE archived_at IS NULL AND id=? AND active=1 FOR UPDATE');
-            $query->execute([$pointId]);
-            if (!$query->fetchColumn()) {
-                throw new DomainException('Choose an active distribution point.');
-            }
-        }
         $query = $pdo->prepare(
             'INSERT INTO relief_distributions(household_id,point_id,receiver,staff_id,submission_key,barangay_at_issue) VALUES(?,?,?,?,?,?)'
         );
-        $query->execute([$household, $pointId === '' ? null : $pointId, $receiver, $user['id'], $key, $recipient['barangay']]);
+        $query->execute([$household, null, $receiver, $user['id'], $key, $recipient['barangay']]);
         $distribution = $pdo->lastInsertId();
         $stock = $pdo->prepare('SELECT name,balance FROM relief_goods WHERE archived_at IS NULL AND id=? FOR UPDATE');
         $deduct = $pdo->prepare('UPDATE relief_goods SET balance=balance-? WHERE id=?');
@@ -173,10 +122,10 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
                 : 'Could not save. Check the selected records and history for a duplicate.';
     }
 }
-$historySql = 'SELECT d.id,d.distributed_at,d.receiver,d.barangay_at_issue,h.barangay,h.address,m.full_name AS representative,p.name AS point_name,a.full_name AS encoder
+$historySql = 'SELECT d.id,d.distributed_at,d.receiver,d.barangay_at_issue,h.barangay,h.address,m.full_name AS representative,a.full_name AS encoder
     FROM relief_distributions d JOIN households h ON h.id=d.household_id
     LEFT JOIN household_representatives r ON r.household_id=h.id LEFT JOIN household_members m ON m.id=r.member_id
-    LEFT JOIN relief_points p ON p.id=d.point_id JOIN accounts a ON a.id=d.staff_id';
+    JOIN accounts a ON a.id=d.staff_id';
 $receipt = null;
 
 if (isset($_GET['receipt'])) {
@@ -196,7 +145,7 @@ if (isset($_GET['receipt'])) {
         $pdf = startOfficeReport('Relief distribution receipt');
         $pdf->fields(['Receipt'=>'ATOK-RD-' . $receipt['id'], 'Issued'=>$receipt['distributed_at'],
             'Barangay at issue'=>$receipt['barangay_at_issue'] ?? 'Unconfirmed',
-            'Received by'=>$receipt['receiver'], 'Distribution point'=>$receipt['point_name'] ?? 'No point recorded',
+            'Received by'=>$receipt['receiver'],
             'Recorded by'=>$receipt['encoder']]);
         $rows = [];
         foreach ($items as $item) {
@@ -214,10 +163,10 @@ require __DIR__ . '/includes/header.php';
 ?>
 <h1>Relief distribution</h1>
 <?php if ($receipt): ?>
-    <section class="content-card p-3 mb-3"><h2 class="h4">Distribution receipt</h2>
+    <section class="content-card p-3 mb-3"><h2 class="h4">Distribution receipt ATOK-RD-<?= (int)$receipt['id'] ?></h2>
     <p>Barangay at issue: <?= h($receipt['barangay_at_issue'] ?? 'Unconfirmed (older record)') ?></p>
     <p>Current household: <?= h(($receipt['representative'] ?? 'Representative not selected').' · '.$receipt['barangay'].' · '.$receipt['address']) ?></p>
-    <p>Received by <?= h($receipt['receiver']) ?> at <?= h($receipt['point_name'] ?? 'No point recorded') ?>.</p>
+    <p>Received by <?= h($receipt['receiver']) ?>.</p>
     <p>Recorded <?= h($receipt['distributed_at'].' · '.$receipt['encoder']) ?></p>
     <table class="table"><thead><tr><th>Relief good</th><th>Quantity issued</th></tr></thead><tbody>
         <?php foreach ($items as $line): ?>
@@ -227,43 +176,6 @@ require __DIR__ . '/includes/header.php';
 <a class="btn btn-primary" target="_blank" rel="noopener" href="?receipt=<?= (int)$receipt['id'] ?>&amp;pdf=1">Print receipt PDF</a>
 </section>
 <a class="btn btn-outline-secondary" href="relief_distribution.php">Return to distributions</a>
-<?php elseif ($addingPoint): ?>
-<?php if ($error): ?><p role="alert"><?= h($error) ?></p><?php endif; ?>
-<a class="btn btn-outline-secondary mb-3" href="relief_distribution.php">Return to distributions</a>
-<?php if (!$editPoint && ($_GET['action'] ?? '') === 'point'): ?>
-<section class="content-card p-3 p-md-4 mb-4">
-    <h2 class="h4">Relief points</h2>
-    <a class="btn btn-primary" href="?action=new_point">Add relief point</a>
-    <a class="btn btn-outline-secondary" href="archived.php?type=relief_points&amp;view=active">Archive relief points</a>
-    <ul class="list-group mt-3">
-        <?php foreach ($pdo->query('SELECT id,name,barangay,active FROM relief_points WHERE archived_at IS NULL ORDER BY barangay,name') as $listed): ?>
-            <li class="list-group-item"><a href="?edit_point=<?= (int)$listed['id'] ?>"><?= h($listed['name'].' · '.$listed['barangay']) ?></a>
-                <?= $listed['active'] ? '· Active' : '· Inactive' ?>
-            </li>
-        <?php endforeach; ?>
-    </ul>
-</section>
-<?php else: ?>
-<section class="form-panel w-100">
-    <h2 class="h4"><?= $editPoint ? 'Edit relief point' : 'Add relief point' ?></h2>
-    <form method="post" action="?action=new_point<?= $editPoint ? '&amp;edit_point='.(int)$editPoint : '' ?>" class="workflow-form">
-        <?= csrfField() ?>
-        <label class="d-block">Point name<input class="form-control" name="name" required maxlength="100" value="<?= h($pointForm['name']) ?>"></label>
-        <label class="d-block">Barangay<select class="form-select" name="barangay" required><option value="">Choose barangay</option>
-                <?php foreach (BARANGAYS as $area): ?><option <?= $pointForm['barangay'] === $area ? 'selected' : '' ?>><?= $area ?></option><?php endforeach; ?>
-        </select></label>
-            <?php
-            $pickerKind = 'relief_locations';
-            $point = $pointForm;
-
-            require __DIR__ . '/map/picker.php';
-            ?>
-        <?php if ($editPoint): ?><label class="d-block mb-2"><input type="checkbox" name="inactive" value="yes" <?= $pointForm['active'] ? '' : 'checked' ?>> Inactive (closed for distribution)</label><?php endif; ?>
-        <button class="btn btn-primary" name="action" value="add_point">Save relief point</button>
-        <a class="btn btn-outline-secondary" href="relief_distribution.php">Cancel</a>
-    </form>
-</section>
-<?php endif; ?>
 <?php elseif ($distributing): ?>
 <?php if ($error): ?><p role="alert"><?= h($error) ?></p><?php endif; ?>
 <p><a class="btn btn-outline-secondary" href="relief_distribution.php">Cancel</a></p>
@@ -272,30 +184,41 @@ require __DIR__ . '/includes/header.php';
     <input type="hidden" name="submission_key" value="<?= h($key) ?>">
     <section class="form-section">
         <h2 class="h5">Receiving details</h2>
-        <label class="d-block mb-2">Registered household<select class="form-select" name="household" required>
+        <label class="d-block mb-2">Find household<input class="form-control mb-2" id="find-household" type="search" placeholder="Find representative or address"></label>
+        <label class="d-block mb-2">Affected household<select class="form-select" name="household" required>
                 <option value="">Choose household</option>
             <?php
             $query = $pdo->query("SELECT h.id,h.barangay,h.address,h.registry_reason,m.full_name FROM households h LEFT JOIN household_representatives r ON r.household_id=h.id
-                LEFT JOIN household_members m ON m.id=r.member_id ORDER BY h.barangay,m.full_name,h.address");
+                LEFT JOIN household_members m ON m.id=r.member_id WHERE h.registry_reason IN ('Affected','Monitored and affected') ORDER BY h.barangay,m.full_name,h.address");
 
             foreach ($query as $row): ?>
-                <?php $eligible = in_array($row['registry_reason'], ['Affected','Monitored and affected'], true); ?>
-                <option value="<?= (int)$row['id'] ?>" <?= $eligible ? '' : 'disabled' ?> <?= $household === (string)$row['id'] ? 'selected' : '' ?>><?= h(($row['full_name'] ?? 'Representative not selected').' · '.$row['barangay'].' · '.$row['address'].' · '.($eligible ? 'Eligible' : 'Not classified as affected')) ?></option>
+                <option value="<?= (int)$row['id'] ?>" <?= $household === (string)$row['id'] ? 'selected' : '' ?>><?= h(($row['full_name'] ?? 'Representative not selected').' · '.$row['barangay'].' · '.$row['address']) ?></option>
             <?php endforeach; ?>
     </select></label>
     <p class="form-text">New households appear here. Relief can be recorded only for households classified as Affected or Monitored and affected in the <a href="households/index.php">household registry</a>.</p>
-    <label class="d-block mb-2">Actual receiving representative<input class="form-control" name="receiver" list="receiver-names" required maxlength="100" value="<?= h($receiver) ?>"></label>
+    <label class="d-block mb-2">Receiver (choose a household member or type another name)<input class="form-control" name="receiver" list="receiver-names" required maxlength="100" value="<?= h($receiver) ?>"></label>
     <datalist id="receiver-names"></datalist>
     <script>
         const householdSelect = document.querySelector('select[name="household"]');
+        document.querySelector('#find-household').oninput = function () {
+            for (const option of householdSelect.options) {
+                option.hidden = option.value && !option.selected && !option.text.toLowerCase().includes(this.value.toLowerCase());
+            }
+        };
         const receiverNames = document.getElementById('receiver-names');
-        const members = <?= json_encode($pdo->query('SELECT household_id,full_name FROM household_members WHERE active=1 ORDER BY full_name')->fetchAll(), JSON_HEX_TAG) ?>;
-        function listReceivers() {
+        async function listReceivers() {
+            const household = householdSelect.value;
             receiverNames.replaceChildren();
-            for (const member of members) {
-                if (String(member.household_id) === householdSelect.value) {
-                    receiverNames.append(new Option(member.full_name));
+            if (!household) return;
+            try {
+                const response = await fetch('?members=' + encodeURIComponent(household));
+                if (!response.ok) return;
+                const names = await response.json();
+                if (householdSelect.value === household) {
+                    for (const name of names) receiverNames.append(new Option(name));
                 }
+            } catch {
+                // Staff can still type the receiver's name when suggestions are unavailable.
             }
         }
         householdSelect.addEventListener('change', () => {
@@ -304,56 +227,86 @@ require __DIR__ . '/includes/header.php';
         });
         listReceivers();
     </script>
-    <label class="d-block mb-3">Relief point (optional)<select class="form-select" name="point">
-            <option value="">No point recorded</option>
-            <?php foreach ($pdo->query('SELECT * FROM relief_points WHERE archived_at IS NULL AND active=1 ORDER BY barangay,name') as $row): ?>
-                <option value="<?= (int)$row['id'] ?>" <?= $pointId === (string)$row['id'] ? 'selected' : '' ?>><?= h($row['name'].' · '.$row['barangay'].' · '.$row['address']) ?></option>
-            <?php endforeach; ?>
-    </select></label>
 </section>
 <section class="form-section relief-goods-grid">
     <h2 class="h5">Goods to issue</h2>
-    <?php foreach ($pdo->query('SELECT * FROM relief_goods WHERE archived_at IS NULL AND balance>0 ORDER BY name,unit') as $row): ?>
-        <label class="d-block mb-2"><?= h($row['name'].' · '.$row['balance'].' '.$row['unit'].' available') ?>
-            <input class="form-control" type="number" min="0" max="<?= (int)$row['balance'] ?>" name="quantities[<?= (int)$row['id'] ?>]" value="<?= h(is_string($quantities[$row['id']] ?? null) ? $quantities[$row['id']] : '') ?>">
-        </label>
+    <?php
+    $goods = $pdo->query('SELECT id,name,balance,unit FROM relief_goods WHERE archived_at IS NULL AND balance>0 ORDER BY name,unit')->fetchAll();
+    $selected = is_array($_POST['goods'] ?? null) ? $_POST['goods'] : [''];
+    ?>
+    <div id="goods-lines">
+    <?php foreach ($selected as $index => $selectedId): ?>
+        <div class="row mb-2">
+            <label class="col-sm-8">Good<select class="form-select" name="goods[]" required>
+                <option value="">Choose a good</option>
+                <?php foreach ($goods as $good): ?>
+                    <option value="<?= (int)$good['id'] ?>" <?= (string)$good['id'] === $selectedId ? 'selected' : '' ?>><?= h($good['name'].' · '.$good['balance'].' '.$good['unit'].' available') ?></option>
+                <?php endforeach; ?>
+            </select></label>
+            <label class="col-sm-4">Quantity<input class="form-control" type="number" min="1" required name="amounts[]" value="<?= h(is_scalar($_POST['amounts'][$index] ?? '') ? ($_POST['amounts'][$index] ?? '') : '') ?>"></label>
+            <button class="btn btn-link remove-line" type="button">Remove</button>
+        </div>
     <?php endforeach; ?>
+    </div>
+    <button class="btn btn-outline-secondary" type="button" id="add-line">Add another good</button>
+    <script>
+        const lines = document.querySelector('#goods-lines');
+        document.querySelector('#add-line').onclick = function () {
+            const line = lines.firstElementChild.cloneNode(true);
+            line.querySelector('select').value = '';
+            line.querySelector('input').value = '';
+            lines.append(line);
+            line.querySelector('select').focus();
+        };
+        lines.onclick = function (event) {
+            if (event.target.matches('.remove-line') && lines.children.length > 1) event.target.parentElement.remove();
+        };
+    </script>
 </section>
 <button class="btn btn-primary" name="action" value="distribute">Record distribution</button>
 </form>
 <?php else: ?>
 <p class="d-flex flex-wrap gap-2">
-    <a class="btn btn-primary" href="?action=distribute">Record distribution</a>
-    <a class="btn btn-outline-primary" href="?action=point">Manage relief points</a>
+    <a class="btn btn-primary" href="?action=distribute">Distribute to household</a>
     <a class="btn btn-outline-secondary" href="relief_inventory/index.php">Municipal inventory</a>
 </p>
 <h2 id="history" class="h4 mt-4">Distribution history</h2>
     <?php
     $search = is_string($_GET['q'] ?? null) ? trim($_GET['q']) : '';
     $term = searchPattern($search);
-    $filter = " WHERE d.receiver LIKE ? ESCAPE '!' OR p.name LIKE ? ESCAPE '!'";
-    $query = $pdo->prepare('SELECT COUNT(*) FROM relief_distributions d LEFT JOIN relief_points p ON p.id=d.point_id' . $filter);
-    $query->execute([$term,$term]);
+    $area = is_string($_GET['area'] ?? null) ? $_GET['area'] : '';
+    $date = is_string($_GET['date'] ?? null) ? $_GET['date'] : '';
+    $filter = " WHERE (d.receiver LIKE ? ESCAPE '!' OR h.address LIKE ? ESCAPE '!' OR m.full_name LIKE ? ESCAPE '!' OR CONCAT('ATOK-RD-',d.id)=?)";
+    $args = [$term,$term,$term,$search];
+    if ($area !== '') {
+        $filter .= ' AND d.barangay_at_issue=?';
+        $args[] = $area;
+    }
+    if ($date !== '') {
+        $filter .= ' AND DATE(d.distributed_at)=?';
+        $args[] = validDate($date) ? $date : null;
+    }
+    $query = $pdo->prepare('SELECT COUNT(*) FROM (' . $historySql . $filter . ') matches_found');
+    $query->execute($args);
     $total = (int)$query->fetchColumn();
     [$page, $offset, $pages] = pageWindow($total, (int)filter_input(INPUT_GET, 'page', FILTER_VALIDATE_INT));
     $history = $pdo->prepare($historySql . $filter . " ORDER BY d.id DESC LIMIT 10 OFFSET $offset");
-    $history->execute([$term,$term]);
+    $history->execute($args);
     ?>
-<form method="get" action="#history" class="filter-panel"><label>Find receiver or relief point<input class="form-control" name="q" value="<?= h($search) ?>"></label> <button class="btn btn-outline-secondary">Search</button></form>
+<form method="get" action="#history" class="filter-panel"><label>Receipt reference, receiver or household<input class="form-control" name="q" value="<?= h($search) ?>"></label> <label>Barangay<select name="area" class="form-select"><option value="">All barangays</option><?php foreach (BARANGAYS as $name): ?><option <?= $area === $name ? 'selected' : '' ?>><?= h($name) ?></option><?php endforeach; ?></select></label> <label>Date issued<input type="date" class="form-control" name="date" value="<?= h($date) ?>"></label> <button class="btn btn-outline-secondary">Search</button></form>
 <?php if (!$total): ?><p class="empty-state">No matching distributions.</p><?php endif; ?>
 <div class="table-responsive"><table class="table log-table">
-        <thead><tr><th>Date</th><th>Receiving household</th><th>Receiver</th><th>Relief point</th><th>Receipt</th></tr></thead>
+        <thead><tr><th>Date</th><th>Receiving household</th><th>Receiver</th><th>Receipt</th></tr></thead>
         <tbody><?php foreach ($history as $entry): ?>
                 <tr>
                     <td><?= h($entry['distributed_at']) ?></td>
                     <td><?= h(($entry['representative'] ?? 'Representative not selected').' · '.($entry['barangay_at_issue'] ?? 'Unconfirmed')) ?></td>
                     <td><?= h($entry['receiver']) ?></td>
-                    <td><?= h($entry['point_name'] ?? 'No point recorded') ?></td>
                     <td><a class="btn btn-outline-secondary btn-sm" href="?receipt=<?= (int)$entry['id'] ?>">View receipt</a></td>
                 </tr>
         <?php endforeach; ?></tbody>
 </table></div>
-<?php if ($page>1): ?><a href="?q=<?= urlencode($search) ?>&amp;page=<?= $page-1 ?>#history">Previous</a><?php endif; ?>
-<?php if ($page<$pages): ?><a href="?q=<?= urlencode($search) ?>&amp;page=<?= $page+1 ?>#history">Next</a><?php endif; ?>
+<?php if ($page>1): ?><a href="?q=<?= urlencode($search) ?>&amp;area=<?= urlencode($area) ?>&amp;date=<?= urlencode($date) ?>&amp;page=<?= $page-1 ?>#history">Previous</a><?php endif; ?>
+<?php if ($page<$pages): ?><a href="?q=<?= urlencode($search) ?>&amp;area=<?= urlencode($area) ?>&amp;date=<?= urlencode($date) ?>&amp;page=<?= $page+1 ?>#history">Next</a><?php endif; ?>
 <?php endif; ?>
 <?php require __DIR__ . '/includes/footer.php'; ?>

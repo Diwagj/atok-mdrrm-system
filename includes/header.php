@@ -52,7 +52,6 @@ $base = h(rtrim($baseUrl, '/'));
                                 <ul class="dropdown-menu">
                                     <li><a class="dropdown-item" href="<?= $base ?>/relief_distribution.php">Relief distribution</a></li>
                                     <li><a class="dropdown-item" href="<?= $base ?>/relief_inventory/index.php">Relief inventory</a></li>
-                                    <li><a class="dropdown-item" href="<?= $base ?>/relief_distribution.php?action=point">Relief points</a></li>
                                 </ul>
                             </details>
                             <details class="dropdown">

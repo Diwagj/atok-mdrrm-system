@@ -24,7 +24,7 @@ if ($correcting) {
     }
 }
 $date = $today;
-$direction = posted('direction');
+$direction = $_SERVER['REQUEST_METHOD'] === 'POST' ? posted('direction') : (isset($_GET['issue']) ? 'Stock-out' : 'Stock-in');
 $reason = trim(posted('reason'));
 $error = '';
 
@@ -196,6 +196,7 @@ require __DIR__ . '/../includes/header.php';
                         <option value="<?= (int)$row['id'] ?>" <?= posted('good') === (string)$row['id'] ? 'selected' : '' ?>><?= h($row['name'].' · '.$row['unit'].' · '.$row['balance'].' available') ?></option>
                     <?php endforeach; ?>
             </select></label>
+            <p>Issuing goods to a household? <a href="../relief_distribution.php?action=distribute">Record a distribution</a> to deduct stock and create its receipt together.</p>
             <label class="d-block mb-2">Movement<select class="form-select" name="direction" required>
                     <option value="">Choose type</option><option <?= $direction === 'Stock-in' ? 'selected' : '' ?>>Stock-in</option><option <?= $direction === 'Stock-out' ? 'selected' : '' ?>>Stock-out</option>
             </select></label>

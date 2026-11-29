@@ -100,11 +100,11 @@ require __DIR__ . '/../includes/header.php';
 ?>
 <h1>Municipal relief inventory</h1>
 <p class="d-flex flex-wrap gap-2">
-    <a class="btn btn-primary" href="?action=add">Add good</a>
-    <a class="btn btn-outline-primary" href="movements.php?action=add">Record stock movement</a>
+    <a class="btn btn-primary" href="movements.php?action=add">Receive stock</a>
+    <a class="btn btn-outline-secondary" href="?action=add">Add good</a>
+    <a class="btn btn-outline-secondary" href="movements.php?action=add&amp;issue=1">Other stock-out</a>
     <a class="btn btn-outline-primary" href="../relief_distribution.php?action=distribute">Distribute goods</a>
     <a class="btn btn-outline-secondary" href="movements.php">Movement history</a>
-    <a class="btn btn-outline-secondary" href="../relief_distribution.php?action=point">Manage relief points</a>
     <a class="btn btn-outline-secondary" href="../archived.php?type=relief_goods&amp;view=active">Archive goods</a>
 </p>
 <?php if (!$managing):

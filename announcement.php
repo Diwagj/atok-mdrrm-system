@@ -149,6 +149,7 @@ require __DIR__ . '/includes/header.php';
         <p>The latest published announcement appears on the public sign-in page.</p>
         <button class="btn btn-primary" name="action" value="save"><?= $id ? 'Save changes' : 'Save draft' ?></button>
         <?php if ($notice['status'] !== 'Published'): ?>
+            <p>Residents can read published notices. The latest published notice also appears on the public sign-in page.</p>
             <button class="btn btn-outline-primary" name="action" value="publish">Publish announcement</button>
         <?php else: ?>
             <a class="btn btn-outline-danger" href="?action=withdraw&amp;id=<?= (int)$id ?>">Withdraw announcement</a>
