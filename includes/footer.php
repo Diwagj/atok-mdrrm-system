@@ -17,6 +17,6 @@
 </footer>
 <?php $base = h(rtrim($baseUrl, '/'), ENT_QUOTES, 'UTF-8'); ?>
 <script src="<?= $base ?>/assets/vendor/bootstrap.bundle.min.js"></script>
-<script src="<?= $base ?>/assets/js/password-toggle.js?v=1" defer></script>
+<script src="<?= $base ?>/assets/js/password-toggle.js?v=3" defer></script>
 </body>
 </html>

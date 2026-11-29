@@ -9,6 +9,7 @@
     --atok-border: #cad7dc;
     --atok-page: #e8eef1;
     --atok-surface: #fffdf8;
+    --atok-input: #f3f6f7;
     --atok-blue-tint: #eaf1f4;
     --atok-green-tint: #eaf1ed;
     --atok-gold: #9b7628;
@@ -23,6 +24,8 @@ a:hover, a:focus, a:focus-visible { color: #103f55; text-decoration: none !impor
 .masthead-office { color: #344c59; font-size: .98rem; }
 .navbar { background: var(--atok-navy); }
 .navbar-toggler, .btn, .form-control, .form-select { border-radius: 0; }
+.form-control, .form-select { background-color: var(--atok-input); }
+.form-control:focus, .form-select:focus { background-color: var(--atok-input); }
 .btn { font-weight: 600; }
 .btn-primary { --bs-btn-bg: var(--atok-navy); --bs-btn-border-color: var(--atok-navy); --bs-btn-hover-bg: #102f40; --bs-btn-hover-border-color: #102f40; --bs-btn-active-bg: #102f40; --bs-btn-active-border-color: #102f40; }
 .btn-outline-primary { --bs-btn-color: var(--atok-navy); --bs-btn-border-color: var(--atok-navy); --bs-btn-hover-bg: var(--atok-navy); --bs-btn-hover-border-color: var(--atok-navy); }
@@ -56,9 +59,12 @@ main [role="alert"] { padding: .75rem 1rem; border-left: 4px solid #953b25; back
 .feedback-error { color: #70251c; border-left-width: 6px !important; font-weight: 500; }
 .feedback-notice { padding: .75rem 1rem; border-left: 4px solid #175b59; background: #e8f3f1; }
 .navbar-collapse { gap: .5rem; }
-.password-toggle-control { display: flex; align-items: stretch; gap: .4rem; width: 100%; }
-.password-toggle-control .form-control { flex: 1 1 auto; min-width: 0; }
-.password-toggle-button { min-width: 4.5rem; }
+.password-toggle-control { position: relative; width: 100%; }
+.password-toggle-control .form-control { width: 100%; padding-right: 3rem; }
+.password-toggle-button { position: absolute; top: 0; right: 0; bottom: 0; display: inline-flex; width: 2.75rem; align-items: center; justify-content: center; padding: 0; border: 0; color: var(--atok-navy); background: transparent; cursor: pointer; }
+.password-toggle-button:hover { color: #102f40; background: #e3ebef; }
+.password-toggle-button:focus-visible { z-index: 1; outline: 2px solid var(--atok-teal); outline-offset: -3px; }
+.password-toggle-button svg { display: block; }
 .dashboard-grid { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 1rem; align-items: start; }
 .dashboard-card, .content-card, .filter-panel, .form-panel, .summary-panel {
     border: 1px solid var(--atok-border);

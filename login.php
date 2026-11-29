@@ -36,6 +36,9 @@ try {
                 go('index.php');
             }
         } else {
+            $loginError = $account
+                ? 'Password is incorrect.'
+                : 'No account was found with that email address.';
             $query = $pdo->prepare("INSERT INTO login_attempts(attempt_key,failed_attempts,window_started_at,updated_at)
                 VALUES(?,1,CURRENT_TIMESTAMP,CURRENT_TIMESTAMP)
                 ON DUPLICATE KEY UPDATE
