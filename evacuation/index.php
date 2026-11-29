@@ -7,13 +7,13 @@ require_once __DIR__ . '/../map/boundary.php';
 $user = requireRole('staff');
 $editing = isset($_GET['id']);
 $adding = ($_GET['action'] ?? '') === 'add';
-$deleting = ($_GET['action'] ?? '') === 'delete' && $editing;
+if (($_GET['action'] ?? '') === 'delete') { go('archived.php?type=evacuation_centers&view=active'); }
 $managing = $editing || $adding;
 $id = filter_input(INPUT_GET, 'id', FILTER_VALIDATE_INT);
 $form = ['name' => '', 'barangay' => '', 'address' => '', 'capacity' => '', 'status' => 'Open'];
 
 if ($editing) {
-    $query = $pdo->prepare('SELECT * FROM evacuation_centers WHERE id=?');
+    $query = $pdo->prepare('SELECT * FROM evacuation_centers WHERE archived_at IS NULL AND id=?');
     $query->execute([$id]);
     $form = $query->fetch();
 
@@ -28,17 +28,14 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
     try {
         $pdo->beginTransaction();
         if ($editing) {
-            $query = $pdo->prepare('SELECT id FROM evacuation_centers WHERE id=? FOR UPDATE');
+            $query = $pdo->prepare('SELECT id FROM evacuation_centers WHERE archived_at IS NULL AND id=? FOR UPDATE');
             $query->execute([$id]);
 
             if (!$query->fetchColumn()) {
                 throw new DomainException('Center no longer exists.');
             }
         }
-        if ($deleting && posted('action') === 'delete' && posted('confirm') === 'yes') {
-            $query = $pdo->prepare('DELETE FROM evacuation_centers WHERE id=?');
-            $query->execute([$id]);
-        } elseif (posted('action') === 'save') {
+        if (posted('action') === 'save') {
             foreach (['name', 'barangay', 'address', 'capacity', 'status'] as $key) {
                 $form[$key] = trim(posted($key));
             }
@@ -117,7 +114,7 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
 }
 $search = is_string($_GET['q'] ?? null) ? trim($_GET['q']) : '';
 $term = searchPattern($search);
-$where = " WHERE (name LIKE ? ESCAPE '!' OR barangay LIKE ? ESCAPE '!' OR address LIKE ? ESCAPE '!' )";
+$where = " WHERE archived_at IS NULL AND (name LIKE ? ESCAPE '!' OR barangay LIKE ? ESCAPE '!' OR address LIKE ? ESCAPE '!' )";
 $args = [$term, $term, $term];
 $area = in_array($_GET['barangay'] ?? '', BARANGAYS, true) ? $_GET['barangay'] : '';
 $open = ($_GET['status'] ?? '') === 'Open';
@@ -174,17 +171,6 @@ require __DIR__ . '/../includes/header.php';
         <?php if ($page > 1): ?><a href="?page=<?= $page-1 ?>&amp;status=<?= $open ? 'Open' : '' ?>&amp;barangay=<?= urlencode($area) ?>&amp;q=<?= urlencode($search) ?>">Previous</a><?php endif; ?>
         <?php if ($page < $pages): ?><a href="?page=<?= $page+1 ?>&amp;status=<?= $open ? 'Open' : '' ?>&amp;barangay=<?= urlencode($area) ?>&amp;q=<?= urlencode($search) ?>">Next</a><?php endif; ?>
     </p>
-<?php elseif ($deleting): ?>
-    <section class="form-panel col-md-8">
-        <h2>Confirm center deletion</h2>
-        <p>Delete <strong><?= h($form['name']) ?></strong>? Centers with stay history cannot be deleted.</p>
-        <form method="post">
-            <?= csrfField() ?>
-            <label class="d-block mb-3"><input type="checkbox" name="confirm" value="yes" required> I confirm deletion of this unused center.</label>
-            <button class="btn btn-danger" name="action" value="delete">Delete center</button>
-            <a class="btn btn-outline-secondary" href="?id=<?= (int)$id ?>">Cancel</a>
-        </form>
-    </section>
 <?php else: ?>
     <h2 id="center-form"><?= $editing ? 'Edit center' : 'Add center' ?></h2>
     <form method="post" class="w-100 form-panel workflow-form">
@@ -210,7 +196,7 @@ require __DIR__ . '/../includes/header.php';
         <a class="btn btn-outline-secondary" href="index.php">Cancel</a>
     </form>
     <?php if ($editing): ?>
-        <p class="mt-3"><a class="btn btn-outline-danger" href="?action=delete&amp;id=<?= (int)$id ?>">Delete center</a></p>
+        <p class="mt-3"><a class="btn btn-outline-danger" href="../archived.php?type=evacuation_centers&amp;view=active&amp;q=<?= urlencode($form['name']) ?>">Archive center</a></p>
     <?php endif; ?>
 <?php endif; ?>
 <?php require __DIR__ . '/../includes/footer.php'; ?>

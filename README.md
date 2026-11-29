@@ -48,6 +48,14 @@ The sign-in page includes MDRRMO contact information, the emergency contacts tra
 
 This repository intentionally provides one all-in-one SQL import for a local test installation. It includes a shared demo credential and synthetic data, so it must not be used for operational deployment. The SQL import is for a fresh database only; it does not upgrade an existing installation.
 
+## Staff archive and relief receipts
+
+Every active staff account can open **Registry & admin → Archived records**. Choose a record type and **Current records** to archive a team, center, relief good or relief point. Teams qualify once all linked incidents are resolved or rejected. Centers must be empty and goods must have zero stock. Archived records leave current lists and selectors. Past stays, responses, movements and receipts remain available.
+
+Choose **Archived records** to restore an entry or confirm permanent deletion. Only unused entries can be permanently deleted. Staff can open **Relief → Relief distribution**, select a receipt in history and choose **Print receipt PDF**.
+
+For an existing database from the preceding version, select the application database and run `database/archive-master-records.sql` once. Fresh installations already include these fields.
+
 ## Household registry
 
 Staff open Households to search by member name, barangay or written address. Add a household, add its members, then select an active member as representative. To replace the representative, select another member in the same household. Enrollment verifies residency and issues one resident login per member; hand over the temporary password privately. Temporary passwords are short, exclude easily confused characters, are shown once, and require a password change at first sign-in. Do not print or share them publicly. The sign-in page has no navigation bar.

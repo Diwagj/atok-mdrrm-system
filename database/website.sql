@@ -88,6 +88,7 @@ CREATE TABLE incident_images (
 ) ENGINE=InnoDB;
 
 CREATE TABLE response_teams (
+    archived_at DATETIME NULL,
     id INT UNSIGNED AUTO_INCREMENT PRIMARY KEY,
     name VARCHAR(100) CHARACTER SET utf8mb4 COLLATE utf8mb4_unicode_ci NOT NULL UNIQUE,
     contact_phone VARCHAR(13) NOT NULL DEFAULT '',
@@ -118,6 +119,7 @@ CREATE TABLE response_actions (
 ) ENGINE=InnoDB;
 
 CREATE TABLE evacuation_centers (
+    archived_at DATETIME NULL,
     latitude DECIMAL(10,7),
     longitude DECIMAL(10,7),
     id INT UNSIGNED AUTO_INCREMENT PRIMARY KEY,
@@ -162,6 +164,7 @@ CREATE TABLE evacuation_stays (
 ) ENGINE=InnoDB;
 
 CREATE TABLE relief_goods (
+    archived_at DATETIME NULL,
     id INT UNSIGNED AUTO_INCREMENT PRIMARY KEY,
     name VARCHAR(100) NOT NULL,
     unit VARCHAR(40) NOT NULL,
@@ -187,6 +190,7 @@ CREATE TABLE stock_movements (
 ) ENGINE=InnoDB;
 
 CREATE TABLE relief_points (
+    archived_at DATETIME NULL,
     latitude DECIMAL(10,7),
     longitude DECIMAL(10,7),
     active BOOLEAN NOT NULL DEFAULT TRUE,

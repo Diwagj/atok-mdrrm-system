@@ -59,7 +59,7 @@ if (!$error) {
     $query->execute([$area, $area]);
     $householdSummary = $query->fetchAll();
     [$arrivalRange, $arrivalArgs] = reportDateRange('arrived_at', $dates);
-    $query = $pdo->prepare("SELECT c.name,c.barangay,c.status,c.capacity,
+    $query = $pdo->prepare("SELECT c.name,c.barangay,CASE WHEN c.archived_at IS NULL THEN c.status ELSE 'Archived' END AS status,c.capacity,
         COALESCE(current_stays.staying,0) AS staying,COALESCE(period_arrivals.arrivals,0) AS arrivals
         FROM evacuation_centers c
         LEFT JOIN (SELECT center_id,COUNT(*) AS staying FROM evacuation_stays

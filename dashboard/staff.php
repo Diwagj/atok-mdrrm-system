@@ -29,12 +29,12 @@ $incidentStatusTotals = [
 ];
 $query = $pdo->prepare("SELECT COUNT(DISTINCT c.id) AS centers,COUNT(s.id) AS staying
     FROM evacuation_centers c LEFT JOIN evacuation_stays s ON s.center_id=c.id AND s.left_at IS NULL
-    WHERE c.status='Open' AND (?='' OR c.barangay=?)");
+    WHERE c.archived_at IS NULL AND c.status='Open' AND (?='' OR c.barangay=?)");
 $query->execute($args);
 $centerTotals = $query->fetch();
 $query = $pdo->prepare("SELECT c.id,c.name,c.barangay,c.capacity,COUNT(s.id) AS staying FROM evacuation_centers c
     LEFT JOIN evacuation_stays s ON s.center_id=c.id AND s.left_at IS NULL
-    WHERE c.status='Open' AND (?='' OR c.barangay=?) GROUP BY c.id ORDER BY (COUNT(s.id) > 0) DESC, COUNT(s.id) / c.capacity DESC, c.name, c.id LIMIT 5");
+    WHERE c.archived_at IS NULL AND c.status='Open' AND (?='' OR c.barangay=?) GROUP BY c.id ORDER BY (COUNT(s.id) > 0) DESC, COUNT(s.id) / c.capacity DESC, c.name, c.id LIMIT 5");
 $query->execute($args);
 $centers = $query->fetchAll(PDO::FETCH_ASSOC);
 $query = $pdo->prepare(
@@ -43,10 +43,10 @@ $query = $pdo->prepare(
 $query->execute($args);
 $affected = $query->fetchColumn();
 $attention = (int) $pdo
-    ->query('SELECT COUNT(*) FROM relief_goods WHERE balance<=minimum_stock')
+    ->query('SELECT COUNT(*) FROM relief_goods WHERE archived_at IS NULL AND balance<=minimum_stock')
     ->fetchColumn();
 $query = $pdo->query("SELECT id,name,unit,balance,minimum_stock FROM relief_goods
-    WHERE balance<=minimum_stock
+    WHERE archived_at IS NULL AND balance<=minimum_stock
     ORDER BY (balance=0) DESC,name,unit
     LIMIT 5");
 $goodsNeedingAttention = $query->fetchAll(PDO::FETCH_ASSOC);

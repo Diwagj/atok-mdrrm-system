@@ -89,7 +89,7 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
             ($action === 'Assign team' && in_array($status, ['Verified', 'Responding'], true))
         ) {
             $teamId = filter_var(posted('team'), FILTER_VALIDATE_INT);
-            $query = $pdo->prepare('SELECT active FROM response_teams WHERE id=? FOR UPDATE');
+            $query = $pdo->prepare('SELECT active FROM response_teams WHERE archived_at IS NULL AND id=? FOR UPDATE');
             $query->execute([$teamId]);
 
             if (!$query->fetchColumn()) {
@@ -103,7 +103,7 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
             in_array($status, ['Responding', 'Verified'], true)
         ) {
             $teamId = filter_var(posted('team'), FILTER_VALIDATE_INT);
-            $query = $pdo->prepare('SELECT active FROM response_teams WHERE id=? FOR UPDATE');
+            $query = $pdo->prepare('SELECT active FROM response_teams WHERE archived_at IS NULL AND id=? FOR UPDATE');
             $query->execute([$teamId]);
 
             if (!$query->fetchColumn()) {
@@ -203,7 +203,7 @@ require __DIR__ . '/../includes/header.php';
                     <select class="form-select" name="team">
                         <option value="">Choose for dispatch</option>
                         <?php
-                        $teams = $pdo->prepare('SELECT id,name FROM response_teams WHERE active=1 AND id NOT IN
+                        $teams = $pdo->prepare('SELECT id,name FROM response_teams WHERE archived_at IS NULL AND active=1 AND id NOT IN
                             (SELECT team_id FROM incident_assignments WHERE incident_id=?) ORDER BY name');
                         $teams->execute([$id]);
 

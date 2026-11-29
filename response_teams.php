@@ -6,13 +6,15 @@ require __DIR__ . '/includes/session.php';
 $user = requireRole('staff');
 $editing = isset($_GET['id']);
 $adding = ($_GET['action'] ?? '') === 'add';
-$deleting = ($_GET['action'] ?? '') === 'delete' && $editing;
+if (($_GET['action'] ?? '') === 'delete') {
+    go('archived.php?view=active&type=response_teams');
+}
 $managing = $editing || $adding;
 $team = ['name' => '', 'contact_phone' => '', 'active' => 1];
 $id = filter_input(INPUT_GET, 'id', FILTER_VALIDATE_INT);
 
 if ($editing) {
-    $query = $pdo->prepare('SELECT * FROM response_teams WHERE id=?');
+    $query = $pdo->prepare('SELECT * FROM response_teams WHERE archived_at IS NULL AND id=?');
     $query->execute([$id]);
     $team = $query->fetch();
 
@@ -27,31 +29,14 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
     try {
         $pdo->beginTransaction();
         if ($editing) {
-            $query = $pdo->prepare('SELECT id FROM response_teams WHERE id=? FOR UPDATE');
+            $query = $pdo->prepare('SELECT id FROM response_teams WHERE archived_at IS NULL AND id=? FOR UPDATE');
             $query->execute([$id]);
 
             if (!$query->fetchColumn()) {
                 throw new DomainException('Team no longer exists.');
             }
         }
-        if ($deleting && posted('action') === 'delete') {
-            if (posted('confirm') !== 'yes') {
-                throw new DomainException('Confirm permanent deletion first.');
-            }
-            $query = $pdo->prepare("SELECT i.status FROM incidents i WHERE i.id IN (
-                SELECT incident_id FROM incident_assignments WHERE team_id=?
-                UNION SELECT incident_id FROM response_actions WHERE team_id=?
-            ) FOR UPDATE");
-            $query->execute([$id, $id]);
-            $statuses = $query->fetchAll(PDO::FETCH_COLUMN);
-            if (array_diff($statuses, ['Resolved', 'Rejected'])) {
-                throw new DomainException('Resolve or reject all linked incidents before removing this team.');
-            }
-            $query = $statuses
-                ? $pdo->prepare('UPDATE response_teams SET active=0 WHERE id=?')
-                : $pdo->prepare('DELETE FROM response_teams WHERE id=?');
-            $query->execute([$id]);
-        } elseif (posted('action') === 'save') {
+        if (posted('action') === 'save') {
             $team['name'] = trim(posted('name'));
             $team['contact_phone'] = trim(posted('phone'));
             $team['active'] = (int) (posted('active') === 'yes');
@@ -108,18 +93,7 @@ require __DIR__ . '/includes/header.php';
 <?php if (!$managing): ?>
     <p><a class="btn btn-primary" href="?action=add">Add response team</a></p>
 <?php endif; ?>
-<?php if ($deleting): ?>
-    <section class="form-panel col-md-7">
-        <h2>Confirm team deletion</h2>
-        <p>Delete <strong><?= h($team['name']) ?></strong>? Unused teams are permanently deleted. Teams with only resolved or rejected incidents are retired from dispatch and kept in history.</p>
-        <form method="post">
-            <?= csrfField() ?>
-            <label class="d-block mb-3"><input type="checkbox" name="confirm" value="yes" required> I confirm removal of this team from dispatch.</label>
-            <button class="btn btn-danger" name="action" value="delete">Delete team</button>
-            <a class="btn btn-outline-secondary" href="?id=<?= (int)$id ?>">Cancel</a>
-        </form>
-    </section>
-<?php elseif ($managing): ?>
+<?php if ($managing): ?>
     <h2 class="h5"><?= $editing ? 'Edit team' : 'Add team' ?></h2>
     <form method="post" class="col-md-7 mb-4 form-panel workflow-form">
         <?= csrfField() ?>
@@ -130,14 +104,14 @@ require __DIR__ . '/includes/header.php';
         <a class="btn btn-outline-secondary" href="response_teams.php">Cancel</a>
     </form>
     <?php if ($editing): ?>
-        <p><a class="btn btn-outline-danger" href="?action=delete&amp;id=<?= (int)$id ?>">Delete team</a></p>
+        <p><a class="btn btn-outline-danger" href="archived.php?view=active&amp;type=response_teams&amp;q=<?= urlencode($team['name']) ?>">Archive team</a></p>
     <?php endif; ?>
 <?php else: ?>
 
 <?php
 $search = is_string($_GET['q'] ?? null) ? trim($_GET['q']) : '';
 $term = searchPattern($search);
-$where = " WHERE name LIKE ? ESCAPE '!'";
+$where = " WHERE archived_at IS NULL AND name LIKE ? ESCAPE '!'";
 $args = [$term];
 $query = $pdo->prepare('SELECT COUNT(*) FROM response_teams' . $where);
 $query->execute($args);

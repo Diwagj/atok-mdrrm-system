@@ -15,9 +15,9 @@ $queries = [
     'incidents' => "SELECT incident_type AS label, status, barangay, latitude, longitude FROM incidents
         WHERE status IN ('Verified','Responding','Resolved') AND latitude IS NOT NULL AND longitude IS NOT NULL",
     'centers' => "SELECT name AS label,status,barangay,latitude,longitude FROM evacuation_centers
-        WHERE status='Open' AND latitude IS NOT NULL AND longitude IS NOT NULL",
+        WHERE archived_at IS NULL AND status='Open' AND latitude IS NOT NULL AND longitude IS NOT NULL",
     'relief_locations' => "SELECT name AS label,'Distribution point' AS status,barangay,latitude,longitude FROM relief_points
-        WHERE active=1 AND latitude IS NOT NULL AND longitude IS NOT NULL"
+        WHERE archived_at IS NULL AND active=1 AND latitude IS NOT NULL AND longitude IS NOT NULL"
 ];
 
 if ($user['role'] === 'staff') {

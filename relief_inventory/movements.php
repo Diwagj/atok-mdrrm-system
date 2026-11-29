@@ -68,9 +68,11 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
                         'Distribution-linked stock-out movements cannot be corrected here. Keep the receipt unchanged and record a separate documented stock adjustment if needed.'
                     );
                 }
-                $query = $pdo->prepare('SELECT balance FROM relief_goods WHERE id=? FOR UPDATE');
+                $query = $pdo->prepare('SELECT balance FROM relief_goods WHERE archived_at IS NULL AND id=? FOR UPDATE');
                 $query->execute([$source['good_id']]);
-                $balance = (int) $query->fetchColumn();
+                $balance = $query->fetchColumn();
+                if ($balance === false) { throw new DomainException('Restore this good before correcting its stock.'); }
+                $balance = (int)$balance;
                 $reverseDirection = $source['direction'] === 'Stock-in' ? 'Stock-out' : 'Stock-in';
 
                 if ($reverseDirection === 'Stock-out' && (int) $source['quantity'] > $balance) {
@@ -122,7 +124,7 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
     } else {
         try {
             $pdo->beginTransaction();
-            $query = $pdo->prepare('SELECT balance FROM relief_goods WHERE id=? FOR UPDATE');
+            $query = $pdo->prepare('SELECT balance FROM relief_goods WHERE archived_at IS NULL AND id=? FOR UPDATE');
             $query->execute([$goodId]);
             $balance = $query->fetchColumn();
 
@@ -190,7 +192,7 @@ require __DIR__ . '/../includes/header.php';
             <?= csrfField() ?>
             <label class="d-block mb-2">Good and unit<select class="form-select" name="good" required>
                     <option value="">Select good</option>
-                    <?php foreach ($pdo->query('SELECT id,name,unit,balance FROM relief_goods ORDER BY name,unit') as $row): ?>
+                    <?php foreach ($pdo->query('SELECT id,name,unit,balance FROM relief_goods WHERE archived_at IS NULL ORDER BY name,unit') as $row): ?>
                         <option value="<?= (int)$row['id'] ?>" <?= posted('good') === (string)$row['id'] ? 'selected' : '' ?>><?= h($row['name'].' · '.$row['unit'].' · '.$row['balance'].' available') ?></option>
                     <?php endforeach; ?>
             </select></label>

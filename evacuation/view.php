@@ -23,7 +23,7 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
     try {
         $pdo->beginTransaction();
         // Check-in, checkout and center edits take the same center lock first.
-        $query = $pdo->prepare('SELECT capacity,status FROM evacuation_centers WHERE id=? FOR UPDATE');
+        $query = $pdo->prepare('SELECT capacity,status FROM evacuation_centers WHERE archived_at IS NULL AND id=? FOR UPDATE');
         $query->execute([$id]);
         $center = $query->fetch();
 
@@ -177,6 +177,12 @@ if (!$center) {
     exit('Center not found.');
 }
 
+$actions = ['household'=>'Check in household','walkin'=>'Check in walk-in','current'=>'Currently staying','history'=>'Completed stays'];
+if ($center['archived_at'] !== null) {
+    $actions = ['history' => 'Completed stays'];
+    $tab = 'history';
+    $center['status'] = 'Archived';
+}
 $pageTitle = $center['name'];
 $pickerKind = 'walkins';
 $point = [
@@ -196,7 +202,7 @@ require __DIR__ . '/../includes/header.php';
 </div>
 <a class="btn btn-outline-secondary" href="index.php">Return to centers</a>
 <nav class="my-3" aria-label="Center actions">
-    <?php foreach (['household'=>'Check in household','walkin'=>'Check in walk-in','current'=>'Currently staying','history'=>'Completed stays'] as $key=>$label): ?>
+    <?php foreach ($actions as $key=>$label): ?>
         <a class="btn <?= $tab === $key ? 'btn-primary' : 'btn-outline-secondary' ?>" href="?id=<?= $id ?>&amp;tab=<?= $key ?>"><?= $label ?></a>
     <?php endforeach; ?>
 </nav>

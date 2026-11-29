@@ -16,7 +16,7 @@ $distributing = ($_GET['action'] ?? '') === 'distribute';
 $pointForm = ['name' => '', 'address' => '', 'barangay' => '', 'active' => 1];
 
 if (isset($_GET['edit_point'])) {
-    $query = $pdo->prepare('SELECT * FROM relief_points WHERE id=?');
+    $query = $pdo->prepare('SELECT * FROM relief_points WHERE archived_at IS NULL AND id=?');
     $query->execute([$editPoint]);
     $pointForm = $query->fetch();
 
@@ -65,7 +65,7 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
 
             if ($editPoint) {
                 $query = $pdo->prepare(
-                    'UPDATE relief_points SET name=?,barangay=?,address=?,latitude=?,longitude=?,active=? WHERE id=?'
+                    'UPDATE relief_points SET name=?,barangay=?,address=?,latitude=?,longitude=?,active=? WHERE archived_at IS NULL AND id=?'
                 );
                 $values[] = $editPoint;
             } else {
@@ -126,7 +126,7 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
             throw new DomainException('Select a registered affected household.');
         }
         if ($pointId !== '') {
-            $query = $pdo->prepare('SELECT id FROM relief_points WHERE id=? AND active=1 FOR UPDATE');
+            $query = $pdo->prepare('SELECT id FROM relief_points WHERE archived_at IS NULL AND id=? AND active=1 FOR UPDATE');
             $query->execute([$pointId]);
             if (!$query->fetchColumn()) {
                 throw new DomainException('Choose an active distribution point.');
@@ -137,7 +137,7 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
         );
         $query->execute([$household, $pointId === '' ? null : $pointId, $receiver, $user['id'], $key, $recipient['barangay']]);
         $distribution = $pdo->lastInsertId();
-        $stock = $pdo->prepare('SELECT name,balance FROM relief_goods WHERE id=? FOR UPDATE');
+        $stock = $pdo->prepare('SELECT name,balance FROM relief_goods WHERE archived_at IS NULL AND id=? FOR UPDATE');
         $deduct = $pdo->prepare('UPDATE relief_goods SET balance=balance-? WHERE id=?');
         $movement = $pdo->prepare(
             "INSERT INTO stock_movements(good_id,direction,quantity,movement_date,reason,recorded_by) VALUES(?,'Stock-out',?,CURRENT_DATE,'Household relief distribution',?)"
@@ -188,6 +188,24 @@ if (isset($_GET['receipt'])) {
         http_response_code(404);
         exit('Distribution not found.');
     }
+    $query = $pdo->prepare('SELECT g.name,g.unit,i.quantity FROM distribution_items i JOIN relief_goods g ON g.id=i.good_id WHERE i.distribution_id=? ORDER BY g.name,g.unit');
+    $query->execute([$receipt['id']]);
+    $items = $query->fetchAll();
+    if (isset($_GET['pdf'])) {
+        require_once __DIR__ . '/includes/report_pdf.php';
+        $pdf = startOfficeReport('Relief distribution receipt');
+        $pdf->fields(['Receipt'=>'ATOK-RD-' . $receipt['id'], 'Issued'=>$receipt['distributed_at'],
+            'Barangay at issue'=>$receipt['barangay_at_issue'] ?? 'Unconfirmed',
+            'Received by'=>$receipt['receiver'], 'Distribution point'=>$receipt['point_name'] ?? 'No point recorded',
+            'Recorded by'=>$receipt['encoder']]);
+        $rows = [];
+        foreach ($items as $item) {
+            $rows[] = [$item['name'], $item['quantity'], $item['unit']];
+        }
+        $pdf->table(['Relief good','Quantity','Unit'], $rows, [96,35,45]);
+        $pdf->Output('I','relief-receipt-' . (int)$receipt['id'] . '.pdf');
+        exit;
+    }
 }
 
 $pageTitle = 'Relief distribution';
@@ -202,14 +220,11 @@ require __DIR__ . '/includes/header.php';
     <p>Received by <?= h($receipt['receiver']) ?> at <?= h($receipt['point_name'] ?? 'No point recorded') ?>.</p>
     <p>Recorded <?= h($receipt['distributed_at'].' · '.$receipt['encoder']) ?></p>
     <table class="table"><thead><tr><th>Relief good</th><th>Quantity issued</th></tr></thead><tbody>
-        <?php
-        $query = $pdo->prepare('SELECT g.name,g.unit,i.quantity FROM distribution_items i JOIN relief_goods g ON g.id=i.good_id WHERE i.distribution_id=? ORDER BY g.name,g.unit');
-        $query->execute([$receipt['id']]);
-
-        foreach ($query as $line): ?>
+        <?php foreach ($items as $line): ?>
         <tr><td><?= h($line['name']) ?></td><td><?= h($line['quantity'].' '.$line['unit']) ?></td></tr>
     <?php endforeach; ?>
 </tbody></table>
+<a class="btn btn-primary" target="_blank" rel="noopener" href="?receipt=<?= (int)$receipt['id'] ?>&amp;pdf=1">Print receipt PDF</a>
 </section>
 <a class="btn btn-outline-secondary" href="relief_distribution.php">Return to distributions</a>
 <?php elseif ($addingPoint): ?>
@@ -219,8 +234,9 @@ require __DIR__ . '/includes/header.php';
 <section class="content-card p-3 p-md-4 mb-4">
     <h2 class="h4">Relief points</h2>
     <a class="btn btn-primary" href="?action=new_point">Add relief point</a>
+    <a class="btn btn-outline-secondary" href="archived.php?type=relief_points&amp;view=active">Archive relief points</a>
     <ul class="list-group mt-3">
-        <?php foreach ($pdo->query('SELECT id,name,barangay,active FROM relief_points ORDER BY barangay,name') as $listed): ?>
+        <?php foreach ($pdo->query('SELECT id,name,barangay,active FROM relief_points WHERE archived_at IS NULL ORDER BY barangay,name') as $listed): ?>
             <li class="list-group-item"><a href="?edit_point=<?= (int)$listed['id'] ?>"><?= h($listed['name'].' · '.$listed['barangay']) ?></a>
                 <?= $listed['active'] ? '· Active' : '· Inactive' ?>
             </li>
@@ -290,14 +306,14 @@ require __DIR__ . '/includes/header.php';
     </script>
     <label class="d-block mb-3">Relief point (optional)<select class="form-select" name="point">
             <option value="">No point recorded</option>
-            <?php foreach ($pdo->query('SELECT * FROM relief_points WHERE active=1 ORDER BY barangay,name') as $row): ?>
+            <?php foreach ($pdo->query('SELECT * FROM relief_points WHERE archived_at IS NULL AND active=1 ORDER BY barangay,name') as $row): ?>
                 <option value="<?= (int)$row['id'] ?>" <?= $pointId === (string)$row['id'] ? 'selected' : '' ?>><?= h($row['name'].' · '.$row['barangay'].' · '.$row['address']) ?></option>
             <?php endforeach; ?>
     </select></label>
 </section>
 <section class="form-section relief-goods-grid">
     <h2 class="h5">Goods to issue</h2>
-    <?php foreach ($pdo->query('SELECT * FROM relief_goods WHERE balance>0 ORDER BY name,unit') as $row): ?>
+    <?php foreach ($pdo->query('SELECT * FROM relief_goods WHERE archived_at IS NULL AND balance>0 ORDER BY name,unit') as $row): ?>
         <label class="d-block mb-2"><?= h($row['name'].' · '.$row['balance'].' '.$row['unit'].' available') ?>
             <input class="form-control" type="number" min="0" max="<?= (int)$row['balance'] ?>" name="quantities[<?= (int)$row['id'] ?>]" value="<?= h(is_string($quantities[$row['id']] ?? null) ? $quantities[$row['id']] : '') ?>">
         </label>

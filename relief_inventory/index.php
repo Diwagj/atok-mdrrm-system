@@ -11,7 +11,7 @@ $id = filter_input(INPUT_GET, 'id', FILTER_VALIDATE_INT);
 $good = ['name' => '', 'unit' => '', 'minimum_stock' => 0, 'opening_quantity' => 0];
 
 if ($editing) {
-    $query = $pdo->prepare('SELECT * FROM relief_goods WHERE id=?');
+    $query = $pdo->prepare('SELECT * FROM relief_goods WHERE archived_at IS NULL AND id=?');
     $query->execute([$id]);
     $good = $query->fetch();
 
@@ -49,10 +49,11 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
         try {
             if ($editing) {
                 $pdo->beginTransaction();
-                $query = $pdo->prepare('SELECT unit FROM relief_goods WHERE id=? FOR UPDATE');
+                $query = $pdo->prepare('SELECT unit FROM relief_goods WHERE archived_at IS NULL AND id=? FOR UPDATE');
                 $query->execute([$id]);
                 $oldUnit = $query->fetchColumn();
 
+                if ($oldUnit === false) { throw new DomainException('Restore this good before editing.'); }
                 if ($oldUnit !== $good['unit']) {
                     $query = $pdo->prepare('SELECT id FROM stock_movements WHERE good_id=? LIMIT 1');
                     $query->execute([$id]);
@@ -103,11 +104,13 @@ require __DIR__ . '/../includes/header.php';
     <a class="btn btn-outline-primary" href="movements.php?action=add">Record stock movement</a>
     <a class="btn btn-outline-primary" href="../relief_distribution.php?action=distribute">Distribute goods</a>
     <a class="btn btn-outline-secondary" href="movements.php">Movement history</a>
+    <a class="btn btn-outline-secondary" href="../relief_distribution.php?action=point">Manage relief points</a>
+    <a class="btn btn-outline-secondary" href="../archived.php?type=relief_goods&amp;view=active">Archive goods</a>
 </p>
 <?php if (!$managing):
     $search = is_string($_GET['q'] ?? null) ? trim($_GET['q']) : '';
     $term = searchPattern($search);
-    $where = " WHERE (name LIKE ? ESCAPE '!' OR unit LIKE ? ESCAPE '!')";
+    $where = " WHERE archived_at IS NULL AND (name LIKE ? ESCAPE '!' OR unit LIKE ? ESCAPE '!')";
     $attention = ($_GET['attention'] ?? '') === '1';
 
     if ($attention) {
