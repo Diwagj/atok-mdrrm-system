@@ -28,15 +28,14 @@ $addressField = $pickerKind === 'incidents' ? 'location' : 'address';
                 <?php endforeach; ?>
             </details>
 
-            <details class="small"><summary>Map credits</summary>Photon · © <a href="https://www.openstreetmap.org/copyright">OpenStreetMap contributors</a></details>
 
         </div>
         <div class="col-md-7">
-            <div class="d-flex align-items-center flex-wrap gap-2 mt-2">
-            <button type="button" class="btn btn-outline-secondary" data-locate>Use my current location</button>
+            <div class="picker-location-actions mb-2">
+                <button type="button" class="btn btn-sm btn-outline-secondary" data-locate>Use my current location</button>
                 <button type="button" class="btn btn-sm btn-outline-secondary" data-show-atok disabled>Show all Atok</button>
-                <small>Approximate municipal boundary</small>
             </div>
+            <small>Approximate municipal boundary</small>
             <div data-picker-map aria-label="Select a location in Atok" data-boundary="<?= h(json_encode($boundary)) ?>" data-lat="<?= h($boundary['properties']['opening_view'][0]) ?>" data-lng="<?= h($boundary['properties']['opening_view'][1]) ?>" data-zoom="14" data-min-zoom="8"></div>
             <p data-picker-status role="status" class="small"></p>
             <p data-picker-availability role="status" class="small"></p>

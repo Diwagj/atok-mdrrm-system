@@ -67,9 +67,13 @@ require __DIR__ . '/../includes/header.php';
 <details id="mapped-list" <?= isset($_GET['page']) || !$points ? 'open' : '' ?>>
 <summary>Mapped locations (<?= count($points) ?>)</summary>
 <?php if (!$points): ?><p>No mapped locations for <?= h($area ?: 'this selection') ?>.</p><?php endif; ?>
-<ul class="dashboard-list">
+<ul class="mapped-rows">
     <?php foreach (array_slice($points, $offset, 5, true) as $index => $row): ?>
-        <li><?= h($row['kind'] === 'households' ? 'Household · '.$row['barangay'].' · '.$row['label'] : $row['label'].' · '.($row['barangay'] ?? 'Barangay awaiting confirmation').' · '.$row['status']) ?>
+        <li>
+            <span>
+                <strong><?= h($row['kind'] === 'households' ? 'Household' : $row['label']) ?></strong>
+                <small><?= h(($row['barangay'] ?: 'Barangay awaiting confirmation').' · '.($row['kind'] === 'households' ? $row['label'] : $row['status'])) ?></small>
+            </span>
             <button type="button" hidden class="btn btn-sm btn-outline-secondary" data-point="<?= $index ?>">Show on map</button>
         </li>
     <?php endforeach; ?>

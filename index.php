@@ -44,18 +44,16 @@ require __DIR__ . '/includes/header.php';
     </aside>
 </div>
 <?php
-$notices = $pdo->query("SELECT title,category,message,published_at FROM announcements WHERE status='Published' AND show_on_login=1 ORDER BY published_at DESC,id DESC LIMIT 3")->fetchAll();
+$notice = $pdo->query("SELECT title,category,message,published_at FROM announcements WHERE status='Published' ORDER BY published_at DESC,id DESC LIMIT 1")->fetch();
 ?>
-<?php if ($notices): ?>
+<?php if ($notice): ?>
     <section class="login-announcements mt-4" aria-labelledby="notices">
-        <h2 id="notices">Public announcements</h2>
-        <?php foreach ($notices as $notice): ?>
+        <h2 id="notices">Latest announcement</h2>
             <article class="mb-3">
                 <h3 class="h5"><?= h($notice['title']) ?></h3>
                 <p class="mb-1"><?= h($notice['category']) ?> · <?= h($notice['published_at']) ?></p>
                 <p><?= nl2br(h($notice['message'])) ?></p>
             </article>
-        <?php endforeach; ?>
     </section>
 <?php endif; ?>
 <?php require __DIR__ . '/includes/footer.php'; ?>

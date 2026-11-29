@@ -69,7 +69,7 @@ Open Relief distribution on the staff dashboard, register a relief point, select
 
 ## Announcements
 
-From the staff dashboard choose Manage announcements. Save a draft or publish a notice to residents. The optional login-page checkbox starts unchecked. The login page shows the three most recently published public notices below sign-in. Withdrawing a notice removes it from both audiences and clears public display for its next publication.
+From the staff dashboard choose Manage announcements. Save a draft or publish a notice to residents. The latest published announcement appears below sign-in. Withdrawing it reveals the next most recent published notice, if one exists.
 
 ## Dashboards, disaster summaries and maps
 

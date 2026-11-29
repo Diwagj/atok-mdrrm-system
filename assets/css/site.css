@@ -287,3 +287,18 @@ a:focus-visible, button:focus-visible, input:focus-visible, select:focus-visible
 .map-legend-symbol { background: white; border: 1px solid #284557; border-radius: 50%; height: 2rem; }
 .map-pin-count { position: absolute; top: -8px; right: -8px; padding: 0 5px; background: #173f54; color: white; border: 1px solid white; border-radius: 12px; }
 .summary-section > summary { font-weight: 650; color: var(--atok-navy); }
+
+.picker-location-actions { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: .5rem; }
+.incident-description { display: flex; flex-direction: column; }
+@media (min-width: 992px) {
+    .incident-report-form { align-items: stretch; }
+    .incident-report-form > .form-section:first-of-type { display: flex; flex-direction: column; }
+    .incident-description, .incident-description textarea { flex: 1; }
+}
+#mapped-list { border: 1px solid var(--atok-border); background: white; padding: .75rem 1rem; }
+#mapped-list summary { font-weight: 600; }
+.mapped-rows { list-style: none; margin: .5rem 0; padding: 0; }
+.mapped-rows li { display: flex; align-items: center; justify-content: space-between; gap: .75rem; padding: .55rem 0; border-top: 1px solid var(--atok-border); }
+.mapped-rows small { display: block; color: #455b66; }
+.mapped-rows span { min-width: 0; overflow-wrap: anywhere; }
+.mapped-rows button { flex-shrink: 0; }

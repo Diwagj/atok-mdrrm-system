@@ -104,7 +104,7 @@ require __DIR__ . '/../includes/header.php';
         <option value="">Awaiting confirmation</option>
         <?php foreach (BARANGAYS as $value): ?><option <?= $area === $value ? 'selected' : '' ?>><?= $value ?></option><?php endforeach; ?>
     </select></label>
-    <label class="d-block mb-2">What happened?<textarea class="form-control" name="description" required maxlength="4000"><?= h($description) ?></textarea></label>
+    <label class="incident-description mb-2">What happened?<textarea class="form-control" name="description" rows="5" required maxlength="4000"><?= h($description) ?></textarea></label>
     <label class="d-block mb-3">Photo (optional, JPEG, PNG or WebP up to 2 MiB)<input type="file" class="form-control" name="image" accept="image/jpeg,image/png,image/webp"></label>
     </section>
     <section class="form-section">
