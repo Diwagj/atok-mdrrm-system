@@ -1,6 +1,9 @@
+// Toggle the display without changing the password value.
+
 document.querySelectorAll('input[type="password"]').forEach((input, index) => {
     if (!input.id) {
         let id = `password-input-${index + 1}`;
+
         while (document.getElementById(id)) {
             id += '-field';
         }

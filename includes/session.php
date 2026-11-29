@@ -1,4 +1,6 @@
 <?php
+// Start the session here so each protected page checks the same account.
+
 require_once __DIR__ . '/../config.php';
 const BARANGAYS = ['Abiang', 'Caliking', 'Cattubo', 'Naguey', 'Paoay', 'Pasdong', 'Poblacion', 'Topdac'];
 session_name('ATOKREBUILD');
@@ -11,7 +13,7 @@ session_set_cookie_params([
     'domain' => $sessionCookie['domain'],
     'secure' => !empty($_SERVER['HTTPS']) && $_SERVER['HTTPS'] !== 'off',
     'httponly' => true,
-    'samesite' => 'Lax',
+    'samesite' => 'Lax'
 ]);
 session_start();
 header('Cache-Control: no-store');
@@ -21,7 +23,7 @@ function go(string $page): never
 {
     global $baseUrl;
     header('Location: ' . $baseUrl . '/' . $page, true, 303);
-    exit;
+    exit();
 }
 
 function posted(string $field): string
@@ -42,33 +44,44 @@ function validMobileNumber(string $value): bool
 function validDate(string $date): bool
 {
     $parts = explode('-', $date);
+
     if (count($parts) !== 3) {
         return false;
     }
     [$year, $month, $day] = $parts;
-    return strlen($year) === 4 && strlen($month) === 2 && strlen($day) === 2
-        && ctype_digit($year . $month . $day) && checkdate((int)$month, (int)$day, (int)$year);
+
+    return strlen($year) === 4 &&
+        strlen($month) === 2 &&
+        strlen($day) === 2 &&
+        ctype_digit($year . $month . $day) &&
+        checkdate((int) $month, (int) $day, (int) $year);
 }
 
 function pageWindow(int $total, int $requestedPage, int $perPage = 10): array
 {
-    $pages = max(1, (int)ceil($total / $perPage));
+    $pages = max(1, (int) ceil($total / $perPage));
     $page = min($pages, max(1, $requestedPage));
+
     return [$page, ($page - 1) * $perPage, $pages];
 }
 
 function h(mixed $value): string
 {
-    return htmlspecialchars((string)$value, ENT_QUOTES | ENT_SUBSTITUTE, 'UTF-8');
+    return htmlspecialchars((string) $value, ENT_QUOTES | ENT_SUBSTITUTE, 'UTF-8');
 }
 
 function csrfField(): string
 {
-    return '<input type="hidden" name="token" value="' .
-        h($_SESSION['token']) . '">';
+    return '<input type="hidden" name="token" value="' . h($_SESSION['token']) . '">';
 }
 
-if ($_SERVER['REQUEST_METHOD'] === 'POST' && !$_POST && !$_FILES && str_starts_with($_SERVER['CONTENT_TYPE'] ?? '', 'multipart/form-data') && (int)($_SERVER['CONTENT_LENGTH'] ?? 0) > 0) {
+if (
+    $_SERVER['REQUEST_METHOD'] === 'POST' &&
+    !$_POST &&
+    !$_FILES &&
+    str_starts_with($_SERVER['CONTENT_TYPE'] ?? '', 'multipart/form-data') &&
+    (int) ($_SERVER['CONTENT_LENGTH'] ?? 0) > 0
+) {
     http_response_code(413);
     exit('Upload could not be processed. Return to the form and choose an image no larger than 2 MiB.');
 }
@@ -79,14 +92,18 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST' && !hash_equals($_SESSION['token'], po
 }
 
 $user = null;
+
 if (isset($_SESSION['user_id'])) {
-    $query = $pdo->prepare('SELECT id, full_name, role, active, must_change, session_version FROM accounts WHERE id=?');
+    $query = $pdo->prepare(
+        'SELECT id, full_name, role, active, must_change, session_version FROM accounts WHERE id=?'
+    );
     $query->execute([$_SESSION['user_id']]);
     $account = $query->fetch();
+
     if (
         !is_array($account) ||
         empty($account['active']) ||
-        (int)$account['session_version'] !== (int)($_SESSION['version'] ?? 0)
+        (int) $account['session_version'] !== (int) ($_SESSION['version'] ?? 0)
     ) {
         $_SESSION = [];
         session_destroy();
@@ -98,6 +115,7 @@ if (isset($_SESSION['user_id'])) {
 function requireLogin(): array
 {
     global $user;
+
     if (!is_array($user)) {
         go('index.php');
     }
@@ -107,6 +125,7 @@ function requireLogin(): array
 function requireRole(string $role): array
 {
     $user = requireLogin();
+
     if ($user['must_change']) {
         go('change_password.php');
     }

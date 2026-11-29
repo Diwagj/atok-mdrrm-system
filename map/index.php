@@ -1,7 +1,11 @@
 <?php
+// Build the marker list from records the current role may see.
+
 require __DIR__ . '/../includes/session.php';
+
 $user = requireLogin();
 $user = requireRole($user['role']);
+
 require_once __DIR__ . '/boundary.php';
 
 $area = in_array($_GET['barangay'] ?? '', BARANGAYS, true) ? $_GET['barangay'] : '';
@@ -13,10 +17,13 @@ $queries = [
     'centers' => "SELECT name AS label,status,barangay,latitude,longitude FROM evacuation_centers
         WHERE status='Open' AND latitude IS NOT NULL AND longitude IS NOT NULL",
     'relief_locations' => "SELECT name AS label,'Distribution point' AS status,barangay,latitude,longitude FROM relief_points
-        WHERE active=1 AND latitude IS NOT NULL AND longitude IS NOT NULL",
+        WHERE active=1 AND latitude IS NOT NULL AND longitude IS NOT NULL"
 ];
+
 if ($user['role'] === 'staff') {
-    $queries['households'] = "SELECT registry_reason AS label,'Household' AS status,barangay,latitude,longitude FROM households
+    $queries[
+        'households'
+    ] = "SELECT registry_reason AS label,'Household' AS status,barangay,latitude,longitude FROM households
         WHERE latitude IS NOT NULL AND longitude IS NOT NULL";
 }
 foreach ($queries as $kind => $sql) {
@@ -25,12 +32,15 @@ foreach ($queries as $kind => $sql) {
     }
     $rows = $pdo->prepare($sql . ' ORDER BY id');
     $rows->execute($area === '' ? [] : [$area]);
+
     foreach ($rows as $row) {
         $row['kind'] = $kind;
         $points[] = $row;
     }
 }
+
 $pageTitle = 'Community map';
+
 require __DIR__ . '/../includes/header.php';
 ?>
 <h1>Community map</h1>

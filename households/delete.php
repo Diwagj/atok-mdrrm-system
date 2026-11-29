@@ -1,8 +1,12 @@
 <?php
+// Check for linked records before deleting an unused household.
+
 require __DIR__ . '/household_function.php';
+
 $id = householdId();
 $household = findHousehold($id);
 $error = '';
+
 if ($_SERVER['REQUEST_METHOD'] === 'POST') {
     if (posted('confirm_delete') !== 'yes') {
         $error = 'Confirm deletion before continuing.';
@@ -12,11 +16,14 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
             $query->execute([$id]);
             go('households/index.php');
         } catch (PDOException $exception) {
-            $error = 'This household could not be deleted. Households linked to members or relief distributions must be retained.';
+            $error =
+                'This household could not be deleted. Households linked to members or relief distributions must be retained.';
         }
     }
 }
+
 $pageTitle = 'Delete household';
+
 require __DIR__ . '/../includes/header.php';
 ?>
 <h1>Delete household</h1>

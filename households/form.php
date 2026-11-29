@@ -1,22 +1,56 @@
 <?php
+// Add and edit use the same address, contact, and assessment fields.
+
 require __DIR__ . '/household_function.php';
 require_once __DIR__ . '/../map/boundary.php';
+
 $editing = isset($_GET['id']);
 $id = 0;
-$form = ['barangay'=>'', 'address'=>'', 'emergency_name'=>'', 'emergency_phone'=>'', 'registry_reason'=>'Monitored', 'vulnerability'=>'Not assessed', 'hazard_notes'=>''];
+$form = [
+    'barangay' => '',
+    'address' => '',
+    'emergency_name' => '',
+    'emergency_phone' => '',
+    'registry_reason' => 'Monitored',
+    'vulnerability' => 'Not assessed',
+    'hazard_notes' => ''
+];
+
 if ($editing) {
     $id = householdId();
     $form = findHousehold($id);
 }
 $error = '';
+
 if ($_SERVER['REQUEST_METHOD'] === 'POST') {
     $form = [];
-    foreach (['barangay','address','emergency_name','emergency_phone','registry_reason','vulnerability','hazard_notes'] as $field) {
+    foreach (
+        [
+            'barangay',
+            'address',
+            'emergency_name',
+            'emergency_phone',
+            'registry_reason',
+            'vulnerability',
+            'hazard_notes'
+        ]
+        as $field
+    ) {
         $form[$field] = trim(posted($field));
     }
-    if (!in_array($form['barangay'], BARANGAYS, true) || !in_array($form['registry_reason'], REASONS, true) || !in_array($form['vulnerability'], VULNERABILITY, true)) {
+    if (
+        !in_array($form['barangay'], BARANGAYS, true) ||
+        !in_array($form['registry_reason'], REASONS, true) ||
+        !in_array($form['vulnerability'], VULNERABILITY, true)
+    ) {
         $error = 'Choose a valid barangay, registry reason and assessment.';
-    } elseif ($form['address'] === '' || mb_strlen($form['address']) > 255 || $form['emergency_name'] === '' || mb_strlen($form['emergency_name']) > 100 || mb_strlen($form['hazard_notes']) > 500) {
+    } elseif (
+        $form['address'] === '' ||
+        mb_strlen($form['address']) > 255 ||
+        $form['emergency_name'] === '' ||
+        mb_strlen($form['emergency_name']) > 100 ||
+        mb_strlen($form['hazard_notes']) > 500
+    ) {
         $error = 'Enter an address and emergency contact name within the field limits.';
     } elseif (!validMobileNumber($form['emergency_phone'])) {
         $error = 'Enter a mobile number starting with 09 or +639 followed by nine digits.';
@@ -24,29 +58,39 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
     $lat = trim(posted('latitude'));
     $lng = trim(posted('longitude'));
     $problems = locationErrors($form['address'], $lat, $lng);
+
     if ($error === '' && $problems) {
         $error = $problems[0];
     }
     $lat = $lat === '' ? null : $lat;
     $lng = $lng === '' ? null : $lng;
+
     if ($error === '') {
         $values = array_values($form);
         $values[] = $lat;
         $values[] = $lng;
+
         if ($editing) {
-            $query = $pdo->prepare('UPDATE households SET barangay=?,address=?,emergency_name=?,emergency_phone=?,registry_reason=?,vulnerability=?,hazard_notes=?,latitude=?,longitude=? WHERE id=?');
+            $query = $pdo->prepare(
+                'UPDATE households SET barangay=?,address=?,emergency_name=?,emergency_phone=?,registry_reason=?,vulnerability=?,hazard_notes=?,latitude=?,longitude=? WHERE id=?'
+            );
             $values[] = $id;
         } else {
-            $query = $pdo->prepare('INSERT INTO households(barangay,address,emergency_name,emergency_phone,registry_reason,vulnerability,hazard_notes,latitude,longitude) VALUES(?,?,?,?,?,?,?,?,?)');
+            $query = $pdo->prepare(
+                'INSERT INTO households(barangay,address,emergency_name,emergency_phone,registry_reason,vulnerability,hazard_notes,latitude,longitude) VALUES(?,?,?,?,?,?,?,?,?)'
+            );
         }
         $query->execute($values);
+
         if (!$editing) {
             $id = $pdo->lastInsertId();
         }
         go('households/view.php?id=' . $id);
     }
 }
+
 $pageTitle = $editing ? 'Edit household' : 'Add household';
+
 require __DIR__ . '/../includes/header.php';
 ?>
 <h1><?= h($pageTitle) ?></h1>
@@ -55,54 +99,55 @@ require __DIR__ . '/../includes/header.php';
     <?= csrfField() ?>
     <section class="form-section">
         <h2>Household location</h2>
-    <label class="d-block mb-3">Barangay
-        <select class="form-select" name="barangay" required>
-            <option value="">Choose</option>
-            <?php foreach (BARANGAYS as $value): ?>
-                <option <?= $form['barangay'] === $value ? 'selected' : '' ?>><?= h($value) ?></option>
-            <?php endforeach; ?>
-        </select>
-    </label>
-    <?php
-    $pickerKind = 'households';
-    $point = $form;
-    if ($_SERVER['REQUEST_METHOD'] === 'POST') {
-        $point['latitude'] = posted('latitude');
-        $point['longitude'] = posted('longitude');
-    }
-    require __DIR__ . '/../map/picker.php';
-    ?>
+        <label class="d-block mb-3">Barangay
+            <select class="form-select" name="barangay" required>
+                <option value="">Choose</option>
+                <?php foreach (BARANGAYS as $value): ?>
+                    <option <?= $form['barangay'] === $value ? 'selected' : '' ?>><?= h($value) ?></option>
+                <?php endforeach; ?>
+            </select>
+        </label>
+        <?php
+        $pickerKind = 'households';
+        $point = $form;
+
+        if ($_SERVER['REQUEST_METHOD'] === 'POST') {
+            $point['latitude'] = posted('latitude');
+            $point['longitude'] = posted('longitude');
+        }
+        require __DIR__ . '/../map/picker.php';
+        ?>
     </section>
     <section class="form-section">
         <h2>Emergency contact</h2>
-    <label class="d-block mb-3">Emergency contact name
-        <input class="form-control" name="emergency_name" maxlength="100" required value="<?= h($form['emergency_name']) ?>">
-    </label>
-    <label class="d-block mb-3">Emergency contact number
-        <input class="form-control" name="emergency_phone" maxlength="13" required value="<?= h($form['emergency_phone']) ?>">
-    </label>
+        <label class="d-block mb-3">Emergency contact name
+            <input class="form-control" name="emergency_name" maxlength="100" required value="<?= h($form['emergency_name']) ?>">
+        </label>
+        <label class="d-block mb-3">Emergency contact number
+            <input class="form-control" name="emergency_phone" maxlength="13" required value="<?= h($form['emergency_phone']) ?>">
+        </label>
     </section>
     <section class="form-section">
         <h2>Registry and assistance</h2>
-    <label class="d-block mb-3">Registry reason
-        <select class="form-select" name="registry_reason" required>
-            <option value="">Choose</option>
-            <?php foreach (REASONS as $value): ?>
-                <option <?= $form['registry_reason'] === $value ? 'selected' : '' ?>><?= h($value) ?></option>
-            <?php endforeach; ?>
-        </select>
-    </label>
-    <label class="d-block mb-3">Manual assistance assessment
-        <select class="form-select" name="vulnerability" required>
-            <option value="">Choose</option>
-            <?php foreach (VULNERABILITY as $value): ?>
-                <option <?= $form['vulnerability'] === $value ? 'selected' : '' ?>><?= h($value) ?></option>
-            <?php endforeach; ?>
-        </select>
-    </label>
-    <label class="d-block mb-3">Recorded hazard notes (optional)
-        <input class="form-control" name="hazard_notes" maxlength="500" value="<?= h($form['hazard_notes']) ?>">
-    </label>
+        <label class="d-block mb-3">Registry reason
+            <select class="form-select" name="registry_reason" required>
+                <option value="">Choose</option>
+                <?php foreach (REASONS as $value): ?>
+                    <option <?= $form['registry_reason'] === $value ? 'selected' : '' ?>><?= h($value) ?></option>
+                <?php endforeach; ?>
+            </select>
+        </label>
+        <label class="d-block mb-3">Manual assistance assessment
+            <select class="form-select" name="vulnerability" required>
+                <option value="">Choose</option>
+                <?php foreach (VULNERABILITY as $value): ?>
+                    <option <?= $form['vulnerability'] === $value ? 'selected' : '' ?>><?= h($value) ?></option>
+                <?php endforeach; ?>
+            </select>
+        </label>
+        <label class="d-block mb-3">Recorded hazard notes (optional)
+            <input class="form-control" name="hazard_notes" maxlength="500" value="<?= h($form['hazard_notes']) ?>">
+        </label>
     </section>
     <div class="household-form-actions">
         <button class="btn btn-primary">Save household</button>

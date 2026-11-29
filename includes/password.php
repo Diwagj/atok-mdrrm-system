@@ -1,4 +1,7 @@
 <?php
+// Staff hand over this temporary password once when issuing or resetting access.
+
+
 function temporaryPassword(): string
 {
     $characters = 'ABCDEFGHJKLMNPQRSTUVWXYZ23456789';

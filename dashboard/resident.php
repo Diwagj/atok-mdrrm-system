@@ -1,7 +1,12 @@
 <?php
+// Read the signed-in resident’s reports for this dashboard.
+
 require __DIR__ . '/../includes/session.php';
+
 $user = requireRole('resident');
+
 $pageTitle = 'Resident dashboard';
+
 require __DIR__ . '/../includes/header.php';
 ?>
 <h1>Resident dashboard</h1>
@@ -11,20 +16,20 @@ require __DIR__ . '/../includes/header.php';
     <a class="btn btn-outline-secondary" href="../incidents/index.php">All my reports</a>
 </div>
 <section class="content-card p-3 p-md-4 mb-4" aria-labelledby="latest-report">
-<h2 class="h4" id="latest-report">My latest report</h2>
+    <h2 class="h4" id="latest-report">My latest report</h2>
 <?php
 $query = $pdo->prepare("SELECT id,incident_type,status,reported_at FROM incidents
     WHERE submitted_by=? AND source='Resident' ORDER BY reported_at DESC,id DESC LIMIT 1");
 $query->execute([$user['id']]);
 $report = $query->fetch();
 ?>
-<?php if ($report): ?>
-    <p><?= h($report['incident_type']) ?> · <span class="status-badge status-<?= strtolower(h($report['status'])) ?>"><?= h($report['status']) ?></span> · <?= h($report['reported_at']) ?></p>
-    <a class="btn btn-outline-primary" href="../incidents/view.php?id=<?= (int)$report['id'] ?>">View report details</a>
-<?php else: ?>
-    <p class="empty-state">You have no incident reports yet. Use “Report an incident” when you need to submit one.</p>
-<?php endif; ?>
-<p class="text-secondary mt-3 mb-0">Signed in as <?= h($user['full_name']) ?>.</p>
+    <?php if ($report): ?>
+        <p><?= h($report['incident_type']) ?> · <span class="status-badge status-<?= strtolower(h($report['status'])) ?>"><?= h($report['status']) ?></span> · <?= h($report['reported_at']) ?></p>
+        <a class="btn btn-outline-primary" href="../incidents/view.php?id=<?= (int)$report['id'] ?>">View report details</a>
+    <?php else: ?>
+        <p class="empty-state">You have no incident reports yet. Use “Report an incident” when you need to submit one.</p>
+    <?php endif; ?>
+    <p class="text-secondary mt-3 mb-0">Signed in as <?= h($user['full_name']) ?>.</p>
 </section>
 <?php
 $total = (int)$pdo->query("SELECT COUNT(*) FROM announcements WHERE status='Published'")->fetchColumn();

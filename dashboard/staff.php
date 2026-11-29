@@ -1,10 +1,18 @@
 <?php
+// Use the selected barangay for incident and evacuation counts. Inventory is municipal.
+
 require __DIR__ . '/../includes/session.php';
+
 $user = requireRole('staff');
+
 $pageTitle = 'Staff dashboard';
+
 require __DIR__ . '/../includes/header.php';
+
 $area = in_array($_GET['barangay'] ?? '', BARANGAYS, true) ? $_GET['barangay'] : '';
+
 require __DIR__ . '/tabs.php';
+
 $args = [$area, $area];
 $query = $pdo->prepare("SELECT id,incident_type,barangay,reported_at FROM incidents
     WHERE status='Pending' AND (?='' OR barangay=?) ORDER BY reported_at,id LIMIT 5");
@@ -17,7 +25,7 @@ $query->execute($args);
 $typeCounts = $query->fetchAll();
 $incidentStatusTotals = [
     'pending' => array_sum(array_column($typeCounts, 'pending')),
-    'responding' => array_sum(array_column($typeCounts, 'responding')),
+    'responding' => array_sum(array_column($typeCounts, 'responding'))
 ];
 $query = $pdo->prepare("SELECT COUNT(DISTINCT c.id) AS centers,COUNT(s.id) AS staying
     FROM evacuation_centers c LEFT JOIN evacuation_stays s ON s.center_id=c.id AND s.left_at IS NULL
@@ -29,10 +37,14 @@ $query = $pdo->prepare("SELECT c.id,c.name,c.barangay,c.capacity,COUNT(s.id) AS 
     WHERE c.status='Open' AND (?='' OR c.barangay=?) GROUP BY c.id ORDER BY (COUNT(s.id) > 0) DESC, COUNT(s.id) / c.capacity DESC, c.name, c.id LIMIT 5");
 $query->execute($args);
 $centers = $query->fetchAll(PDO::FETCH_ASSOC);
-$query = $pdo->prepare("SELECT COUNT(*) FROM households WHERE registry_reason IN ('Affected','Monitored and affected') AND (?='' OR barangay=?)");
+$query = $pdo->prepare(
+    "SELECT COUNT(*) FROM households WHERE registry_reason IN ('Affected','Monitored and affected') AND (?='' OR barangay=?)"
+);
 $query->execute($args);
 $affected = $query->fetchColumn();
-$attention = (int)$pdo->query('SELECT COUNT(*) FROM relief_goods WHERE balance<=minimum_stock')->fetchColumn();
+$attention = (int) $pdo
+    ->query('SELECT COUNT(*) FROM relief_goods WHERE balance<=minimum_stock')
+    ->fetchColumn();
 $query = $pdo->query("SELECT id,name,unit,balance,minimum_stock FROM relief_goods
     WHERE balance<=minimum_stock
     ORDER BY (balance=0) DESC,name,unit

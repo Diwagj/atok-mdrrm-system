@@ -1,7 +1,10 @@
 <?php
+// Pass the current barangay along when switching dashboard sections.
+
+
 if (!isset($user) || $user['role'] !== 'staff') {
     http_response_code(403);
-    exit;
+    exit();
 }
 $currentTab = basename($_SERVER['SCRIPT_NAME']);
 ?>

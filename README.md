@@ -6,6 +6,8 @@ WEBSYS1 rebuild for the Municipal Disaster Risk Reduction and Management Office 
 
 Use grouped folders for multi-page workflows and root-level pages for standalone modules, with PHP sessions for named staff and resident accounts and one PDO/MySQL connection using prepared statements. Use ordinary forms, four-space indentation and simple classes where they clarify an operation. Keep map selection, weather and report exports separate from core CRUD.
 
+Each page handles its own request with ordinary PHP and PDO. There is no MVC router, framework, or Composer install step. Leaflet and FPDF are included directly for maps and PDF reports.
+
 ## Implementation practices
 
 - Validate submitted data in PHP even when a form also uses HTML validation. Restrict choices such as roles, statuses, and barangays to known values.
@@ -18,7 +20,7 @@ Use grouped folders for multi-page workflows and root-level pages for standalone
 
 ## Interface
 
-Use a text municipal masthead, square-cornered controls, Bootstrap tables and responsive grids, one shared stylesheet and small scripts for interactive maps. Use approved office branding when available.
+Use a text municipal masthead, square-cornered controls, plain HTML tables and responsive CSS grids, one shared stylesheet and small scripts for interactive maps. Use approved office branding when available.
 
 ## Local setup
 

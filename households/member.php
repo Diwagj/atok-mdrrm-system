@@ -1,14 +1,26 @@
 <?php
+// Membership and login access are separate. Restoring access does not reset a password.
+
 require __DIR__ . '/household_function.php';
 require_once __DIR__ . '/../includes/password.php';
+
 $id = householdId();
 $saving = $_SERVER['REQUEST_METHOD'] === 'POST';
+
 if ($saving) {
     $pdo->beginTransaction();
 }
 $household = findHousehold($id, $saving);
 $editing = isset($_GET['member']);
-$member = ['full_name'=>'', 'active'=>1, 'representative'=>null, 'account_id'=>null, 'account_active'=>null, 'email'=>''];
+$member = [
+    'full_name' => '',
+    'active' => 1,
+    'representative' => null,
+    'account_id' => null,
+    'account_active' => null,
+    'email' => ''
+];
+
 if ($editing) {
     $query = $pdo->prepare('SELECT m.*,r.member_id AS representative,a.id AS account_id,a.email,a.active AS account_active FROM household_members m
         LEFT JOIN household_representatives r ON r.member_id=m.id
@@ -16,6 +28,7 @@ if ($editing) {
         LEFT JOIN accounts a ON a.id=e.account_id AND a.role=\'resident\' WHERE m.household_id=? AND m.id=?');
     $query->execute([$id, filter_input(INPUT_GET, 'member', FILTER_VALIDATE_INT)]);
     $member = $query->fetch();
+
     if (!$member) {
         http_response_code(404);
         exit('Member not found in this household.');
@@ -25,10 +38,11 @@ $member['email'] = $member['email'] ?? '';
 $error = '';
 $name = '';
 $email = $member['email'];
-$active = (bool)$member['active'];
+$active = (bool) $member['active'];
+
 if ($saving) {
     $accountAction = posted('action');
-    if (in_array($accountAction, ['reset_password','activate_account'], true)) {
+    if (in_array($accountAction, ['reset_password', 'activate_account'], true)) {
         if (empty($member['account_id']) || !$member['active']) {
             $error = 'Choose an active member with a resident account.';
         } elseif ($accountAction === 'activate_account' && $member['account_active']) {
@@ -39,11 +53,15 @@ if ($saving) {
             $error = 'Verify the resident’s identity before resetting their password.';
         } elseif ($accountAction === 'activate_account') {
             try {
-                $query = $pdo->prepare("UPDATE accounts SET active=1,session_version=session_version+1 WHERE id=? AND role='resident' AND active=0");
+                $query = $pdo->prepare(
+                    "UPDATE accounts SET active=1,session_version=session_version+1 WHERE id=? AND role='resident' AND active=0"
+                );
                 $query->execute([$member['account_id']]);
+
                 if ($query->rowCount() === 1) {
                     $pdo->commit();
-                    $_SESSION['notice'] = 'Resident sign-in access restored. If they do not know their password, issue a separate reset.';
+                    $_SESSION['notice'] =
+                        'Resident sign-in access restored. If they do not know their password, issue a separate reset.';
                     go('households/view.php?id=' . $id);
                 }
                 $error = 'The resident account changed. Reload this page and try again.';
@@ -53,16 +71,19 @@ if ($saving) {
         } else {
             try {
                 $temporary = temporaryPassword();
-                $query = $pdo->prepare('UPDATE accounts SET password_hash=?,must_change=1,session_version=session_version+1 WHERE id=? AND role=\'resident\' AND active=1');
-                $query->execute([password_hash($temporary, PASSWORD_DEFAULT),$member['account_id']]);
+                $query = $pdo->prepare(
+                    'UPDATE accounts SET password_hash=?,must_change=1,session_version=session_version+1 WHERE id=? AND role=\'resident\' AND active=1'
+                );
+                $query->execute([password_hash($temporary, PASSWORD_DEFAULT), $member['account_id']]);
+
                 if ($query->rowCount() !== 1) {
                     $error = 'The resident account changed. Reload this page and try again.';
                 } else {
                     $pdo->commit();
                     $_SESSION['notice'] = [
-                        'login_email'=>$member['email'],
-                        'temporary_password'=>$temporary,
-                        'password_reset'=>true,
+                        'login_email' => $member['email'],
+                        'temporary_password' => $temporary,
+                        'password_reset' => true
                     ];
                     go('households/view.php?id=' . $id);
                 }
@@ -75,9 +96,13 @@ if ($saving) {
         $email = trim(posted('email'));
         $active = posted('active') === 'yes';
         $represent = posted('represent') === 'yes';
+
         if ($name === '' || mb_strlen($name) > 100) {
             $error = 'Enter a member name of up to 100 characters.';
-        } elseif ($member['account_id'] && (strlen($email) > 254 || !filter_var($email, FILTER_VALIDATE_EMAIL))) {
+        } elseif (
+            $member['account_id'] &&
+            (strlen($email) > 254 || !filter_var($email, FILTER_VALIDATE_EMAIL))
+        ) {
             $error = 'Enter a valid login email address.';
         } elseif (!$active && ($member['representative'] || $represent)) {
             $error = 'Select another active member as representative first.';
@@ -85,30 +110,41 @@ if ($saving) {
             try {
                 if ($editing) {
                     $memberId = $member['id'];
-                    $query = $pdo->prepare('UPDATE household_members SET full_name=?,active=? WHERE id=? AND household_id=?');
-                    $query->execute([$name,(int)$active,$memberId,$id]);
+                    $query = $pdo->prepare(
+                        'UPDATE household_members SET full_name=?,active=? WHERE id=? AND household_id=?'
+                    );
+                    $query->execute([$name, (int) $active, $memberId, $id]);
+
                     if ($member['account_id']) {
                         if ($active) {
-                            $query = $pdo->prepare('UPDATE accounts SET full_name=?,email=? WHERE id=? AND role=\'resident\'');
-                            $query->execute([$name,$email,$member['account_id']]);
+                            $query = $pdo->prepare(
+                                'UPDATE accounts SET full_name=?,email=? WHERE id=? AND role=\'resident\''
+                            );
+                            $query->execute([$name, $email, $member['account_id']]);
                         } else {
-                            $query = $pdo->prepare('UPDATE accounts SET full_name=?,email=?,active=0,session_version=session_version+1 WHERE id=? AND role=\'resident\'');
-                            $query->execute([$name,$email,$member['account_id']]);
+                            $query = $pdo->prepare(
+                                'UPDATE accounts SET full_name=?,email=?,active=0,session_version=session_version+1 WHERE id=? AND role=\'resident\''
+                            );
+                            $query->execute([$name, $email, $member['account_id']]);
                         }
                     }
                 } else {
-                    $query = $pdo->prepare('INSERT INTO household_members(household_id,full_name,active) VALUES(?,?,?)');
-                    $query->execute([$id,$name,(int)$active]);
+                    $query = $pdo->prepare(
+                        'INSERT INTO household_members(household_id,full_name,active) VALUES(?,?,?)'
+                    );
+                    $query->execute([$id, $name, (int) $active]);
                     $memberId = $pdo->lastInsertId();
                 }
                 if ($represent) {
                     $query = $pdo->prepare('INSERT INTO household_representatives(household_id,member_id) VALUES(?,?)
                         ON DUPLICATE KEY UPDATE member_id=?');
-                    $query->execute([$id,$memberId,$memberId]);
+                    $query->execute([$id, $memberId, $memberId]);
                 }
                 $pdo->commit();
+
                 if (!$active && !empty($member['account_id'])) {
-                    $_SESSION['notice'] = 'Member marked inactive. Their linked account was deactivated; household, stay and distribution history remain.';
+                    $_SESSION['notice'] =
+                        'Member marked inactive. Their linked account was deactivated; household, stay and distribution history remain.';
                 } elseif ($active && !empty($member['account_id'])) {
                     $_SESSION['notice'] = !empty($member['account_active'])
                         ? 'Member saved and resident login email updated. Account access remains active.'
@@ -116,20 +152,25 @@ if ($saving) {
                 }
                 go('households/view.php?id=' . $id);
             } catch (PDOException $exception) {
-                $error = $exception->getCode() === '23000' ? 'That login email is already used by another account.' : 'Member could not be saved. Try again.';
+                $error =
+                    $exception->getCode() === '23000'
+                        ? 'That login email is already used by another account.'
+                        : 'Member could not be saved. Try again.';
             }
         }
     }
     if ($pdo->inTransaction()) {
         $pdo->rollBack();
     }
-    if (!in_array($accountAction, ['reset_password','activate_account'], true)) {
+    if (!in_array($accountAction, ['reset_password', 'activate_account'], true)) {
         $member['full_name'] = $name;
         $member['email'] = $email;
         $member['active'] = $active;
     }
 }
+
 $pageTitle = $editing ? 'Manage member' : 'Add member';
+
 require __DIR__ . '/../includes/header.php';
 ?>
 <h1><?= h($pageTitle) ?></h1>

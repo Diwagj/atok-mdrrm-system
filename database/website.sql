@@ -6,6 +6,7 @@ CREATE DATABASE IF NOT EXISTS atok_mdrrm_rebuild
     CHARACTER SET utf8mb4 COLLATE utf8mb4_unicode_ci;
 
 USE atok_mdrrm_rebuild;
+
 CREATE TABLE accounts (
     id INT UNSIGNED AUTO_INCREMENT PRIMARY KEY,
     full_name VARCHAR(100) NOT NULL,
@@ -78,6 +79,7 @@ CREATE TABLE incidents (
     INDEX idx_incidents_reported_at (reported_at),
     FOREIGN KEY (submitted_by) REFERENCES accounts(id)
 ) ENGINE=InnoDB;
+
 CREATE TABLE incident_images (
     incident_id INT UNSIGNED PRIMARY KEY,
     image_data MEDIUMBLOB NOT NULL,
@@ -91,6 +93,7 @@ CREATE TABLE response_teams (
     contact_phone VARCHAR(13) NOT NULL DEFAULT '',
     active BOOLEAN NOT NULL DEFAULT TRUE
 ) ENGINE=InnoDB;
+
 CREATE TABLE incident_assignments (
     incident_id INT UNSIGNED NOT NULL,
     team_id INT UNSIGNED NOT NULL,
@@ -99,6 +102,7 @@ CREATE TABLE incident_assignments (
     FOREIGN KEY (incident_id) REFERENCES incidents(id),
     FOREIGN KEY (team_id) REFERENCES response_teams(id)
 ) ENGINE=InnoDB;
+
 CREATE TABLE response_actions (
     id INT UNSIGNED AUTO_INCREMENT PRIMARY KEY,
     incident_id INT UNSIGNED NOT NULL,
@@ -124,6 +128,7 @@ CREATE TABLE evacuation_centers (
     status ENUM('Open','Closed') NOT NULL,
     UNIQUE (barangay,name)
 ) ENGINE=InnoDB;
+
 CREATE TABLE evacuation_walkins (
     id INT UNSIGNED AUTO_INCREMENT PRIMARY KEY,
     name VARCHAR(100) NOT NULL,
@@ -133,6 +138,7 @@ CREATE TABLE evacuation_walkins (
     longitude DECIMAL(10,7) NULL,
     UNIQUE (name,address,phone)
 ) ENGINE=InnoDB;
+
 CREATE TABLE evacuation_stays (
     id INT UNSIGNED AUTO_INCREMENT PRIMARY KEY,
     center_id INT UNSIGNED NOT NULL,
@@ -190,6 +196,7 @@ CREATE TABLE relief_points (
     address VARCHAR(255) NOT NULL,
     UNIQUE (barangay,name)
 ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
+
 CREATE TABLE relief_distributions (
     id INT UNSIGNED AUTO_INCREMENT PRIMARY KEY,
     household_id INT UNSIGNED NOT NULL,
@@ -204,6 +211,7 @@ CREATE TABLE relief_distributions (
     FOREIGN KEY (point_id) REFERENCES relief_points(id),
     FOREIGN KEY (staff_id) REFERENCES accounts(id)
 ) ENGINE=InnoDB;
+
 CREATE TABLE distribution_items (
     distribution_id INT UNSIGNED NOT NULL,
     good_id INT UNSIGNED NOT NULL,
@@ -226,6 +234,7 @@ CREATE TABLE announcements (
     published_at DATETIME DEFAULT NULL,
     INDEX (status, published_at, id)
 ) ENGINE=InnoDB;
+
 START TRANSACTION;
 
 INSERT INTO accounts (full_name,email,password_hash,role,must_change)

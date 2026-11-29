@@ -1,11 +1,15 @@
 <?php
+// Apply the same search conditions to the total and the paginated list.
+
 require __DIR__ . '/household_function.php';
+
 $search = is_string($_GET['q'] ?? null) ? trim($_GET['q']) : '';
-$requestedPage = (int)filter_input(INPUT_GET, 'page', FILTER_VALIDATE_INT);
+$requestedPage = (int) filter_input(INPUT_GET, 'page', FILTER_VALIDATE_INT);
 $from = ' FROM households h LEFT JOIN household_representatives r ON r.household_id=h.id
           LEFT JOIN household_members rep ON rep.id=r.member_id';
 $conditions = [];
 $args = [];
+
 if ($search !== '') {
     $term = searchPattern($search);
     $conditions[] = "(h.barangay LIKE ? ESCAPE '!' OR h.address LIKE ? ESCAPE '!' OR EXISTS
@@ -15,6 +19,7 @@ if ($search !== '') {
 $affected = ($_GET['affected'] ?? '') === '1';
 $requestedArea = $_GET['barangay'] ?? '';
 $area = is_string($requestedArea) && in_array($requestedArea, BARANGAYS, true) ? $requestedArea : '';
+
 if ($affected) {
     $conditions[] = "h.registry_reason IN ('Affected','Monitored and affected')";
 }
@@ -25,13 +30,19 @@ if ($area !== '') {
 $where = $conditions ? ' WHERE ' . implode(' AND ', $conditions) : '';
 $query = $pdo->prepare('SELECT COUNT(*)' . $from . $where);
 $query->execute($args);
-$total = (int)$query->fetchColumn();
+$total = (int) $query->fetchColumn();
 [$page, $offset, $pages] = pageWindow($total, $requestedPage);
-$query = $pdo->prepare('SELECT h.id,h.barangay,h.address,rep.full_name,
-    (SELECT COUNT(*) FROM household_members m WHERE m.household_id=h.id AND m.active=1) AS people'
-    . $from . $where . " ORDER BY h.barangay,h.address,h.id LIMIT 10 OFFSET $offset");
+$query = $pdo->prepare(
+    'SELECT h.id,h.barangay,h.address,rep.full_name,
+    (SELECT COUNT(*) FROM household_members m WHERE m.household_id=h.id AND m.active=1) AS people' .
+        $from .
+        $where .
+        " ORDER BY h.barangay,h.address,h.id LIMIT 10 OFFSET $offset"
+);
 $query->execute($args);
+
 $pageTitle = 'Household registry';
+
 require __DIR__ . '/../includes/header.php';
 ?>
 <h1>Household registry</h1>
@@ -50,20 +61,20 @@ require __DIR__ . '/../includes/header.php';
 </form>
 <p class="household-results-summary" role="status"><strong><?= $total ?></strong> matching households <span>Page <?= $page ?> of <?= $pages ?></span></p>
 <?php if (!$total): ?><p class="empty-state">No households match this search. Try another name, barangay, or address.</p><?php else: ?>
-<div class="table-responsive">
-    <table class="table household-table">
-        <thead><tr><th>Representative</th><th>Barangay</th><th>Address / landmark</th><th>Active members</th><th>Record</th></tr></thead>
-        <tbody>
-            <?php foreach ($query as $row): ?>
-                <tr>
-                    <td><?= h($row['full_name'] ?? 'Representative not selected') ?></td>
-                    <td><?= h($row['barangay']) ?></td><td><?= h($row['address']) ?></td><td><?= (int)$row['people'] ?></td>
-                    <td><a class="btn btn-outline-secondary" href="view.php?id=<?= (int)$row['id'] ?>">View</a></td>
-                </tr>
-            <?php endforeach; ?>
-        </tbody>
-    </table>
-</div>
+    <div class="table-responsive">
+        <table class="table household-table">
+            <thead><tr><th>Representative</th><th>Barangay</th><th>Address / landmark</th><th>Active members</th><th>Record</th></tr></thead>
+            <tbody>
+                <?php foreach ($query as $row): ?>
+                    <tr>
+                        <td><?= h($row['full_name'] ?? 'Representative not selected') ?></td>
+                        <td><?= h($row['barangay']) ?></td><td><?= h($row['address']) ?></td><td><?= (int)$row['people'] ?></td>
+                        <td><a class="btn btn-outline-secondary" href="view.php?id=<?= (int)$row['id'] ?>">View</a></td>
+                    </tr>
+                <?php endforeach; ?>
+            </tbody>
+        </table>
+    </div>
 <?php endif; ?>
 <nav class="household-pagination" aria-label="Household pages">
     <?php if ($page > 1): ?><a class="btn btn-outline-secondary" href="?q=<?= urlencode($search) ?>&amp;affected=<?= (int)$affected ?>&amp;barangay=<?= urlencode($area) ?>&amp;page=<?= $page-1 ?>">Previous</a><?php endif; ?>

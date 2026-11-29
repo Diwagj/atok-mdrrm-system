@@ -1,4 +1,7 @@
 <?php
+// Verify the saved password hash before opening a new login session.
+
+
 require __DIR__ . '/includes/session.php';
 
 if ($user || $_SERVER['REQUEST_METHOD'] !== 'POST') {
@@ -15,8 +18,9 @@ try {
     $query->execute([$attemptKey]);
     $attempts = $query->fetchColumn();
 
-    if ($attempts !== false && (int)$attempts >= 5) {
-        $loginError = 'Sign-in is temporarily unavailable after too many attempts. Please try again after the 15-minute limit expires.';
+    if ($attempts !== false && (int) $attempts >= 5) {
+        $loginError =
+            'Sign-in is temporarily unavailable after too many attempts. Please try again after the 15-minute limit expires.';
     } else {
         $query = $pdo->prepare('SELECT id,password_hash,session_version,active FROM accounts WHERE email=?');
         $query->execute([$email]);
@@ -31,7 +35,7 @@ try {
             } else {
                 session_regenerate_id(true);
                 $_SESSION['user_id'] = $account['id'];
-                $_SESSION['version'] = (int)$account['session_version'];
+                $_SESSION['version'] = (int) $account['session_version'];
                 $_SESSION['token'] = bin2hex(random_bytes(32));
                 go('index.php');
             }

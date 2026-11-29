@@ -1,3 +1,4 @@
+<!-- Shared office contact details appear below each page. -->
 </main>
 <footer class="site-footer">
     <div class="container footer-grid">
@@ -16,7 +17,17 @@
     </div>
 </footer>
 <?php $base = h(rtrim($baseUrl, '/')); ?>
-<script src="<?= $base ?>/assets/vendor/bootstrap.bundle.min.js"></script>
+<script>
+    // The same menu links are used on phones and desktops.
+    const menuButton = document.getElementById('menu-button');
+    if (menuButton) {
+        menuButton.addEventListener('click', function () {
+            const menu = document.getElementById('menu');
+            const open = menu.classList.toggle('menu-open');
+            menuButton.setAttribute('aria-expanded', String(open));
+        });
+    }
+</script>
 <script src="<?= $base ?>/assets/js/password-toggle.js?v=3" defer></script>
 </body>
 </html>

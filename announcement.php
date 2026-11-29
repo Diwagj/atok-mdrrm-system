@@ -1,16 +1,26 @@
 <?php
+// A draft can be edited before staff publish it to residents.
+
 require __DIR__ . '/includes/session.php';
+
 $user = requireRole('staff');
-$categories = ['Disaster advisory', 'Evacuation instructions', 'Emergency announcement', 'Preparedness reminder'];
+$categories = [
+    'Disaster advisory',
+    'Evacuation instructions',
+    'Emergency announcement',
+    'Preparedness reminder'
+];
 $adding = ($_GET['action'] ?? '') === 'add';
 $withdrawing = ($_GET['action'] ?? '') === 'withdraw' && isset($_GET['id']);
 $managing = $adding || isset($_GET['id']);
 $notice = ['title' => '', 'category' => $categories[0], 'message' => '', 'status' => 'Draft'];
 $id = filter_input(INPUT_GET, 'id', FILTER_VALIDATE_INT);
+
 if (isset($_GET['id'])) {
     $query = $pdo->prepare('SELECT * FROM announcements WHERE id = ?');
     $query->execute([$id]);
     $notice = $query->fetch();
+
     if (!$notice) {
         http_response_code(404);
         exit('Announcement not found.');
@@ -18,17 +28,24 @@ if (isset($_GET['id'])) {
 }
 $error = $_SESSION['announcement_conflict'] ?? '';
 unset($_SESSION['announcement_conflict']);
+
 if ($_SERVER['REQUEST_METHOD'] === 'POST') {
-    if ($id && (string)$notice['revision'] !== posted('revision')) {
-        $_SESSION['announcement_conflict'] = 'This notice changed. Review the latest version before trying again.';
+    if ($id && (string) $notice['revision'] !== posted('revision')) {
+        $_SESSION['announcement_conflict'] =
+            'This notice changed. Review the latest version before trying again.';
         go('announcement.php?id=' . $id);
     }
     $action = posted('action');
+
     if ($action === 'withdraw' && $id) {
-        $query = $pdo->prepare("UPDATE announcements SET status = 'Withdrawn', revision=revision+1 WHERE id = ? AND revision=? AND status = 'Published'");
+        $query = $pdo->prepare(
+            "UPDATE announcements SET status = 'Withdrawn', revision=revision+1 WHERE id = ? AND revision=? AND status = 'Published'"
+        );
         $query->execute([$id, posted('revision')]);
+
         if (!$query->rowCount()) {
-            $_SESSION['announcement_conflict'] = 'This notice changed. Review the latest version before trying again.';
+            $_SESSION['announcement_conflict'] =
+                'This notice changed. Review the latest version before trying again.';
             go('announcement.php?id=' . $id);
         }
         $_SESSION['announcement_notice'] = 'Announcement withdrawn. Its history has been retained.';
@@ -37,13 +54,23 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
     $notice['title'] = trim(posted('title'));
     $notice['message'] = trim(posted('message'));
     $notice['category'] = posted('category');
-    if ($notice['title'] === '' || mb_strlen($notice['title']) > 150 || $notice['message'] === '' || mb_strlen($notice['message']) > 3000) {
+
+    if (
+        $notice['title'] === '' ||
+        mb_strlen($notice['title']) > 150 ||
+        $notice['message'] === '' ||
+        mb_strlen($notice['message']) > 3000
+    ) {
         $error = 'Enter a title of up to 150 characters and a message of up to 3,000 characters.';
-    } elseif (!in_array($notice['category'], $categories, true) || !in_array($action, ['save', 'publish'], true)) {
+    } elseif (
+        !in_array($notice['category'], $categories, true) ||
+        !in_array($action, ['save', 'publish'], true)
+    ) {
         $error = 'Choose a listed category and action.';
     } else {
         $status = $action === 'publish' ? 'Published' : $notice['status'];
         $values = [$notice['title'], $notice['category'], $notice['message']];
+
         if ($id) {
             $query = $pdo->prepare("UPDATE announcements SET title=?, category=?, message=?,
                 published_at=CASE WHEN status <> 'Published' AND ? = 'Published' THEN NOW() ELSE published_at END,
@@ -51,7 +78,7 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
             $values[] = $status;
             $values[] = $status;
             $values[] = $id;
-            $values[] = (int)posted('revision');
+            $values[] = (int) posted('revision');
         } else {
             $query = $pdo->prepare("INSERT INTO announcements (title,category,message,status,published_at)
                 VALUES (?,?,?,?,CASE WHEN ? = 'Published' THEN NOW() ELSE NULL END)");
@@ -59,10 +86,13 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
             $values[] = $status;
         }
         $query->execute($values);
+
         if ($id && !$query->rowCount()) {
-            $_SESSION['announcement_conflict'] = 'This notice changed. Review the latest version before trying again.';
+            $_SESSION['announcement_conflict'] =
+                'This notice changed. Review the latest version before trying again.';
         }
         $created = !$id;
+
         if ($created) {
             $id = $pdo->lastInsertId();
         }
@@ -70,7 +100,9 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
         go('announcement.php');
     }
 }
+
 $pageTitle = 'Manage announcements';
+
 require __DIR__ . '/includes/header.php';
 ?>
 <h1>Manage announcements</h1>
@@ -91,40 +123,40 @@ require __DIR__ . '/includes/header.php';
         </form>
     </section>
 <?php elseif ($managing): ?>
-<h2 class="h4"><?= $id ? 'Edit announcement' : 'New announcement' ?></h2>
-<?php if ($id): ?>
-    <p>Status: <strong><?= h($notice['status']) ?></strong></p>
-<?php endif; ?>
-<?php if ($error): ?>
-    <p role="alert"><?= h($error) ?></p>
-<?php endif; ?>
-<form method="post" class="col-lg-8 form-panel workflow-form">
-    <?php if ($id): ?><input type="hidden" name="revision" value="<?= (int)$notice['revision'] ?>"><?php endif; ?>
-    <?= csrfField() ?>
-    <label class="d-block mb-2">Title
-        <input class="form-control" name="title" maxlength="150" required value="<?= h($notice['title']) ?>">
-    </label>
-    <label class="d-block mb-2">Category
-        <select class="form-select" name="category">
-            <?php foreach ($categories as $category): ?>
-                <option <?= $notice['category'] === $category ? 'selected' : '' ?>><?= h($category) ?></option>
-            <?php endforeach; ?>
-        </select>
-    </label>
-    <label class="d-block mb-2">Message
-        <textarea class="form-control" name="message" rows="4" maxlength="3000" required><?= h($notice['message']) ?></textarea>
-    </label>
-    <p>The latest published announcement appears on the public sign-in page.</p>
-    <button class="btn btn-primary" name="action" value="save"><?= $id ? 'Save changes' : 'Save draft' ?></button>
-    <?php if ($notice['status'] !== 'Published'): ?>
-        <button class="btn btn-outline-primary" name="action" value="publish">Publish announcement</button>
-    <?php else: ?>
-        <a class="btn btn-outline-danger" href="?action=withdraw&amp;id=<?= (int)$id ?>">Withdraw announcement</a>
+    <h2 class="h4"><?= $id ? 'Edit announcement' : 'New announcement' ?></h2>
+    <?php if ($id): ?>
+        <p>Status: <strong><?= h($notice['status']) ?></strong></p>
     <?php endif; ?>
-    <a class="btn btn-outline-secondary" href="announcement.php">Cancel</a>
-</form>
+    <?php if ($error): ?>
+        <p role="alert"><?= h($error) ?></p>
+    <?php endif; ?>
+    <form method="post" class="col-lg-8 form-panel workflow-form">
+        <?php if ($id): ?><input type="hidden" name="revision" value="<?= (int)$notice['revision'] ?>"><?php endif; ?>
+        <?= csrfField() ?>
+        <label class="d-block mb-2">Title
+            <input class="form-control" name="title" maxlength="150" required value="<?= h($notice['title']) ?>">
+        </label>
+        <label class="d-block mb-2">Category
+            <select class="form-select" name="category">
+                <?php foreach ($categories as $category): ?>
+                    <option <?= $notice['category'] === $category ? 'selected' : '' ?>><?= h($category) ?></option>
+                <?php endforeach; ?>
+            </select>
+        </label>
+        <label class="d-block mb-2">Message
+            <textarea class="form-control" name="message" rows="4" maxlength="3000" required><?= h($notice['message']) ?></textarea>
+        </label>
+        <p>The latest published announcement appears on the public sign-in page.</p>
+        <button class="btn btn-primary" name="action" value="save"><?= $id ? 'Save changes' : 'Save draft' ?></button>
+        <?php if ($notice['status'] !== 'Published'): ?>
+            <button class="btn btn-outline-primary" name="action" value="publish">Publish announcement</button>
+        <?php else: ?>
+            <a class="btn btn-outline-danger" href="?action=withdraw&amp;id=<?= (int)$id ?>">Withdraw announcement</a>
+        <?php endif; ?>
+        <a class="btn btn-outline-secondary" href="announcement.php">Cancel</a>
+    </form>
 <?php else: ?>
-<h2 class="h4 mt-4">Saved announcements</h2>
+    <h2 class="h4 mt-4">Saved announcements</h2>
 <?php
 $search = is_string($_GET['q'] ?? null) ? trim($_GET['q']) : '';
 $term = searchPattern($search);
@@ -135,16 +167,16 @@ $total = (int)$query->fetchColumn();
 $rows = $pdo->prepare("SELECT id,title,status FROM announcements WHERE title LIKE ? ESCAPE '!' ORDER BY id DESC LIMIT 10 OFFSET $offset");
 $rows->execute([$term]);
 ?>
-<form method="get" class="filter-panel"><label>Search titles <input class="form-control" name="q" value="<?= h($search) ?>"></label> <button class="btn btn-outline-secondary">Search</button></form>
-<?php if (!$total): ?><p>No matching announcements.</p><?php endif; ?>
-<?php foreach ($rows as $row): ?>
-    <div class="dashboard-row content-card p-3">
-        <p class="mb-0"><?= h($row['title']) ?> · <span class="status-badge status-<?= strtolower(h($row['status'])) ?>"><?= h($row['status']) ?></span>
-        </p>
-        <a class="btn btn-outline-secondary" href="?id=<?= (int)$row['id'] ?>">Edit</a>
-    </div>
-<?php endforeach; ?>
-<?php if ($page > 1): ?><a class="btn btn-outline-secondary" href="?q=<?= urlencode($search) ?>&amp;page=<?= $page - 1 ?>">Previous</a><?php endif; ?>
-<?php if ($page < $pages): ?><a class="btn btn-outline-secondary" href="?q=<?= urlencode($search) ?>&amp;page=<?= $page + 1 ?>">Next</a><?php endif; ?>
+    <form method="get" class="filter-panel"><label>Search titles <input class="form-control" name="q" value="<?= h($search) ?>"></label> <button class="btn btn-outline-secondary">Search</button></form>
+    <?php if (!$total): ?><p>No matching announcements.</p><?php endif; ?>
+    <?php foreach ($rows as $row): ?>
+        <div class="dashboard-row content-card p-3">
+            <p class="mb-0"><?= h($row['title']) ?> · <span class="status-badge status-<?= strtolower(h($row['status'])) ?>"><?= h($row['status']) ?></span>
+            </p>
+            <a class="btn btn-outline-secondary" href="?id=<?= (int)$row['id'] ?>">Edit</a>
+        </div>
+    <?php endforeach; ?>
+    <?php if ($page > 1): ?><a class="btn btn-outline-secondary" href="?q=<?= urlencode($search) ?>&amp;page=<?= $page - 1 ?>">Previous</a><?php endif; ?>
+    <?php if ($page < $pages): ?><a class="btn btn-outline-secondary" href="?q=<?= urlencode($search) ?>&amp;page=<?= $page + 1 ?>">Next</a><?php endif; ?>
 <?php endif; ?>
 <?php require __DIR__ . '/includes/footer.php'; ?>

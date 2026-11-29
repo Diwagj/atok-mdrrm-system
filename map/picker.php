@@ -1,7 +1,10 @@
 <?php
+// Use the correct written address field for the form that includes this picker.
+
+
 if (!isset($pickerKind, $point)) {
     http_response_code(404);
-    exit;
+    exit();
 }
 $boundary = atokBoundary();
 $assetBase = h(rtrim($baseUrl, '/'));
@@ -23,14 +26,14 @@ $addressField = $pickerKind === 'incidents' ? 'location' : 'address';
                 <input type="hidden" data-coordinate="latitude" name="latitude" value="<?= h($point['latitude'] ?? '') ?>">
                 <input type="hidden" data-coordinate="longitude" name="longitude" value="<?= h($point['longitude'] ?? '') ?>">
             <?php else: ?>
-            <details>
-                <summary>Enter coordinates manually</summary>
-                <?php foreach (['latitude' => 90, 'longitude' => 180] as $field => $limit): ?>
-                    <label class="d-block"><?= h(ucfirst($field)) ?>
-                        <input class="form-control" data-coordinate="<?= h($field) ?>" name="<?= h($field) ?>" type="number" step="any" min="<?= -$limit ?>" max="<?= $limit ?>" value="<?= h($point[$field] ?? '') ?>" />
-                    </label>
-                <?php endforeach; ?>
-            </details>
+                <details>
+                    <summary>Enter coordinates manually</summary>
+                    <?php foreach (['latitude' => 90, 'longitude' => 180] as $field => $limit): ?>
+                        <label class="d-block"><?= h(ucfirst($field)) ?>
+                            <input class="form-control" data-coordinate="<?= h($field) ?>" name="<?= h($field) ?>" type="number" step="any" min="<?= -$limit ?>" max="<?= $limit ?>" value="<?= h($point[$field] ?? '') ?>" />
+                        </label>
+                    <?php endforeach; ?>
+                </details>
             <?php endif; ?>
 
 

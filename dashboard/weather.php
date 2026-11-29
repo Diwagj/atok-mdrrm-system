@@ -1,9 +1,16 @@
 <?php
+// Show the regional forecast and link to the original advisory.
+
 require __DIR__ . '/../includes/session.php';
+
 $user = requireRole('staff');
+
 $pageTitle = 'PAGASA weather';
+
 require __DIR__ . '/../includes/header.php';
+
 $area = in_array($_GET['barangay'] ?? '', BARANGAYS, true) ? $_GET['barangay'] : '';
+
 require __DIR__ . '/tabs.php';
 require __DIR__ . '/../includes/weather.php';
 ?>

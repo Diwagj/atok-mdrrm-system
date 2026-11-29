@@ -1,5 +1,8 @@
 <?php
+// Use the household ID to load its members and selected representative.
+
 require __DIR__ . '/household_function.php';
+
 $id = householdId();
 $household = findHousehold($id);
 $query = $pdo->prepare('SELECT m.*,r.member_id AS representative,e.account_id,a.email,a.active AS account_active FROM household_members m
@@ -11,13 +14,16 @@ $query->execute([$id]);
 $members = $query->fetchAll();
 $representative = 'Representative not selected';
 $count = 0;
+
 foreach ($members as $member) {
-    $count += (int)$member['active'];
+    $count += (int) $member['active'];
     if ($member['representative']) {
         $representative = $member['full_name'];
     }
 }
+
 $pageTitle = 'Household details';
+
 require __DIR__ . '/../includes/header.php';
 ?>
 <h1><?= h($representative) ?></h1>
@@ -55,29 +61,29 @@ require __DIR__ . '/../includes/header.php';
         <div><h2 id="household-members-heading">Household members</h2><p><?= $count ?> active member<?= $count === 1 ? '' : 's' ?></p></div>
         <a class="btn btn-primary" href="member.php?id=<?= $id ?>">Add member</a>
     </div>
-<ul class="household-member-list">
-    <?php foreach ($members as $member): ?>
-        <li>
-            <div class="household-member-info">
-                <strong><?= h($member['full_name']) ?></strong>
-                <span class="household-member-badges">
-                    <span class="status-badge status-<?= $member['active'] ? 'available' : 'neutral' ?>"><?= $member['active'] ? 'Active member' : 'Inactive member' ?></span>
-                    <?php if ($member['representative']): ?><span class="household-representative-badge">Household representative</span><?php endif; ?>
-                </span>
-                <?php if ($member['account_id']): ?>
-                    <span class="household-member-account"><?= h($member['email']) ?> · <?= $member['account_active'] ? 'Sign-in active' : 'Sign-in inactive' ?></span>
-                <?php else: ?>
-                    <span class="household-member-account">No resident sign-in account</span>
-                <?php endif; ?>
-            </div>
-            <div class="household-member-actions">
-                <a class="btn btn-outline-secondary btn-sm" href="member.php?id=<?= $id ?>&amp;member=<?= (int)$member['id'] ?>">Manage member</a>
-                <?php if (!$member['account_id'] && $member['active']): ?>
-                    <a class="btn btn-outline-primary btn-sm" href="enroll.php?id=<?= $id ?>&amp;member=<?= (int)$member['id'] ?>">Enroll resident</a>
-                <?php endif; ?>
-            </div>
-        </li>
-    <?php endforeach; ?>
-</ul>
+    <ul class="household-member-list">
+        <?php foreach ($members as $member): ?>
+            <li>
+                <div class="household-member-info">
+                    <strong><?= h($member['full_name']) ?></strong>
+                    <span class="household-member-badges">
+                        <span class="status-badge status-<?= $member['active'] ? 'available' : 'neutral' ?>"><?= $member['active'] ? 'Active member' : 'Inactive member' ?></span>
+                        <?php if ($member['representative']): ?><span class="household-representative-badge">Household representative</span><?php endif; ?>
+                    </span>
+                    <?php if ($member['account_id']): ?>
+                        <span class="household-member-account"><?= h($member['email']) ?> · <?= $member['account_active'] ? 'Sign-in active' : 'Sign-in inactive' ?></span>
+                    <?php else: ?>
+                        <span class="household-member-account">No resident sign-in account</span>
+                    <?php endif; ?>
+                </div>
+                <div class="household-member-actions">
+                    <a class="btn btn-outline-secondary btn-sm" href="member.php?id=<?= $id ?>&amp;member=<?= (int)$member['id'] ?>">Manage member</a>
+                    <?php if (!$member['account_id'] && $member['active']): ?>
+                        <a class="btn btn-outline-primary btn-sm" href="enroll.php?id=<?= $id ?>&amp;member=<?= (int)$member['id'] ?>">Enroll resident</a>
+                    <?php endif; ?>
+                </div>
+            </li>
+        <?php endforeach; ?>
+    </ul>
 </section>
 <?php require __DIR__ . '/../includes/footer.php'; ?>

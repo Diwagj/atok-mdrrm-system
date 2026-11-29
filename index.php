@@ -1,4 +1,6 @@
 <?php
+// Signed-in users go to their dashboard. Visitors can read the latest published notice.
+
 require __DIR__ . '/includes/session.php';
 if ($user) {
     go($user['must_change'] ? 'change_password.php' : 'dashboard/' . $user['role'] . '.php');
@@ -6,7 +8,9 @@ if ($user) {
 $email = is_string($_SESSION['login_email'] ?? null) ? $_SESSION['login_email'] : '';
 $error = is_string($_SESSION['login_error'] ?? null) ? $_SESSION['login_error'] : '';
 unset($_SESSION['login_email'], $_SESSION['login_error']);
+
 $pageTitle = 'Sign in';
+
 require __DIR__ . '/includes/header.php';
 ?>
 <h1>Atok MDRRMO Public Information and Services</h1>

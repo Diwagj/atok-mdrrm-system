@@ -1,4 +1,6 @@
 <?php
+// This class lays out the office report using the bundled PDF library.
+
 require_once __DIR__ . '/../vendor/fpdf/fpdf.php';
 
 // Core Helvetica uses the Western European character set, including Philippine names with ñ.
@@ -14,7 +16,7 @@ class OfficeReport extends FPDF
         $this->SetFont('Helvetica', '', 11);
         $this->Cell(0, 7, 'Municipal Disaster Risk Reduction and Management Office', 0, 1, 'C');
         $this->SetDrawColor(0, 0, 0);
-        $this->Line(17, $this->GetY()+1, 193, $this->GetY()+1);
+        $this->Line(17, $this->GetY() + 1, 193, $this->GetY() + 1);
         $this->Ln(4);
     }
 
@@ -50,13 +52,14 @@ class OfficeReport extends FPDF
         $this->SetDrawColor(0, 0, 0);
         $width = 176 / count($fields);
         $left = 17;
+
         foreach ($fields as $label => $value) {
             $this->SetXY($left + 1, $top + 1);
             $this->SetFont('Helvetica', 'B', 8);
             $this->Cell($width - 2, 5, $label);
             $this->SetXY($left + 1, $top + 6);
             $this->SetFont('Helvetica', '', 10);
-            $text = iconv('UTF-8', 'Windows-1252//TRANSLIT', (string)$value);
+            $text = iconv('UTF-8', 'Windows-1252//TRANSLIT', (string) $value);
             $this->MultiCell($width - 2, 5, $text, 0, 'L');
             $bottom = max($bottom, $this->GetY() + 1);
             $left += $width;
@@ -78,23 +81,31 @@ class OfficeReport extends FPDF
     public function table(array $headers, array $rows, array $widths)
     {
         $this->tableRow($headers, $widths, $headers, true, 0);
+
         foreach ($rows as $index => $row) {
             $this->tableRow($row, $widths, $headers, false, $index);
         }
     }
 
-    private function tableRow(array $values, array $widths, array $headers, bool $heading, int $rowNumber): void
-    {
+    private function tableRow(
+        array $values,
+        array $widths,
+        array $headers,
+        bool $heading,
+        int $rowNumber
+    ): void {
         $this->SetFont('Helvetica', $heading ? 'B' : '', $heading ? 8 : 9);
         $wrapped = [];
         $lineCount = 1;
+
         foreach ($values as $index => $value) {
-            $encoded = iconv('UTF-8', 'Windows-1252//TRANSLIT', (string)$value);
+            $encoded = iconv('UTF-8', 'Windows-1252//TRANSLIT', (string) $value);
             $lines = $this->wrapReportText($encoded, $widths[$index] - 4);
             $wrapped[] = $lines;
             $lineCount = max($lineCount, count($lines));
         }
         $height = $lineCount * 5 + 4;
+
         if (!$heading && $this->GetY() + $height > 273) {
             $this->AddPage();
             $this->tableRow($headers, $widths, $headers, true, 0);
@@ -102,6 +113,7 @@ class OfficeReport extends FPDF
 
         $top = $this->GetY();
         $left = 17;
+
         foreach ($widths as $index => $width) {
             if ($heading) {
                 $this->SetFillColor(232, 238, 243);
@@ -122,6 +134,7 @@ class OfficeReport extends FPDF
     {
         $lines = [];
         $line = '';
+
         foreach (preg_split('/\s+/', trim($text)) ?: [] as $word) {
             $candidate = $line === '' ? $word : $line . ' ' . $word;
             if ($line !== '' && $this->GetStringWidth($candidate) > $width) {
@@ -134,6 +147,7 @@ class OfficeReport extends FPDF
                     $line = '';
                 }
                 $piece = '';
+
                 foreach (str_split($word) as $character) {
                     if ($piece !== '' && $this->GetStringWidth($piece . $character) > $width) {
                         break;
@@ -161,6 +175,7 @@ class OfficeReport extends FPDF
         $width = 176 / count($roles);
         $this->SetDrawColor(0, 0, 0);
         $this->SetTextColor(0, 0, 0);
+
         foreach ($roles as $index => $role) {
             $left = 17 + $index * $width;
             $this->Line($left + 2, $top + 10, $left + $width - 2, $top + 10);
@@ -186,5 +201,6 @@ function startOfficeReport($title)
     $pdf->section($title);
     $now = new DateTimeImmutable('now', new DateTimeZone('Asia/Manila'));
     $pdf->lineText('Generated ' . $now->format('Y-m-d H:i') . ' Philippine time');
+
     return $pdf;
 }

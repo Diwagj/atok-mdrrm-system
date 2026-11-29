@@ -1,7 +1,14 @@
 <?php
+// The same municipal outline is used to validate points on the server.
+
 function atokBoundary(): array
 {
-    return json_decode(file_get_contents(__DIR__ . '/../assets/data/atok.geojson'), true, 512, JSON_THROW_ON_ERROR);
+    return json_decode(
+        file_get_contents(__DIR__ . '/../assets/data/atok.geojson'),
+        true,
+        512,
+        JSON_THROW_ON_ERROR
+    );
 }
 
 // The demo feature contains one closed exterior ring without holes.
@@ -13,8 +20,9 @@ function insideAtok(float $lat, float $lng): bool
     for ($i = 1; $i < count($ring); $i++) {
         [$x1, $y1] = $ring[$i - 1];
         [$x2, $y2] = $ring[$i];
-        if (($y1 > $lat) !== ($y2 > $lat)) {
-            $crossing = $x1 + ($lat - $y1) * ($x2 - $x1) / ($y2 - $y1);
+
+        if ($y1 > $lat !== $y2 > $lat) {
+            $crossing = $x1 + (($lat - $y1) * ($x2 - $x1)) / ($y2 - $y1);
             if ($lng < $crossing) {
                 $inside = !$inside;
             }

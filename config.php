@@ -1,4 +1,6 @@
 <?php
+// Local settings can override these connection details on each teammate’s computer.
+
 $host = '127.0.0.1';
 $port = 3306;
 $database = 'atok_mdrrm_rebuild';
@@ -7,6 +9,7 @@ $password = '';
 $baseUrl = '/atok-mdrrm-system';
 
 $localConfig = __DIR__ . '/config.local.php';
+
 if (is_file($localConfig)) {
     require $localConfig;
 }
