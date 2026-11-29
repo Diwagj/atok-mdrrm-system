@@ -79,7 +79,6 @@ $pageTitle = 'Archived records';
 require __DIR__ . '/includes/header.php';
 ?>
 <h1>Archived records</h1>
-<p><a class="btn btn-outline-primary" href="history_copies.php">Archived history copies</a></p>
 <?php if ($error): ?><p role="alert"><?= h($error) ?></p><?php endif; ?>
 <?php if (isset($_SESSION['archive_notice'])): ?><p role="status"><?= h($_SESSION['archive_notice']) ?></p><?php unset($_SESSION['archive_notice']); endif; ?>
 <form class="filter-panel mb-3" method="get">

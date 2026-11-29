@@ -247,13 +247,7 @@ $query->execute($args);
                             <td><?= h($row['movement_date']) ?></td><td><?= h($row['name']) ?></td>
                             <td><?= h($row['direction']) ?></td><td><?= h($row['quantity'].' '.$row['unit']) ?></td>
                             <td><?= h($row['reason']) ?></td><td><?= h($row['full_name']) ?></td>
-                            <td><form method="post" action="../history_copies.php" class="d-inline">
-            <?= csrfField() ?>
-            <input type="hidden" name="kind" value="movement">
-            <input type="hidden" name="id" value="<?= (int)$row['id'] ?>">
-            <button class="btn btn-outline-secondary btn-sm" name="action" value="save">Archive PDF copy</button>
-        </form>
-        <a class="btn btn-outline-secondary btn-sm" href="?pdf=1&amp;id=<?= (int)$row['id'] ?>">Print PDF</a> <?php if ($row['corrected']): ?>Corrected<?php elseif ($row['distributed']): ?>Receipt-linked<?php else: ?><a class="btn btn-outline-secondary" href="?action=correct&amp;id=<?= (int)$row['id'] ?>">Correct</a><?php endif; ?></td>
+                            <td><a class="btn btn-outline-secondary btn-sm" href="?pdf=1&amp;id=<?= (int)$row['id'] ?>">Print PDF</a> <?php if ($row['corrected']): ?>Corrected<?php elseif ($row['distributed']): ?>Receipt-linked<?php else: ?><a class="btn btn-outline-secondary" href="?action=correct&amp;id=<?= (int)$row['id'] ?>">Correct</a><?php endif; ?></td>
                         </tr>
                     <?php endforeach; ?>
                 </tbody>

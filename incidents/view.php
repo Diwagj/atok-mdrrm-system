@@ -254,12 +254,6 @@ require __DIR__ . '/../includes/header.php';
         <?php if ($entry['name']): ?> · <?= h($entry['name']) ?><?php endif; ?>
         · <span class="status-badge status-<?= strtolower(h($entry['incident_status'])) ?>"><?= h($entry['incident_status']) ?></span>
         <p><span class="log-time"><?= h($entry['recorded_at']) ?></span> · Recorded by <?= h($entry['full_name']) ?></p>
-        <form method="post" action="../history_copies.php" class="d-inline">
-            <?= csrfField() ?>
-            <input type="hidden" name="kind" value="response">
-            <input type="hidden" name="id" value="<?= (int)$entry['id'] ?>">
-            <button class="btn btn-outline-secondary btn-sm" name="action" value="save">Archive PDF copy</button>
-        </form>
         <p><?= h($entry['remarks']) ?></p>
     </li>
 <?php endforeach; ?>

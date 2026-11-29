@@ -173,13 +173,7 @@ require __DIR__ . '/includes/header.php';
         <tr><td><?= h($line['name']) ?></td><td><?= h($line['quantity'].' '.$line['unit']) ?></td></tr>
     <?php endforeach; ?>
 </tbody></table>
-<form method="post" action="history_copies.php" class="d-inline">
-            <?= csrfField() ?>
-            <input type="hidden" name="kind" value="receipt">
-            <input type="hidden" name="id" value="<?= (int)$receipt['id'] ?>">
-            <button class="btn btn-outline-secondary btn-sm" name="action" value="save">Archive PDF copy</button>
-        </form>
-        <a class="btn btn-primary" target="_blank" rel="noopener" href="?receipt=<?= (int)$receipt['id'] ?>&amp;pdf=1">Print receipt PDF</a>
+<a class="btn btn-primary" target="_blank" rel="noopener" href="?receipt=<?= (int)$receipt['id'] ?>&amp;pdf=1">Print receipt PDF</a>
 </section>
 <a class="btn btn-outline-secondary" href="relief_distribution.php">Return to distributions</a>
 <?php elseif ($distributing): ?>
