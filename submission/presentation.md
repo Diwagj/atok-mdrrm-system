@@ -12,7 +12,7 @@ Our team presented all eight course modules. The staff approved the proposed mod
 
 ## ATOK MDRRM SYSTEM  /  MEMBER 1 · 01:10–02:00 — What staff asked to see
 
-The staff emphasized the dashboard and asked for weather information and printable reports. We show a Sayangan forecast and link to the official Northern Luzon advisories. The forecast describes one location. Open the dashboard and identify both sources.
+The staff emphasized the dashboard and asked for weather information and printable reports. The staff dashboard shows a concise PAGASA forecast summary and links to a dedicated Weather page with the Cordillera forecast area that includes Atok, Benguet, and the Northern Luzon rainfall advisory. Source links are available for the full bulletins.
 
 ## ATOK MDRRM SYSTEM  /  MEMBER 1 · 02:00–04:00 — Read the fictional database records
 
@@ -48,7 +48,7 @@ Filter the staff dashboard to Paoay. Follow the flooding count into the incident
 
 ## ATOK MDRRM SYSTEM  /  MEMBER 8 · 25:20–27:00 — Print the staff disaster summary
 
-Select Paoay in Disaster summaries and use today for both dates. Choose Print PDF to open the report, then choose an earlier period and show how arrivals change while occupancy remains current. In summaries.php trace the selected totals into the PDF.
+Open Disaster Reports on the staff dashboard, select Paoay and use today for both dates. Choose Print PDF to open the report, then choose an earlier period and show how arrivals change while occupancy remains current. In dashboard/reports.php trace the selected totals into the PDF.
 
 ## ATOK MDRRM SYSTEM  /  MEMBER 9 · 27:00–29:20 — Find the same incident on the shared map
 
@@ -56,8 +56,8 @@ Open the community map as Mila. Point out the verified road obstruction and the 
 
 ## ATOK MDRRM SYSTEM  /  MEMBER 9 · 29:20–30:00 — Documentation and handoff
 
-Return to the interview requests. Demonstrate the weather panel and the advisory link. The proposed PDF layout, signatories, seals, municipal boundary and permission to use photographs still need office confirmation. The two SQL files let another team rehearse privately with the same starting records. We are ready for questions.
+Return to the interview requests. Demonstrate the dashboard weather summary, then open the Weather page to show the PAGASA forecast and advisory. The proposed PDF layout, signatories, seals, municipal boundary and permission to use photographs still need office confirmation. The SQL files let another team rehearse privately with the same starting records. We are ready for questions.
 
 ## Supporting documents
 
-Use the team’s 17 November visit record for client inputs, and the supplied sample for the proposed print layout. Bring a permitted photograph separately. For the weather demonstration use the [Open-Meteo forecast documentation](https://open-meteo.com/en/docs) and [PAGASA Northern Luzon regional page](https://bagong.pagasa.dost.gov.ph/regional-forecast/nlprsd). Demonstrate counts with the fictional records in database/presentation.sql.
+Use the team’s 17 November visit record for client inputs, and the supplied sample for the proposed print layout. Bring a permitted photograph separately. For the weather demonstration use PAGASA’s [national weather forecast](https://bagong.pagasa.dost.gov.ph/weather) and [Northern Luzon regional forecast](https://bagong.pagasa.dost.gov.ph/regional-forecast/nlprsd). Demonstrate counts with the fictional records in database/presentation.sql.
