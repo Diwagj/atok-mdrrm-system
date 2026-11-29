@@ -95,7 +95,7 @@ require __DIR__ . '/includes/header.php';
 <?php endif; ?>
 <?php if ($managing): ?>
     <h2 class="h5"><?= $editing ? 'Edit team' : 'Add team' ?></h2>
-    <form method="post" class="col-md-7 mb-4 form-panel workflow-form">
+    <form method="post" class="w-100 mb-4 form-panel workflow-form">
         <?= csrfField() ?>
         <label class="d-block mb-2">Team name<input class="form-control" name="name" maxlength="100" required value="<?= h($team['name']) ?>"></label>
         <label class="d-block mb-2">Contact number (optional)<input class="form-control" name="phone" type="tel" maxlength="13" value="<?= h($team['contact_phone']) ?>"></label>

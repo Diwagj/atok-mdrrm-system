@@ -49,12 +49,12 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
         try {
             if ($editing) {
                 $pdo->beginTransaction();
-                $query = $pdo->prepare('SELECT unit FROM relief_goods WHERE archived_at IS NULL AND id=? FOR UPDATE');
+                $query = $pdo->prepare('SELECT unit,balance FROM relief_goods WHERE archived_at IS NULL AND id=? FOR UPDATE');
                 $query->execute([$id]);
-                $oldUnit = $query->fetchColumn();
+                $locked = $query->fetch();
 
-                if ($oldUnit === false) { throw new DomainException('Restore this good before editing.'); }
-                if ($oldUnit !== $good['unit']) {
+                if (!$locked) { throw new DomainException('Restore this good before editing.'); }
+                if ($locked['unit'] !== $good['unit']) {
                     $query = $pdo->prepare('SELECT id FROM stock_movements WHERE good_id=? LIMIT 1');
                     $query->execute([$id]);
 
@@ -66,6 +66,22 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
                 }
                 $query = $pdo->prepare('UPDATE relief_goods SET name=?,unit=?,minimum_stock=? WHERE id=?');
                 $query->execute([$good['name'], $good['unit'], $minimum, $id]);
+                $direction = posted('direction');
+                if ($direction !== '' || posted('quantity') !== '' || trim(posted('reason')) !== '') {
+                    $quantity = filter_var(posted('quantity'), FILTER_VALIDATE_INT);
+                    $reason = trim(posted('reason'));
+                    if (!in_array($direction, ['Stock-in','Stock-out'], true) || !$quantity || $quantity < 1 || $quantity > 1000000000 || $reason === '' || mb_strlen($reason) > 200) {
+                        throw new DomainException('Choose a stock change, enter a positive whole quantity and give the reason.');
+                    }
+                    $balance = (int)$locked['balance'] + ($direction === 'Stock-in' ? $quantity : -$quantity);
+                    if ($balance < 0 || $balance > 1000000000) {
+                        throw new DomainException('This quantity exceeds available stock or the inventory limit.');
+                    }
+                    $query = $pdo->prepare('UPDATE relief_goods SET balance=? WHERE id=?');
+                    $query->execute([$balance,$id]);
+                    $query = $pdo->prepare('INSERT INTO stock_movements(good_id,direction,quantity,movement_date,reason,recorded_by) VALUES(?,?,?,CURRENT_DATE,?,?)');
+                    $query->execute([$id,$direction,$quantity,$reason,$user['id']]);
+                }
                 $pdo->commit();
             } else {
                 $pdo->beginTransaction();
@@ -102,10 +118,7 @@ require __DIR__ . '/../includes/header.php';
 <p class="d-flex flex-wrap gap-2">
     <a class="btn btn-primary" href="movements.php?action=add">Receive stock</a>
     <a class="btn btn-outline-secondary" href="?action=add">Add good</a>
-    <a class="btn btn-outline-secondary" href="movements.php?action=add&amp;issue=1">Other stock-out</a>
-    <a class="btn btn-outline-primary" href="../relief_distribution.php?action=distribute">Distribute goods</a>
-    <a class="btn btn-outline-secondary" href="movements.php">Movement history</a>
-    <a class="btn btn-outline-secondary" href="../archived.php?type=relief_goods&amp;view=active">Archive goods</a>
+    <a class="btn btn-outline-secondary" href="movements.php">Relief history</a>
 </p>
 <?php if (!$managing):
     $search = is_string($_GET['q'] ?? null) ? trim($_GET['q']) : '';
@@ -159,12 +172,21 @@ require __DIR__ . '/../includes/header.php';
 <?php if ($managing): ?>
     <h2 id="good-form"><?= $editing ? 'Edit good' : 'Add good' ?></h2>
     <?php if ($error): ?><p role="alert"><?= h($error) ?></p><?php endif; ?>
-    <form method="post" class="col-md-7 form-panel workflow-form">
+    <form method="post" class="w-100 form-panel workflow-form">
         <?= csrfField() ?>
         <label class="d-block mb-2">Good name<input class="form-control" name="name" required maxlength="100" value="<?= h($good['name']) ?>"></label>
         <label class="d-block mb-2">Unit (e.g. packs)<input class="form-control" name="unit" required maxlength="40" value="<?= h($good['unit']) ?>"></label>
         <label class="d-block mb-3">Minimum stock<input class="form-control" type="number" min="0" max="1000000000" name="minimum_stock" required value="<?= h($good['minimum_stock']) ?>"></label>
-        <?php if (!$editing): ?>
+        <?php if ($editing): ?>
+            <fieldset><legend>Stock adjustment (optional)</legend>
+                <p>Current balance: <?= (int)$good['balance'] ?> <?= h($good['unit']) ?></p>
+                <label>Change<select name="direction" class="form-select"><option value="">No stock change</option>
+                    <?php foreach (['Stock-in','Stock-out'] as $direction): ?><option <?= posted('direction') === $direction ? 'selected' : '' ?>><?= $direction ?></option><?php endforeach; ?>
+                </select></label>
+                <label>Quantity<input class="form-control" type="number" min="1" name="quantity" value="<?= h(posted('quantity')) ?>"></label>
+                <label>Reason<input class="form-control" maxlength="200" name="reason" value="<?= h(posted('reason')) ?>"></label>
+            </fieldset>
+        <?php else: ?>
             <label class="d-block mb-3">Opening stock quantity<input class="form-control" type="number" min="0" max="1000000000" name="opening_quantity" required value="<?= h($good['opening_quantity']) ?>"></label>
             <p>Positive opening stock is saved as an initial stock-in movement. Use 0 when the good starts without stock.</p>
         <?php endif; ?>

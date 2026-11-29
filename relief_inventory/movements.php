@@ -10,11 +10,11 @@ $correcting = ($_GET['action'] ?? '') === 'correct';
 $movementId = filter_input(INPUT_GET, 'id', FILTER_VALIDATE_INT);
 $sourceMovement = null;
 
-if ($correcting) {
-    $query = $pdo->prepare("SELECT m.*,g.name,g.unit,
+if ($correcting || isset($_GET['pdf'])) {
+    $query = $pdo->prepare("SELECT m.*,g.name,g.unit,a.full_name AS encoder,
             EXISTS(SELECT 1 FROM stock_movements c WHERE c.corrects_movement_id=m.id) AS corrected,
             EXISTS(SELECT 1 FROM distribution_items i WHERE i.movement_id=m.id) AS distributed
-        FROM stock_movements m JOIN relief_goods g ON g.id=m.good_id WHERE m.id=?");
+        FROM stock_movements m JOIN relief_goods g ON g.id=m.good_id JOIN accounts a ON a.id=m.recorded_by WHERE m.id=?");
     $query->execute([$movementId]);
     $sourceMovement = $query->fetch();
 
@@ -22,6 +22,15 @@ if ($correcting) {
         http_response_code(404);
         exit('Movement not found.');
     }
+}
+if (isset($_GET['pdf'])) {
+    require_once __DIR__ . '/../includes/report_pdf.php';
+    $pdf = startOfficeReport('Relief stock movement');
+    $pdf->fields(['Good'=>$sourceMovement['name'], 'Movement'=>$sourceMovement['direction'],
+        'Quantity'=>$sourceMovement['quantity'].' '.$sourceMovement['unit'], 'Date'=>$sourceMovement['movement_date'],
+        'Reason'=>$sourceMovement['reason'], 'Recorded by'=>$sourceMovement['encoder']]);
+    $pdf->Output('I','stock-movement-'.$movementId.'.pdf');
+    exit;
 }
 $date = $today;
 $direction = $_SERVER['REQUEST_METHOD'] === 'POST' ? posted('direction') : (isset($_GET['issue']) ? 'Stock-out' : 'Stock-in');
@@ -163,16 +172,16 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
     }
 }
 
-$pageTitle = 'Stock movements';
+$pageTitle = 'Relief history';
 
 require __DIR__ . '/../includes/header.php';
 ?>
-<h1>Stock movements</h1>
+<h1>Relief history</h1>
 <a class="btn btn-outline-secondary" href="index.php">Return to municipal inventory</a>
 <?php if ($error): ?><p role="alert"><?= h($error) ?></p><?php endif; ?>
 <?php if (isset($_SESSION['inventory_notice'])): ?><p role="status"><?= h($_SESSION['inventory_notice']) ?></p><?php unset($_SESSION['inventory_notice']); endif; ?>
     <?php if ($correcting): ?>
-        <section class="form-panel col-md-8 my-3">
+        <section class="form-panel w-100 my-3">
             <h2 class="h4">Correct movement #<?= (int)$sourceMovement['id'] ?></h2>
             <p><?= h($sourceMovement['movement_date'].' · '.$sourceMovement['name'].' · '.$sourceMovement['direction'].' · '.$sourceMovement['quantity'].' '.$sourceMovement['unit']) ?></p>
             <p>The original remains unchanged. This creates one full, opposite movement. Corrections of distribution-linked stock-outs are not allowed.</p>
@@ -188,7 +197,7 @@ require __DIR__ . '/../includes/header.php';
             <?php endif; ?>
         </section>
     <?php elseif ($adding): ?>
-        <form method="post" action="?action=add" class="col-md-8 my-3 form-panel workflow-form">
+        <form method="post" action="?action=add" class="w-100 my-3 form-panel workflow-form">
             <?= csrfField() ?>
             <label class="d-block mb-2">Good and unit<select class="form-select" name="good" required>
                     <option value="">Select good</option>
@@ -208,7 +217,7 @@ require __DIR__ . '/../includes/header.php';
         </form>
     <?php else: ?>
         <p><a class="btn btn-primary" href="?action=add">Record stock movement</a></p>
-        <h2 id="history">Movement history</h2>
+        <h2 id="history">Stock movements</h2>
 <?php
 $search = is_string($_GET['q'] ?? null) ? trim($_GET['q']) : '';
 $term = searchPattern($search);
@@ -238,7 +247,7 @@ $query->execute($args);
                             <td><?= h($row['movement_date']) ?></td><td><?= h($row['name']) ?></td>
                             <td><?= h($row['direction']) ?></td><td><?= h($row['quantity'].' '.$row['unit']) ?></td>
                             <td><?= h($row['reason']) ?></td><td><?= h($row['full_name']) ?></td>
-                            <td><?php if ($row['corrected']): ?>Corrected<?php elseif ($row['distributed']): ?>Receipt-linked<?php else: ?><a class="btn btn-outline-secondary" href="?action=correct&amp;id=<?= (int)$row['id'] ?>">Correct</a><?php endif; ?></td>
+                            <td><a class="btn btn-outline-secondary btn-sm" href="?pdf=1&amp;id=<?= (int)$row['id'] ?>">Print PDF</a> <?php if ($row['corrected']): ?>Corrected<?php elseif ($row['distributed']): ?>Receipt-linked<?php else: ?><a class="btn btn-outline-secondary" href="?action=correct&amp;id=<?= (int)$row['id'] ?>">Correct</a><?php endif; ?></td>
                         </tr>
                     <?php endforeach; ?>
                 </tbody>

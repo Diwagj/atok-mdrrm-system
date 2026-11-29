@@ -43,7 +43,7 @@ require __DIR__ . '/includes/header.php';
 <h1>Set your password</h1>
 <p>Enter your current or temporary password, then choose your own.</p>
 <?php if ($error): ?><p role="alert"><?= h($error) ?></p><?php endif; ?>
-<form method="post" class="col-md-6">
+<form method="post" class="w-100">
     <?= csrfField() ?>
     <label class="d-block mb-2">Current password<input class="form-control" type="password" name="current" required autocomplete="current-password"></label>
     <label class="d-block mb-2">New password<input class="form-control" type="password" name="password" required autocomplete="new-password"></label>

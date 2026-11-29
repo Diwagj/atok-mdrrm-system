@@ -154,7 +154,7 @@ require __DIR__ . '/includes/header.php';
 <a href="change_password.php">Change my password</a>
 <?php if (!$adding && !$editingAccount && !$confirmingDeactivation): ?><p><a class="btn btn-primary" href="?action=add">Add staff account</a></p><?php elseif ($adding): ?>
     <h2 class="h4 mt-4">Add staff account</h2>
-    <form method="post" class="col-md-6">
+    <form method="post" class="w-100">
         <?= csrfField() ?>
         <label class="d-block">Full name<input name="name" class="form-control" maxlength="100" required></label>
         <label class="d-block mb-2">Email<input name="email" class="form-control" type="email" required></label>
@@ -164,7 +164,7 @@ require __DIR__ . '/includes/header.php';
 <?php endif; ?>
 <?php if ($editingAccount): ?>
     <h2 class="h4 mt-4">Edit staff account</h2>
-    <form method="post" class="form-panel col-md-7">
+    <form method="post" class="form-panel w-100">
         <?= csrfField() ?>
         <input type="hidden" name="id" value="<?= (int)$deactivationTarget['id'] ?>">
         <label class="d-block mb-3">Full name
@@ -178,7 +178,7 @@ require __DIR__ . '/includes/header.php';
     </form>
 <?php endif; ?>
 <?php if ($confirmingDeactivation): ?>
-    <section class="form-panel col-lg-7">
+    <section class="form-panel w-100">
         <h2 class="h4">Confirm account deactivation</h2>
         <p>Deactivate <strong><?= h($deactivationTarget['full_name']) ?></strong> (<?= h($deactivationTarget['email']) ?>)? This blocks sign-in and preserves the account and its history.</p>
         <form method="post">

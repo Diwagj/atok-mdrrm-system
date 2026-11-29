@@ -197,7 +197,7 @@ require __DIR__ . '/../includes/header.php';
     <?php if (!$hasActiveAssignment && in_array($report['status'], ['Pending','Verified','Responding'], true)): ?>
         <section aria-labelledby="incident-response">
             <h2 class="h4 mt-4" id="incident-response">Incident response</h2>
-            <form method="post" class="col-lg-8 mb-3 form-panel workflow-form">
+            <form method="post" class="w-100 mb-3 form-panel workflow-form">
                 <?= csrfField() ?>
                 <label class="d-block mb-2">Available team
                     <select class="form-select" name="team">
@@ -227,7 +227,7 @@ require __DIR__ . '/../includes/header.php';
 <?php foreach ($assignments as $assignment): ?>
     <h3 class="h5"><?= h($assignment['name']) ?> · <?= h($assignment['status']) ?></h3>
     <?php if ($assignment['status'] !== 'Completed'): ?>
-        <form method="post" class="col-lg-8 mb-3 form-panel workflow-form">
+        <form method="post" class="w-100 mb-3 form-panel workflow-form">
             <?= csrfField() ?>
             <input type="hidden" name="team" value="<?= (int)$assignment['team_id'] ?>">
             <label class="d-block mb-2">Team update<input class="form-control" name="remarks" maxlength="500" required></label>

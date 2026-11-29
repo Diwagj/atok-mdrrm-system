@@ -179,7 +179,7 @@ require __DIR__ . '/includes/header.php';
 <?php elseif ($distributing): ?>
 <?php if ($error): ?><p role="alert"><?= h($error) ?></p><?php endif; ?>
 <p><a class="btn btn-outline-secondary" href="relief_distribution.php">Cancel</a></p>
-<form method="post" action="?action=distribute" class="col-lg-8 form-panel workflow-form">
+<form method="post" action="?action=distribute" class="w-100 form-panel workflow-form">
     <?= csrfField() ?>
     <input type="hidden" name="submission_key" value="<?= h($key) ?>">
     <section class="form-section">
@@ -196,8 +196,9 @@ require __DIR__ . '/includes/header.php';
             <?php endforeach; ?>
     </select></label>
     <p class="form-text">New households appear here. Relief can be recorded only for households classified as Affected or Monitored and affected in the <a href="households/index.php">household registry</a>.</p>
-    <label class="d-block mb-2">Receiver (choose a household member or type another name)<input class="form-control" name="receiver" list="receiver-names" required maxlength="100" value="<?= h($receiver) ?>"></label>
-    <datalist id="receiver-names"></datalist>
+    <label class="d-block mb-2">Household member<select class="form-select" id="receiver-names"><option value="">Other receiver / enter name below</option></select></label>
+    <label class="d-block mb-2">Received by<input class="form-control" name="receiver" required maxlength="100" value="<?= h($receiver) ?>"></label>
+
     <script>
         const householdSelect = document.querySelector('select[name="household"]');
         document.querySelector('#find-household').oninput = function () {
@@ -206,9 +207,13 @@ require __DIR__ . '/includes/header.php';
             }
         };
         const receiverNames = document.getElementById('receiver-names');
+        receiverNames.onchange = function () {
+            householdSelect.form.elements.receiver.value = this.value;
+            if (!this.value) householdSelect.form.elements.receiver.focus();
+        };
         async function listReceivers() {
             const household = householdSelect.value;
-            receiverNames.replaceChildren();
+            receiverNames.replaceChildren(new Option('Other receiver / enter name below', ''));
             if (!household) return;
             try {
                 const response = await fetch('?members=' + encodeURIComponent(household));
@@ -228,7 +233,7 @@ require __DIR__ . '/includes/header.php';
         listReceivers();
     </script>
 </section>
-<section class="form-section relief-goods-grid">
+<section class="form-section">
     <h2 class="h5">Goods to issue</h2>
     <?php
     $goods = $pdo->query('SELECT id,name,balance,unit FROM relief_goods WHERE archived_at IS NULL AND balance>0 ORDER BY name,unit')->fetchAll();
@@ -244,11 +249,11 @@ require __DIR__ . '/includes/header.php';
                 <?php endforeach; ?>
             </select></label>
             <label class="col-sm-4">Quantity<input class="form-control" type="number" min="1" required name="amounts[]" value="<?= h(is_scalar($_POST['amounts'][$index] ?? '') ? ($_POST['amounts'][$index] ?? '') : '') ?>"></label>
-            <button class="btn btn-link remove-line" type="button">Remove</button>
+            <button class="btn btn-sm btn-link w-auto remove-line" type="button">Remove</button>
         </div>
     <?php endforeach; ?>
     </div>
-    <button class="btn btn-outline-secondary" type="button" id="add-line">Add another good</button>
+    <button class="btn btn-sm btn-outline-secondary w-auto" type="button" id="add-line">Add another good</button>
     <script>
         const lines = document.querySelector('#goods-lines');
         document.querySelector('#add-line').onclick = function () {
@@ -268,7 +273,6 @@ require __DIR__ . '/includes/header.php';
 <?php else: ?>
 <p class="d-flex flex-wrap gap-2">
     <a class="btn btn-primary" href="?action=distribute">Distribute to household</a>
-    <a class="btn btn-outline-secondary" href="relief_inventory/index.php">Municipal inventory</a>
 </p>
 <h2 id="history" class="h4 mt-4">Distribution history</h2>
     <?php

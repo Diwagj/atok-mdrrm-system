@@ -1257,7 +1257,7 @@ main [role='alert'] {
 
 .household-member-form,
 .household-enroll-form {
-    max-width: 48rem;
+    width: 100%;
 }
 
 .household-member-form {
@@ -1297,7 +1297,7 @@ main [role='alert'] {
 }
 
 .household-password-reset {
-    max-width: 48rem;
+    width: 100%;
     margin-top: 1rem;
     border-left: 4px solid var(--atok-teal);
 }
@@ -1308,7 +1308,7 @@ main [role='alert'] {
 }
 
 .household-delete-panel {
-    max-width: 48rem;
+    width: 100%;
 }
 
 .response-history {

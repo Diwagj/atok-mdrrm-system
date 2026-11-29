@@ -183,6 +183,23 @@ if ($center['archived_at'] !== null) {
     $tab = 'history';
     $center['status'] = 'Archived';
 }
+if (isset($_GET['stay_pdf'])) {
+    $query = $pdo->prepare('SELECT s.arrived_at,s.left_at,COALESCE(m.full_name,w.name) AS person FROM evacuation_stays s
+        LEFT JOIN household_members m ON m.id=s.member_id LEFT JOIN evacuation_walkins w ON w.id=s.walkin_id
+        WHERE s.id=? AND s.center_id=?');
+    $query->execute([filter_input(INPUT_GET,'stay_pdf',FILTER_VALIDATE_INT),$id]);
+    $stay = $query->fetch();
+    if (!$stay) {
+        http_response_code(404);
+        exit('Stay not found.');
+    }
+    require_once __DIR__ . '/../includes/report_pdf.php';
+    $pdf = startOfficeReport('Evacuation stay');
+    $pdf->fields(['Center'=>$center['name'], 'Barangay'=>$center['barangay'], 'Evacuee'=>$stay['person'],
+        'Arrived'=>$stay['arrived_at'], 'Left'=>$stay['left_at'] ?? 'Currently staying']);
+    $pdf->Output('I','evacuation-stay.pdf');
+    exit;
+}
 $pageTitle = $center['name'];
 $pickerKind = 'walkins';
 $point = [
@@ -326,7 +343,7 @@ require __DIR__ . '/../includes/header.php';
                         <td><strong><?= h($stay['person']) ?></strong></td>
                         <td class="log-time"><?= h($stay['arrived_at']) ?></td>
                         <td class="log-time"><?= h($stay['left_at'] ?? 'Currently staying') ?></td>
-                        <td><?php if (!$stay['left_at']): ?>
+                        <td><a class="btn btn-outline-secondary btn-sm" href="?id=<?= $id ?>&amp;stay_pdf=<?= (int)$stay['id'] ?>">Print PDF</a> <?php if (!$stay['left_at']): ?>
                                 <form method="post" class="m-0">
                                     <?= csrfField() ?>
                                     <input type="hidden" name="stay" value="<?= (int)$stay['id'] ?>">

@@ -112,7 +112,7 @@ require __DIR__ . '/includes/header.php';
 <?php endif; ?>
 <?php if (!$managing): ?><p><a class="btn btn-primary" href="?action=add">New announcement</a></p><?php endif; ?>
 <?php if ($withdrawing): ?>
-    <section class="form-panel col-lg-7">
+    <section class="form-panel w-100">
         <h2>Confirm withdrawal</h2>
         <p>Withdraw <strong><?= h($notice['title']) ?></strong>? It will no longer appear to residents.</p>
         <form method="post">
@@ -130,7 +130,7 @@ require __DIR__ . '/includes/header.php';
     <?php if ($error): ?>
         <p role="alert"><?= h($error) ?></p>
     <?php endif; ?>
-    <form method="post" class="col-lg-8 form-panel workflow-form">
+    <form method="post" class="w-100 form-panel workflow-form">
         <?php if ($id): ?><input type="hidden" name="revision" value="<?= (int)$notice['revision'] ?>"><?php endif; ?>
         <?= csrfField() ?>
         <label class="d-block mb-2">Title
