@@ -73,3 +73,4 @@ $base = h(rtrim($baseUrl, '/'));
             </nav>
         <?php endif; ?>
         <main class="container py-3" id="main">
+<?php if (isset($_SESSION['list_archive_message'])): ?><p class="alert alert-info" role="status"><?= h($_SESSION['list_archive_message']) ?></p><?php unset($_SESSION['list_archive_message']); endif; ?>

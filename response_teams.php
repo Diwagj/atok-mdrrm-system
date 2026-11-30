@@ -108,7 +108,7 @@ require __DIR__ . '/includes/header.php';
     <?php if ($editing): ?>
         <p><form method="post" action="archived.php" class="d-inline" data-confirm="Archive this team? It will no longer appear in current lists."<?= $team['active'] ? ' data-blocked' : '' ?>>
             <?= csrfField() ?>
-            <input type="hidden" name="type" value="response_teams">
+            <input type="hidden" name="type" value="response_teams"><input type="hidden" name="return_list" value="1">
             <input type="hidden" name="id" value="<?= (int)$team['id'] ?>">
             <input type="hidden" name="action" value="archive">
             <input type="hidden" name="q" value="<?= h($team['name']) ?>">
@@ -135,9 +135,10 @@ $query->execute($args);
         <button class="btn btn-outline-secondary">Search</button>
     </form>
     <p><?= $total ?> matching records · Page <?= $page ?> of <?= $pages ?></p>
-    <div class="table-responsive"><table class="table"><thead><tr><th>Team</th><th>Mobile</th><th>Availability</th><th>Action</th></tr></thead><tbody>
+    <?php $archiveType = 'response_teams'; require __DIR__ . '/includes/archive_selection.php'; ?>
+<div class="table-responsive"><table class="table"><thead><tr><th>Select</th><th>Team</th><th>Mobile</th><th>Availability</th><th>Action</th></tr></thead><tbody>
                 <?php foreach ($query as $row): ?>
-                    <tr><td><?= h($row['name']) ?></td><td><?= h($row['contact_phone']) ?></td><td><span class="status-badge status-<?= $row['active'] ? 'available' : 'neutral' ?>"><?= $row['active'] ? 'Available' : 'Inactive' ?></span></td>
+                    <tr><td><input type="checkbox" form="record-selection" name="ids[]" aria-label="Select record <?= (int)$row['id'] ?>" value="<?= (int)$row['id'] ?>"></td><td><?= h($row['name']) ?></td><td><?= h($row['contact_phone']) ?></td><td><span class="status-badge status-<?= $row['active'] ? 'available' : 'neutral' ?>"><?= $row['active'] ? 'Available' : 'Inactive' ?></span></td>
                     <td><a class="btn btn-outline-secondary" href="?id=<?= (int)$row['id'] ?>">Edit</a></td></tr>
                 <?php endforeach; ?>
     </tbody></table></div>

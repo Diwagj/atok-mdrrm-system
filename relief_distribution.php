@@ -309,19 +309,15 @@ require __DIR__ . '/includes/header.php';
     ?>
 <form method="get" action="#history" class="filter-panel"><label>Receipt reference, receiver or household<input class="form-control" name="q" value="<?= h($search) ?>"></label> <label>Barangay<select name="area" class="form-select"><option value="">All barangays</option><?php foreach (BARANGAYS as $name): ?><option <?= $area === $name ? 'selected' : '' ?>><?= h($name) ?></option><?php endforeach; ?></select></label> <label>Date issued<input type="date" class="form-control" name="date" value="<?= h($date) ?>"></label> <button class="btn btn-outline-secondary">Search</button></form>
 <?php if (!$total): ?><p class="empty-state">No matching distributions.</p><?php endif; ?>
+<?php $archiveType = 'relief_distributions'; require __DIR__ . '/includes/archive_selection.php'; ?>
 <div class="table-responsive"><table class="table log-table">
-        <thead><tr><th>Date</th><th>Receiving household</th><th>Receiver</th><th>Receipt</th></tr></thead>
+        <thead><tr><th>Select</th><th>Date</th><th>Receiving household</th><th>Receiver</th><th>Receipt</th></tr></thead>
         <tbody><?php foreach ($history as $entry): ?>
                 <tr>
-                    <td><?= h($entry['distributed_at']) ?></td>
+                    <td><input type="checkbox" form="record-selection" name="ids[]" aria-label="Select record <?= (int)$entry['id'] ?>" value="<?= (int)$entry['id'] ?>"></td><td><?= h($entry['distributed_at']) ?></td>
                     <td><?= h(($entry['representative'] ?? 'Representative not selected').' · '.($entry['barangay_at_issue'] ?? 'Unconfirmed')) ?></td>
                     <td><?= h($entry['receiver']) ?></td>
-                    <td><a class="btn btn-outline-secondary btn-sm" href="?receipt=<?= (int)$entry['id'] ?>">View receipt</a><form class="d-inline" method="post" action="archived.php" data-confirm="Archive this history entry?">
-            <?= csrfField() ?>
-            <input type="hidden" name="type" value="relief_distributions">
-            <input type="hidden" name="id" value="<?= (int)$entry['id'] ?>">
-            <button class="btn btn-outline-secondary btn-sm" name="action" value="archive">Archive</button>
-        </form></td>
+                    <td><a class="btn btn-outline-secondary btn-sm" href="?receipt=<?= (int)$entry['id'] ?>">View receipt</a></td>
                 </tr>
         <?php endforeach; ?></tbody>
 </table></div>

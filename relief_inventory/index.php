@@ -143,12 +143,13 @@ require __DIR__ . '/../includes/header.php';
 </form>
 <?php if ($attention): ?><p class="results-summary"><?= $total ?> goods needing attention</p><?php else: ?><p class="results-summary"><?= $total ?> goods in inventory</p><?php endif; ?>
 <?php if (!$total): ?><p class="empty-state">No goods match this search and stock filter.</p><?php else: ?>
-    <div class="table-responsive"><table class="table">
-            <thead><tr><th>Good</th><th>Unit</th><th>Available</th><th>Minimum</th><th>Action</th></tr></thead>
+    <?php $archiveType = 'relief_goods'; require __DIR__ . '/../includes/archive_selection.php'; ?>
+<div class="table-responsive"><table class="table">
+            <thead><tr><th>Select</th><th>Good</th><th>Unit</th><th>Available</th><th>Minimum</th><th>Action</th></tr></thead>
             <tbody>
                 <?php foreach ($query as $row): ?>
                     <tr>
-                        <td><?= h($row['name']) ?></td><td><?= h($row['unit']) ?></td>
+                        <td><input type="checkbox" form="record-selection" name="ids[]" aria-label="Select record <?= (int)$row['id'] ?>" value="<?= (int)$row['id'] ?>"></td><td><?= h($row['name']) ?></td><td><?= h($row['unit']) ?></td>
                         <td>
                             <?php if ((int)$row['balance'] === 0): ?>
                                 <span class="status-badge status-out">Out of stock</span>

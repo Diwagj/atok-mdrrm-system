@@ -153,12 +153,13 @@ require __DIR__ . '/../includes/header.php';
         <button class="btn btn-outline-secondary">Search</button>
     </form>
     <?php if ($total === 0): ?><p class="empty-state">No evacuation centers match this search.</p><?php else: ?>
-        <div class="table-responsive"><table class="table">
-                <thead><tr><th>Center</th><th>Barangay</th><th>Status</th><th>Staying / capacity</th><th>Actions</th></tr></thead>
+        <?php $archiveType = 'evacuation_centers'; require __DIR__ . '/../includes/archive_selection.php'; ?>
+<div class="table-responsive"><table class="table">
+                <thead><tr><th>Select</th><th>Center</th><th>Barangay</th><th>Status</th><th>Staying / capacity</th><th>Actions</th></tr></thead>
                 <tbody>
                     <?php foreach ($query as $row): ?>
                         <tr>
-                            <td><?= h($row['name']) ?></td><td><?= h($row['barangay']) ?></td>
+                            <td><input type="checkbox" form="record-selection" name="ids[]" aria-label="Select record <?= (int)$row['id'] ?>" value="<?= (int)$row['id'] ?>"></td><td><?= h($row['name']) ?></td><td><?= h($row['barangay']) ?></td>
                             <td><span class="status-badge status-<?= strtolower(h($row['status'])) ?>"><?= h($row['status']) ?></span></td><td><?= (int)$row['staying'] ?> / <?= (int)$row['capacity'] ?></td>
                             <td><a class="btn btn-outline-primary" href="view.php?id=<?= (int)$row['id'] ?>">Manage stays</a>
                             <a class="btn btn-outline-secondary" href="?id=<?= (int)$row['id'] ?>">Edit</a></td>
@@ -198,7 +199,7 @@ require __DIR__ . '/../includes/header.php';
     <?php if ($editing): ?>
         <p class="mt-3"><form method="post" action="../archived.php" class="d-inline" data-confirm="Archive this center? It will no longer appear in current lists."<?= $form['status'] === 'Open' ? ' data-blocked' : '' ?>>
             <?= csrfField() ?>
-            <input type="hidden" name="type" value="evacuation_centers">
+            <input type="hidden" name="type" value="evacuation_centers"><input type="hidden" name="return_list" value="1">
             <input type="hidden" name="id" value="<?= (int)$form['id'] ?>">
             <input type="hidden" name="action" value="archive">
             <input type="hidden" name="q" value="<?= h($form['name']) ?>">

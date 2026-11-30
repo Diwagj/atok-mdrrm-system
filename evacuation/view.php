@@ -345,11 +345,12 @@ require __DIR__ . '/../includes/header.php';
 <h2><?= $tab === 'current' ? 'Currently staying' : 'Completed stays' ?></h2><a class="btn btn-outline-secondary btn-sm" href="?<?= h(http_build_query(['history_pdf'=>1,'id'=>$id,'tab'=>$tab])) ?>">Print history PDF</a>
 <?php if (!$stays): ?><p>No stays to show.</p><?php endif; ?>
 <?php if ($stays): ?>
-    <div class="table-responsive"><table class="table log-table">
-            <thead><tr><th>Person</th><th>Arrived</th><th>Left</th><th>Action</th></tr></thead>
+    <?php if ($tab === 'history'): ?><?php $archiveType = 'evacuation_stays'; require __DIR__ . '/../includes/archive_selection.php'; ?><?php endif; ?>
+<div class="table-responsive"><table class="table log-table">
+            <thead><tr><th><?= $tab === 'history' ? 'Select' : '' ?></th><th>Person</th><th>Arrived</th><th>Left</th><th>Action</th></tr></thead>
             <tbody><?php foreach ($stays as $stay): ?>
                     <tr>
-                        <td><strong><?= h($stay['person']) ?></strong></td>
+                        <td><?php if ($tab === 'history'): ?><input type="checkbox" form="record-selection" name="ids[]" aria-label="Select record <?= (int)$stay['id'] ?>" value="<?= (int)$stay['id'] ?>"><?php endif; ?></td><td><strong><?= h($stay['person']) ?></strong></td>
                         <td class="log-time"><?= h($stay['arrived_at']) ?></td>
                         <td class="log-time"><?= h($stay['left_at'] ?? 'Currently staying') ?></td>
                         <td><?php if (!$stay['left_at']): ?>
@@ -358,12 +359,7 @@ require __DIR__ . '/../includes/header.php';
                                     <input type="hidden" name="stay" value="<?= (int)$stay['id'] ?>">
                                     <button class="btn btn-outline-secondary btn-sm" name="action" value="checkout">Check out</button>
                                 </form>
-                    <?php else: ?><span class="status-badge status-completed">Completed</span><form class="d-inline" method="post" action="../archived.php" data-confirm="Archive this history entry?">
-            <?= csrfField() ?>
-            <input type="hidden" name="type" value="evacuation_stays">
-            <input type="hidden" name="id" value="<?= (int)$stay['id'] ?>">
-            <button class="btn btn-outline-secondary btn-sm" name="action" value="archive">Archive</button>
-        </form><?php endif; ?></td>
+                    <?php else: ?><span class="status-badge status-completed">Completed</span><?php endif; ?></td>
                     </tr>
             <?php endforeach; ?></tbody>
     </table></div>

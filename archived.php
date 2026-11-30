@@ -32,10 +32,16 @@ $error = '';
 if ($_SERVER['REQUEST_METHOD'] === 'POST') {
     $id = filter_input(INPUT_POST, 'id', FILTER_VALIDATE_INT);
     $action = posted('action');
+    $listPages = ['households'=>'households/index.php','response_teams'=>'response_teams.php','evacuation_centers'=>'evacuation/index.php','relief_goods'=>'relief_inventory/index.php','stock_movements'=>'relief_inventory/movements.php','relief_distributions'=>'relief_distribution.php','evacuation_stays'=>'evacuation/view.php','response_actions'=>'incidents/view.php','household_members'=>'households/view.php'];
+    $returnPage = null;
+    if (posted('return_list') === '1' && $action === 'archive') {
+        parse_str(posted('return_query'), $filters);
+        $returnPage = $listPages[$type].'?'.http_build_query($filters);
+    }
     try {
         $pdo->beginTransaction();
         $ids = $_POST['ids'] ?? [$id];
-        if (!is_array($ids) || !$ids || (count($ids)>1 && $action !== 'archive')) {
+        if (!is_array($ids) || !$ids) {
             throw new DomainException('Select one or more records to archive.');
         }
         if (isset($_POST['selection_count']) && (int)posted('selection_count') !== count($ids)) {
@@ -69,7 +75,7 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
                     $query = $pdo->prepare('SELECT account_id FROM resident_enrollments WHERE member_id=? FOR UPDATE');
                     $query->execute([$id]);
                     $accountId = $query->fetchColumn();
-                    if ((string)$accountId !== posted('confirmed_account')) {
+                    if ((string)$accountId !== (isset($_POST['accounts']) ? (string)($_POST['accounts'][$id] ?? '') : posted('confirmed_account'))) {
                         throw new DomainException('Refresh and confirm the current enrolled account.');
                     }
                     if ($accountId) {
@@ -79,7 +85,20 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
                 }
             }
             if ($isHistory && $action === 'delete') {
-                throw new DomainException('Operational history can be restored but cannot be permanently deleted.');
+                $dependencies = [
+                    'stock_movements' => 'This entry supports the stock ledger or a receipt.',
+                    'relief_distributions' => 'This receipt contributes to relief distribution totals.',
+                    'evacuation_stays' => 'This stay contributes to evacuation arrival totals.'
+                ];
+                if (isset($dependencies[$type])) {
+                    throw new DomainException($dependencies[$type].' Keep it archived.');
+                }
+                // Response remarks do not calculate status. Team assignments do.
+                $query = $pdo->prepare('SELECT status FROM incidents WHERE id=? FOR UPDATE');
+                $query->execute([$record['incident_id']]);
+                if (!in_array($query->fetchColumn(), ['Resolved','Rejected'], true)) {
+                    throw new DomainException('This response log belongs to an open incident.');
+                }
             }
             if ($type === 'evacuation_stays' && !$record['left_at']) {
                 throw new DomainException('Check out the evacuee before archiving this stay.');
@@ -127,6 +146,11 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
         }
         $pdo->commit();
         $_SESSION['archive_notice'] = (count($ids)>1 ? count($ids).' records' : $record['display_name']) . ' — ' . ['archive'=>'archived','restore'=>'restored','delete'=>'permanently deleted'][$action] . '.';
+        if ($returnPage !== null) {
+            $_SESSION['list_archive_message'] = $_SESSION['archive_notice'];
+            unset($_SESSION['archive_notice']);
+            go($returnPage);
+        }
         go('archived.php?' . http_build_query(['type'=>$type,'view'=>$active ? 'active' : 'archived','q'=>posted('q')]));
     } catch (DomainException | PDOException $exception) {
         if ($pdo->inTransaction()) {
@@ -134,8 +158,12 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
         }
         $error = $exception instanceof DomainException ? $exception->getMessage() :
             ($exception->getCode() === '23000' ? 'Operational history uses this record. It must stay archived or be restored.' : 'The change could not be saved. Refresh and try again.');
-        if ($action === 'archive') {
-            $error = ($record['display_name'] ?? 'Selection').' — '.$error.' No selected records were archived.';
+        if (in_array($action, ['archive','delete','restore'], true)) {
+            $error = ($record['display_name'] ?? 'Selection').' — '.$error.' No selected records were '.(['archive'=>'archived','delete'=>'deleted','restore'=>'restored'][$action]).'.';
+        }
+        if ($returnPage !== null) {
+            $_SESSION['list_archive_message'] = $error;
+            go($returnPage);
         }
     }
 }
@@ -189,33 +217,27 @@ require __DIR__ . '/includes/header.php';
 </form>
 <h2 class="h4"><?= h($types[$type]) ?> (<?= $total ?>)</h2>
 <?php if (!$records): ?><p class="empty-state"><?= $search !== '' ? 'No matches. Clear the search or choose another record type.' : ($active ? 'No current entries of this type.' : 'No archived entries of this type. Choose Current to find an entry to archive.') ?></p><?php endif; ?>
-<?php if ($active && $records): ?>
-<form id="archive-batch" method="post" class="archive-tabs" data-confirm="Archive the selected records? If any record is ineligible, none will be archived.">
+<?php if ($records): ?>
+<form id="archive-batch" method="post" class="archive-tabs">
     <?= csrfField() ?>
     <input type="hidden" name="q" value="<?= h($search) ?>">
     <label><input type="checkbox" id="select-page"> Select all displayed</label>
-    <button class="btn btn-primary" name="action" value="archive">Archive selected</button>
+    <?php if ($active): ?><button class="btn btn-primary" name="action" value="archive" data-confirm="Archive the selected records?">Archive selected</button>
+    <?php else: ?><button class="btn btn-primary" name="action" value="restore" data-confirm="Restore the selected records?">Restore selected</button>
+    <input type="hidden" name="confirm" value="yes"><button id="delete-selection" class="btn btn-outline-danger" name="action" value="delete" data-confirm="Permanently delete the selected records?">Delete selected</button><?php endif; ?>
     <input type="hidden" id="selection-count" disabled name="selection_count">
     <span id="selected-count" role="status">0 selected</span>
 </form>
 <?php endif; ?>
 <?php foreach ($records as $row): ?>
     <section class="content-card archive-entry">
-        <div><?php if ($active): ?><label><input form="archive-batch" type="checkbox" name="ids[]" value="<?= (int)$row['id'] ?>"> <?= h($row['name']) ?></label><?php else: ?><strong><?= h($row['name']) ?></strong><?php endif; ?>
+        <div><label><input form="archive-batch" type="checkbox" name="ids[]" data-enrolled="<?= !empty($row['enrolled']) ? 1 : 0 ?>" value="<?= (int)$row['id'] ?>"> <?= h($row['name']) ?></label>
             <?php if (!$active): ?><div class="small">Archived <?= h($row['archive_date']) ?></div><?php endif; ?>
         </div>
-        <?php if (!$active): ?><form method="post" class="archive-actions">
-            <?= csrfField() ?>
-            <input type="hidden" name="id" value="<?= (int)$row['id'] ?>">
-            <input type="hidden" name="q" value="<?= h($search) ?>">
-            <button class="btn btn-outline-primary" name="action" value="restore" formnovalidate>Restore</button>
-                <?php if (!$isHistory): ?><input type="hidden" name="confirm" value="yes">
-                <?php if (!empty($row['enrolled'])): ?><input type="hidden" name="confirmed_account" value="<?= (int)$row['enrolled'] ?>"><?php endif; ?>
-                <button class="btn btn-outline-danger" name="action" value="delete" data-confirm="Permanently delete <?= h($row['name']) ?><?= !empty($row['enrolled']) ? ' and their enrolled account' : '' ?>? This cannot be undone.">Permanently delete</button><?php endif; ?>
-        </form><?php endif; ?>
+        <?php if (!empty($row['enrolled'])): ?><input form="archive-batch" type="hidden" name="accounts[<?= (int)$row['id'] ?>]" value="<?= (int)$row['enrolled'] ?>"><?php endif; ?>
     </section>
 <?php endforeach; ?>
-<?php if ($active && $records): ?>
+<?php if ($records): ?>
 <script>
 const boxes = Array.from(document.querySelectorAll('input[form="archive-batch"]'));
 const all = document.querySelector('#select-page');
@@ -224,7 +246,10 @@ function countSelected() {
     document.querySelector('#selection-count').disabled = false;
     document.querySelector('#selection-count').value = count;
     document.querySelector('#selected-count').textContent = count + ' selected';
-    document.querySelector('#archive-batch button').disabled = count === 0;
+    document.querySelectorAll('#archive-batch button').forEach(button => button.disabled = !count);
+    const del = document.querySelector('#delete-selection');
+    if (del) del.dataset.confirm = boxes.some(box => box.checked && box.dataset.enrolled === '1')
+        ? 'Permanently delete the selected records and their enrolled accounts?' : 'Permanently delete the selected records?';
     all.checked = count === boxes.length;
     all.indeterminate = count > 0 && count < boxes.length;
 }

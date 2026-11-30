@@ -217,7 +217,7 @@ require __DIR__ . '/../includes/header.php';
             <p>Removing the assignment keeps this member in the household.</p>
             <button class="btn btn-outline-secondary" name="action" value="clear_representative">Remove representative</button>
         <?php elseif (!$member['active']): ?>
-            <input type="hidden" name="type" value="household_members">
+            <input type="hidden" name="type" value="household_members"><input type="hidden" name="return_list" value="1"><input type="hidden" name="return_query" value="id=<?= (int)$id ?>">
             <input type="hidden" name="id" value="<?= (int)$member['id'] ?>">
             <button class="btn btn-outline-secondary" formaction="../archived.php" name="action" value="archive" data-confirm="Archive this inactive member?">Archive member</button>
         <?php endif; ?>

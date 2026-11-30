@@ -258,20 +258,16 @@ require __DIR__ . '/../includes/header.php';
     <?php endif; ?>
 <?php endforeach; ?>
 <h2 class="h4">Response history</h2><a class="btn btn-outline-secondary btn-sm" href="?<?= h(http_build_query(['history_pdf'=>1,'id'=>$id])) ?>">Print history PDF</a>
+<?php $archiveType = 'response_actions'; require __DIR__ . '/../includes/archive_selection.php'; ?>
 <ul class="response-history">
         <?php
         foreach ($history as $entry): ?>
-    <li>
+    <li><input type="checkbox" form="record-selection" name="ids[]" aria-label="Select record <?= (int)$entry['id'] ?>" value="<?= (int)$entry['id'] ?>">
         <strong><?= h($entry['action_taken']) ?></strong>
         <?php if ($entry['name']): ?> · <?= h($entry['name']) ?><?php endif; ?>
         · <span class="status-badge status-<?= strtolower(h($entry['incident_status'])) ?>"><?= h($entry['incident_status']) ?></span>
         <p><span class="log-time"><?= h($entry['recorded_at']) ?></span> · Recorded by <?= h($entry['full_name']) ?></p>
-        <p><?= h($entry['remarks']) ?></p><form class="d-inline" method="post" action="../archived.php" data-confirm="Archive this history entry?">
-            <?= csrfField() ?>
-            <input type="hidden" name="type" value="response_actions">
-            <input type="hidden" name="id" value="<?= (int)$entry['id'] ?>">
-            <button class="btn btn-outline-secondary btn-sm" name="action" value="archive">Archive</button>
-        </form>
+        <p><?= h($entry['remarks']) ?></p>
     </li>
 <?php endforeach; ?>
 </ul>

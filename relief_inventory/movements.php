@@ -150,20 +150,16 @@ $query->execute($args);
             <label>Find by good, reason, type or staff<input class="form-control" name="q" value="<?= h($search) ?>"></label>
             <button class="btn btn-outline-secondary">Search history</button>
         </form>
-        <div class="table-responsive"><table class="table log-table">
-                <thead><tr><th>Date</th><th>Good</th><th>Movement</th><th>Quantity</th><th>Reason</th><th>Recorded by</th><th>Action</th></tr></thead>
+        <?php $archiveType = 'stock_movements'; require __DIR__ . '/../includes/archive_selection.php'; ?>
+<div class="table-responsive"><table class="table log-table">
+                <thead><tr><th>Select</th><th>Date</th><th>Good</th><th>Movement</th><th>Quantity</th><th>Reason</th><th>Recorded by</th></tr></thead>
                 <tbody>
                     <?php foreach ($query as $row): ?>
                         <tr>
-                            <td><?= h($row['movement_date']) ?></td><td><?= h($row['name']) ?></td>
+                            <td><input type="checkbox" form="record-selection" name="ids[]" aria-label="Select record <?= (int)$row['id'] ?>" value="<?= (int)$row['id'] ?>"></td><td><?= h($row['movement_date']) ?></td><td><?= h($row['name']) ?></td>
                             <td><?= h($row['direction']) ?></td><td><?= h($row['quantity'].' '.$row['unit']) ?></td>
                             <td><?= h($row['reason']) ?></td><td><?= h($row['full_name']) ?></td>
-                            <td><form class="d-inline" method="post" action="../archived.php" data-confirm="Archive this history entry?">
-            <?= csrfField() ?>
-            <input type="hidden" name="type" value="stock_movements">
-            <input type="hidden" name="id" value="<?= (int)$row['id'] ?>">
-            <button class="btn btn-outline-secondary btn-sm" name="action" value="archive">Archive</button>
-        </form></td>
+
                         </tr>
                     <?php endforeach; ?>
                 </tbody>

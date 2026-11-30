@@ -61,13 +61,14 @@ require __DIR__ . '/../includes/header.php';
 </form>
 <p class="household-results-summary" role="status"><strong><?= $total ?></strong> matching households <span>Page <?= $page ?> of <?= $pages ?></span></p>
 <?php if (!$total): ?><p class="empty-state">No households match this search. Try another name, barangay, or address.</p><?php else: ?>
-    <div class="table-responsive">
+    <?php $archiveType = 'households'; require __DIR__ . '/../includes/archive_selection.php'; ?>
+<div class="table-responsive">
         <table class="table household-table">
-            <thead><tr><th>Representative</th><th>Barangay</th><th>Address / landmark</th><th>Active members</th><th>Record</th></tr></thead>
+            <thead><tr><th>Select</th><th>Representative</th><th>Barangay</th><th>Address / landmark</th><th>Active members</th><th>Record</th></tr></thead>
             <tbody>
                 <?php foreach ($query as $row): ?>
                     <tr>
-                        <td><?= h($row['full_name'] ?? 'Representative not selected') ?></td>
+                        <td><input type="checkbox" form="record-selection" name="ids[]" aria-label="Select record <?= (int)$row['id'] ?>" value="<?= (int)$row['id'] ?>"></td><td><?= h($row['full_name'] ?? 'Representative not selected') ?></td>
                         <td><?= h($row['barangay']) ?></td><td><?= h($row['address']) ?></td><td><?= (int)$row['people'] ?></td>
                         <td><a class="btn btn-outline-secondary" href="view.php?id=<?= (int)$row['id'] ?>">View</a></td>
                     </tr>
