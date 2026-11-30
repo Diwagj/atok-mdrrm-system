@@ -298,7 +298,7 @@ require __DIR__ . '/includes/header.php';
 <p class="d-flex flex-wrap gap-2">
     <a class="btn btn-primary" href="?action=distribute">Distribute to household</a>
 </p>
-<h2 id="history" class="h4 mt-4">Distribution history</h2><a class="btn btn-outline-secondary btn-sm" href="?<?= h(http_build_query(['history_pdf'=>1,'q'=>$search,'area'=>$area,'date'=>$date])) ?>">Print history PDF</a>
+<h2 id="history" class="h4 mt-4">Distribution history</h2><a class="btn btn-outline-secondary btn-sm" target="_blank" rel="noopener" href="?<?= h(http_build_query(['history_pdf'=>1,'q'=>$search,'area'=>$area,'date'=>$date])) ?>">Print history PDF</a>
     <?php
     $query = $pdo->prepare('SELECT COUNT(*) FROM (' . $historySql . $filter . ') matches_found');
     $query->execute($args);

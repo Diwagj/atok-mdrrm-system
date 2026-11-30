@@ -30,27 +30,33 @@ class OfficeReport extends FPDF
 
     public function section($heading)
     {
-        if ($this->GetY() > 248) {
+        if ($this->GetY() > 251) {
             $this->AddPage();
         }
         $this->SetTextColor(0, 0, 0);
         $this->SetDrawColor(0, 0, 0);
         $this->SetFillColor(238, 238, 238);
         $this->SetFont('Helvetica', 'B', 11);
-        $this->MultiCell(0, 8, $heading, 1, 'L', true);
+        $this->MultiCell(0, 7, $heading, 1, 'L', true);
     }
 
     // Each row has two or three short fields. Reserve space before drawing its borders.
     public function fields(array $fields)
     {
-        if ($this->GetY() > 225) {
+        $width = 176 / count($fields);
+        $this->SetFont('Helvetica', '', 10);
+        $lines = 1;
+        foreach ($fields as $value) {
+            $text = iconv('UTF-8', 'Windows-1252//TRANSLIT', (string)$value);
+            $lines = max($lines, count($this->wrapReportText($text, $width - 5)));
+        }
+        if ($this->GetY() + 8 + 5 * $lines > 273) {
             $this->AddPage();
         }
         $top = $this->GetY();
         $bottom = $top;
         $this->SetTextColor(0, 0, 0);
         $this->SetDrawColor(0, 0, 0);
-        $width = 176 / count($fields);
         $left = 17;
 
         foreach ($fields as $label => $value) {
@@ -75,7 +81,7 @@ class OfficeReport extends FPDF
         $this->SetTextColor(0, 0, 0);
         $this->SetFont('Helvetica', '', 10);
         $encoded = iconv('UTF-8', 'Windows-1252//TRANSLIT', $text);
-        $this->MultiCell(0, 6, $encoded, 0, 'L');
+        $this->MultiCell(0, 5, $encoded, 0, 'L');
     }
 
     public function table(array $headers, array $rows, array $widths)
@@ -104,11 +110,12 @@ class OfficeReport extends FPDF
             $wrapped[] = $lines;
             $lineCount = max($lineCount, count($lines));
         }
-        $height = $lineCount * 5 + 4;
+        $height = $lineCount * 4.5 + 2;
 
         if (!$heading && $this->GetY() + $height > 273) {
             $this->AddPage();
             $this->tableRow($headers, $widths, $headers, true, 0);
+            $this->SetFont('Helvetica', '', 9);
         }
 
         $top = $this->GetY();
@@ -123,8 +130,8 @@ class OfficeReport extends FPDF
                 $this->SetFillColor(255, 255, 255);
             }
             $this->Rect($left, $top, $width, $height, 'DF');
-            $this->SetXY($left + 2, $top + 2);
-            $this->MultiCell($width - 4, 5, implode("\n", $wrapped[$index]));
+            $this->SetXY($left + 2, $top + 1);
+            $this->MultiCell($width - 4, 4.5, implode("\n", $wrapped[$index]));
             $left += $width;
         }
         $this->SetY($top + $height);
@@ -167,10 +174,10 @@ class OfficeReport extends FPDF
 
     public function signatureBlock(array $roles)
     {
-        if ($this->GetY() > 235) {
+        if ($this->GetY() + 28 > 273) {
             $this->AddPage();
         }
-        $this->Ln(6);
+        $this->Ln(3);
         $top = $this->GetY();
         $width = 176 / count($roles);
         $this->SetDrawColor(0, 0, 0);
