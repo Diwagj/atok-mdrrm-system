@@ -183,32 +183,6 @@ if ($center['archived_at'] !== null) {
     $tab = 'history';
     $center['status'] = 'Archived';
 }
-if (isset($_GET['stay_pdf'])) {
-    $query = $pdo->prepare('SELECT s.arrived_at,s.left_at,COALESCE(m.full_name,w.name) AS person FROM evacuation_stays s
-        LEFT JOIN household_members m ON m.id=s.member_id LEFT JOIN evacuation_walkins w ON w.id=s.walkin_id
-        WHERE s.id=? AND s.center_id=?');
-    $query->execute([filter_input(INPUT_GET,'stay_pdf',FILTER_VALIDATE_INT),$id]);
-    $stay = $query->fetch();
-    if (!$stay) {
-        http_response_code(404);
-        exit('Stay not found.');
-    }
-    require_once __DIR__ . '/../includes/report_pdf.php';
-    $pdf = startOfficeReport('Evacuation stay');
-    $pdf->fields(['Center'=>$center['name'], 'Barangay'=>$center['barangay'], 'Evacuee'=>$stay['person'],
-        'Arrived'=>$stay['arrived_at'], 'Left'=>$stay['left_at'] ?? 'Currently staying']);
-    $pdf->Output('I','evacuation-stay.pdf');
-    exit;
-}
-if (isset($_GET['history_pdf']) && in_array($tab, ['current','history'], true)) {
-    require_once __DIR__ . '/../includes/report_pdf.php';
-    $where = $tab === 'current' ? 's.left_at IS NULL' : 's.left_at IS NOT NULL AND s.history_archived_at IS NULL';
-    $query = $pdo->prepare("SELECT COALESCE(m.full_name,w.name),s.arrived_at,COALESCE(CAST(s.left_at AS CHAR),'Currently staying') FROM evacuation_stays s
-        LEFT JOIN household_members m ON m.id=s.member_id LEFT JOIN evacuation_walkins w ON w.id=s.walkin_id
-        WHERE s.center_id=? AND $where ORDER BY s.id DESC");
-    $query->execute([$id]);
-    printHistoryList($tab === 'current' ? 'Currently staying' : 'Completed stays', $center['name'].' · '.$center['barangay'], ['Evacuee','Arrived','Left'], $query->fetchAll(PDO::FETCH_NUM), [76,50,50]);
-}
 $pageTitle = $center['name'];
 $pickerKind = 'walkins';
 $point = [
@@ -342,15 +316,14 @@ require __DIR__ . '/../includes/header.php';
     $query->execute([$id]);
     $stays = $query->fetchAll();
 ?>
-<h2><?= $tab === 'current' ? 'Currently staying' : 'Completed stays' ?></h2><a class="btn btn-outline-secondary btn-sm" href="?<?= h(http_build_query(['history_pdf'=>1,'id'=>$id,'tab'=>$tab])) ?>">Print history PDF</a>
+<h2><?= $tab === 'current' ? 'Currently staying' : 'Completed stays' ?></h2>
 <?php if (!$stays): ?><p>No stays to show.</p><?php endif; ?>
 <?php if ($stays): ?>
-    <?php if ($tab === 'history'): ?><?php $archiveType = 'evacuation_stays'; require __DIR__ . '/../includes/archive_selection.php'; ?><?php endif; ?>
 <div class="table-responsive"><table class="table log-table">
-            <thead><tr><th><?= $tab === 'history' ? 'Select' : '' ?></th><th>Person</th><th>Arrived</th><th>Left</th><th>Action</th></tr></thead>
+            <thead><tr><th>Person</th><th>Arrived</th><th>Left</th><th>Action</th></tr></thead>
             <tbody><?php foreach ($stays as $stay): ?>
                     <tr>
-                        <td><?php if ($tab === 'history'): ?><input type="checkbox" form="record-selection" name="ids[]" aria-label="Select record <?= (int)$stay['id'] ?>" value="<?= (int)$stay['id'] ?>"><?php endif; ?></td><td><strong><?= h($stay['person']) ?></strong></td>
+                        <td><strong><?= h($stay['person']) ?></strong></td>
                         <td class="log-time"><?= h($stay['arrived_at']) ?></td>
                         <td class="log-time"><?= h($stay['left_at'] ?? 'Currently staying') ?></td>
                         <td><?php if (!$stay['left_at']): ?>

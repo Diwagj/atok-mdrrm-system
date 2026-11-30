@@ -5,45 +5,39 @@ $user = requireRole('staff');
 // Table names are chosen only from this list. The record ID is always bound.
 $types = ['households'=>'Households','household_members'=>'Household members', 'response_teams'=>'Response teams', 'evacuation_centers'=>'Evacuation centers',
     'relief_goods'=>'Relief goods', 'stock_movements'=>'Stock movements', 'relief_distributions'=>'Distributions',
-    'evacuation_stays'=>'Completed stays', 'response_actions'=>'Response actions', 'announcements'=>'Announcements',
-    'incidents'=>'Incident reports'];
-$type = $_GET['type'] ?? null;
-if (!is_string($type)) {
-    $type = is_string($_POST['type'] ?? null) ? $_POST['type'] : 'response_teams';
-}
-if (!isset($types[$type])) {
-    http_response_code(400);
-    exit('Choose a listed record type.');
-}
+    'announcements'=>'Announcements', 'incidents'=>'Incident reports'];
 $historyLabels = [
     'stock_movements' => "CONCAT(movement_date,' · ',direction,' · ',quantity,' · ',(SELECT name FROM relief_goods WHERE id=good_id))",
-    'relief_distributions' => "CONCAT(distributed_at,' · ',receiver)",
-    'evacuation_stays' => "CONCAT(arrived_at,' · ',(SELECT name FROM evacuation_centers WHERE id=center_id))",
-    'response_actions' => "CONCAT(recorded_at,' · Incident ',incident_id,' · ',action_taken)"
+    'relief_distributions' => "CONCAT(distributed_at,' · ',receiver)"
 ];
-$isHistory = isset($historyLabels[$type]);
-$column = $isHistory ? 'history_archived_at' : 'archived_at';
-$name = $isHistory ? $historyLabels[$type] : ($type === 'household_members' ? 'full_name' : 'name');
-if ($type === 'households') {
-    $name = "CONCAT(barangay,' · ',address)";
-}
-if ($type === 'incidents') {
-    $name = "CONCAT('ATOK-IR-',YEAR(reported_at),'-',LPAD(id,GREATEST(4,CHAR_LENGTH(id)),'0'))";
-}
-if ($type === 'announcements') {
-    $name = 'title';
-}
+// Per-type display expression and archive column. The type always comes from this list.
+$typeMeta = function (string $type) use ($historyLabels): array {
+    $isHistory = isset($historyLabels[$type]);
+    $column = $isHistory ? 'history_archived_at' : 'archived_at';
+    $name = $isHistory ? $historyLabels[$type] : ($type === 'household_members' ? 'full_name' : 'name');
+    if ($type === 'households') {
+        $name = "CONCAT(barangay,' · ',address)";
+    }
+    if ($type === 'incidents') {
+        $name = "CONCAT('ATOK-IR-',YEAR(reported_at),'-',LPAD(id,GREATEST(4,CHAR_LENGTH(id)),'0'))";
+    }
+    if ($type === 'announcements') {
+        $name = 'title';
+    }
+
+    return [$column, $name];
+};
 $active = ($_GET['view'] ?? '') === 'active';
-$filter = $active ? "$column IS NULL" : "$column IS NOT NULL";
 $error = '';
 if ($_SERVER['REQUEST_METHOD'] === 'POST') {
     $id = filter_input(INPUT_POST, 'id', FILTER_VALIDATE_INT);
     $action = posted('action');
-    $listPages = ['households'=>'households/index.php','response_teams'=>'response_teams.php','evacuation_centers'=>'evacuation/index.php','relief_goods'=>'relief_inventory/index.php','stock_movements'=>'relief_inventory/movements.php','relief_distributions'=>'relief_distribution.php','evacuation_stays'=>'evacuation/view.php','response_actions'=>'incidents/view.php','household_members'=>'households/view.php','announcements'=>'announcement.php','incidents'=>'incidents/index.php'];
+    $postedType = is_string($_POST['type'] ?? null) ? $_POST['type'] : '';
+    $listPages = ['households'=>'households/index.php','response_teams'=>'response_teams.php','evacuation_centers'=>'evacuation/index.php','relief_goods'=>'relief_inventory/index.php','stock_movements'=>'relief_inventory/movements.php','relief_distributions'=>'relief_distribution.php','household_members'=>'households/view.php','announcements'=>'announcement.php','incidents'=>'incidents/index.php'];
     $returnPage = null;
-    if (posted('return_list') === '1' && in_array($action, ['archive', 'restore'], true)) {
+    if (posted('return_list') === '1' && isset($listPages[$postedType]) && in_array($action, ['archive', 'restore'], true)) {
         parse_str(posted('return_query'), $filters);
-        $returnPage = $listPages[$type].'?'.http_build_query($filters);
+        $returnPage = $listPages[$postedType] . '?' . http_build_query($filters);
     }
     try {
         $pdo->beginTransaction();
@@ -54,11 +48,31 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
         if (isset($_POST['selection_count']) && (int)posted('selection_count') !== count($ids)) {
             throw new DomainException('The full selection could not be received. Select fewer records.');
         }
-        sort($ids, SORT_NUMERIC);
-        foreach ($ids as $id) {
-            if (!is_scalar($id) || !filter_var($id, FILTER_VALIDATE_INT)) {
+        // Each selection is "type:id", or a plain id when a single type was posted.
+        $items = [];
+
+        foreach ($ids as $entry) {
+            if (!is_scalar($entry)) {
                 throw new DomainException('Invalid record selection.');
             }
+            $entry = (string) $entry;
+
+            if (str_contains($entry, ':')) {
+                [$entryType, $entryId] = explode(':', $entry, 2);
+                if (!isset($types[$entryType]) || !filter_var($entryId, FILTER_VALIDATE_INT)) {
+                    throw new DomainException('Invalid record selection.');
+                }
+                $items[] = [$entryType, (int) $entryId];
+            } elseif (isset($types[$postedType]) && filter_var($entry, FILTER_VALIDATE_INT)) {
+                $items[] = [$postedType, (int) $entry];
+            } else {
+                throw new DomainException('Invalid record selection.');
+            }
+        }
+        sort($items);
+
+        foreach ($items as [$type, $id]) {
+            [$column, $name] = $typeMeta($type);
             $query = $pdo->prepare("SELECT *, $name AS display_name FROM $type WHERE id=? FOR UPDATE");
             $query->execute([$id]);
             $record = $query->fetch();
@@ -82,7 +96,8 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
                     $query = $pdo->prepare('SELECT account_id FROM resident_enrollments WHERE member_id=? FOR UPDATE');
                     $query->execute([$id]);
                     $accountId = $query->fetchColumn();
-                    if ((string)$accountId !== (isset($_POST['accounts']) ? (string)($_POST['accounts'][$id] ?? '') : posted('confirmed_account'))) {
+                    $expected = (string)($postedType !== '' ? ($_POST['accounts'][$id] ?? '') : ($_POST['accounts']["$type:$id"] ?? posted('confirmed_account')));
+                    if ((string)$accountId !== $expected) {
                         throw new DomainException('Refresh and confirm the current enrolled account.');
                     }
                     if ($accountId) {
@@ -91,24 +106,14 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
                     }
                 }
             }
-            if ($isHistory && $action === 'delete') {
+            if (isset($historyLabels[$type]) && $action === 'delete') {
                 $dependencies = [
                     'stock_movements' => 'This entry supports the stock ledger or a receipt.',
-                    'relief_distributions' => 'This receipt contributes to relief distribution totals.',
-                    'evacuation_stays' => 'This stay contributes to evacuation arrival totals.'
+                    'relief_distributions' => 'This receipt contributes to relief distribution totals.'
                 ];
                 if (isset($dependencies[$type])) {
-                    throw new DomainException($dependencies[$type].' Keep it archived.');
+                    throw new DomainException($dependencies[$type] . ' Keep it archived.');
                 }
-                // Response remarks do not calculate status. Team assignments do.
-                $query = $pdo->prepare('SELECT status FROM incidents WHERE id=? FOR UPDATE');
-                $query->execute([$record['incident_id']]);
-                if (!in_array($query->fetchColumn(), ['Resolved','Rejected'], true)) {
-                    throw new DomainException('This response log belongs to an open incident.');
-                }
-            }
-            if ($type === 'evacuation_stays' && !$record['left_at']) {
-                throw new DomainException('Check out the evacuee before archiving this stay.');
             }
             if ($action === 'archive' && !$record[$column]) {
                 if ($type === 'relief_goods' && (int)$record['balance'] !== 0) {
@@ -165,13 +170,13 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
             $query->execute([$id]);
         }
         $pdo->commit();
-        $_SESSION['archive_notice'] = (count($ids)>1 ? count($ids).' records' : $record['display_name']) . ' — ' . ['archive'=>'archived','restore'=>'restored','delete'=>'permanently deleted'][$action] . '.';
+        $_SESSION['archive_notice'] = (count($items)>1 ? count($items).' records' : $record['display_name']) . ' — ' . ['archive'=>'archived','restore'=>'restored','delete'=>'permanently deleted'][$action] . '.';
         if ($returnPage !== null) {
             $_SESSION['list_archive_message'] = $_SESSION['archive_notice'];
             unset($_SESSION['archive_notice']);
             go($returnPage);
         }
-        go('archived.php?' . http_build_query(['type'=>$type,'view'=>$active ? 'active' : 'archived','q'=>posted('q')]));
+        go('archived.php?' . http_build_query(array_filter(['type'=>$postedType !== '' && isset($types[$postedType]) ? $postedType : '','view'=>$active ? 'active' : 'archived','q'=>posted('q')], fn($value) => $value !== '')));
     } catch (DomainException | PDOException $exception) {
         if ($pdo->inTransaction()) {
             $pdo->rollBack();
@@ -188,27 +193,43 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
     }
 }
 $search = is_string($_GET['q'] ?? null) ? trim($_GET['q']) : '';
-$where = " FROM $type WHERE $filter AND $name LIKE ? ESCAPE '!'";
-if ($active && $type === 'household_members') {
-    $where .= ' AND active=0 AND NOT EXISTS (SELECT 1 FROM household_representatives r WHERE r.member_id=household_members.id)';
+$typeFilter = isset($types[$_GET['type'] ?? '']) ? $_GET['type'] : '';
+// One combined list across every record type; the filters narrow it down.
+$parts = [];
+$args = [];
+
+foreach ($types as $listType => $label) {
+    if ($typeFilter !== '' && $listType !== $typeFilter) {
+        continue;
+    }
+    [$column, $name] = $typeMeta($listType);
+    $where = "$column IS " . ($active ? 'NULL' : 'NOT NULL') . " AND $name LIKE ? ESCAPE '!'";
+    if ($listType === 'household_members' && $active) {
+        $where .= ' AND active=0 AND NOT EXISTS (SELECT 1 FROM household_representatives r WHERE r.member_id=household_members.id)';
+    }
+    $accountField = $listType === 'household_members' ? ',(SELECT account_id FROM resident_enrollments WHERE member_id=household_members.id) AS enrolled' : ", '' AS enrolled";
+    $parts[] = "SELECT id,'$listType' AS record_type,'{$types[$listType]}' AS type_label,$name AS name,$column AS archive_date$accountField FROM $listType WHERE $where";
+    $args[] = searchPattern($search);
 }
-$args = [searchPattern($search)];
-$query = $pdo->prepare('SELECT COUNT(*)' . $where);
+$union = implode(' UNION ALL ', $parts);
+$query = $pdo->prepare("SELECT COUNT(*) FROM ($union) AS list");
 $query->execute($args);
-$total = (int)$query->fetchColumn();
-$accountField = $type === 'household_members' ? ',(SELECT account_id FROM resident_enrollments WHERE member_id=household_members.id) AS enrolled' : '';
+$total = (int) $query->fetchColumn();
 $showAll = ($_GET['all'] ?? '') === '1';
+$order = $active ? 'type_label,name,id' : 'archive_date DESC,type_label,name,id';
+
 if ($showAll) {
     $page = 1;
     $offset = 0;
     $pages = 1;
-    $query = $pdo->prepare("SELECT id,$name AS name,$column AS archive_date$accountField" . $where . ' ORDER BY name,id');
+    $query = $pdo->prepare("SELECT * FROM ($union) AS list ORDER BY $order");
 } else {
     [$page,$offset,$pages] = pageWindow($total, (int)filter_input(INPUT_GET,'page',FILTER_VALIDATE_INT));
-    $query = $pdo->prepare("SELECT id,$name AS name,$column AS archive_date$accountField" . $where . " ORDER BY name,id LIMIT 10 OFFSET $offset");
+    $query = $pdo->prepare("SELECT * FROM ($union) AS list ORDER BY $order LIMIT 10 OFFSET $offset");
 }
 $query->execute($args);
 $records = $query->fetchAll();
+$keepFilters = array_filter(['type'=>$typeFilter,'view'=>$active ? 'active' : 'archived','q'=>$search], fn($value) => $value !== '');
 $pageTitle = 'Archived records';
 require __DIR__ . '/includes/header.php';
 ?>
@@ -219,24 +240,21 @@ require __DIR__ . '/includes/header.php';
     <?php foreach (['archived'=>'Archived','active'=>'Current'] as $value=>$label): ?>
         <?php $selected = ($value === 'active') === $active; ?>
         <a class="btn <?= $selected ? 'btn-primary' : 'btn-outline-secondary' ?>" <?= $selected ? 'aria-current="page"' : '' ?>
-           href="?<?= h(http_build_query(['type'=>$type,'view'=>$value,'q'=>$search])) ?>"><?= $label ?></a>
+           href="?<?= h(http_build_query(array_filter(['type'=>$typeFilter,'view'=>$value,'q'=>$search], fn($v) => $v !== ''))) ?>"><?= $label ?></a>
     <?php endforeach; ?>
 </nav>
 <form class="filter-panel archive-filter" method="get">
     <input type="hidden" name="view" value="<?= $active ? 'active' : 'archived' ?>">
     <label>Record type<select class="form-select" name="type">
-        <?php foreach (['Records'=>array_diff_key($types,$historyLabels),'History logs'=>array_intersect_key($types,$historyLabels)] as $group=>$options): ?>
-            <optgroup label="<?= h($group) ?>">
-            <?php foreach ($options as $key=>$label): ?><option value="<?= $key ?>" <?= $type === $key ? 'selected' : '' ?>><?= h($label) ?></option><?php endforeach; ?>
-            </optgroup>
-        <?php endforeach; ?>
+        <option value="">All records</option>
+        <?php foreach ($types as $key=>$label): ?><option value="<?= h($key) ?>" <?= $typeFilter === $key ? 'selected' : '' ?>><?= h($label) ?></option><?php endforeach; ?>
     </select></label>
     <label>Search records<input class="form-control" name="q" value="<?= h($search) ?>"></label>
     <button class="btn btn-primary">Apply filters</button>
-    <?php if ($search !== ''): ?><a class="btn btn-outline-secondary" href="?<?= h(http_build_query(['type'=>$type,'view'=>$active?'active':'archived'])) ?>">Clear search</a><?php endif; ?>
+    <?php if ($search !== '' || $typeFilter !== ''): ?><a class="btn btn-outline-secondary" href="?<?= h(http_build_query(['view'=>$active ? 'active' : 'archived'])) ?>">Clear filters</a><?php endif; ?>
 </form>
-<h2 class="h4"><?= h($types[$type]) ?> (<?= $total ?>)</h2>
-<?php if (!$records): ?><p class="empty-state"><?= $search !== '' ? 'No matches. Clear the search or choose another record type.' : ($active ? 'No current entries of this type.' : 'No archived entries of this type. Choose Current to find an entry to archive.') ?></p><?php endif; ?>
+<h2 class="h4"><?= $typeFilter !== '' ? h($types[$typeFilter]) : 'All records' ?> (<?= $total ?>)</h2>
+<?php if (!$records): ?><p class="empty-state"><?= $search !== '' || $typeFilter !== '' ? 'No matches. Clear the filters or choose another record type.' : ($active ? 'No current entries to archive.' : 'No archived records yet.') ?></p><?php endif; ?>
 <?php if ($records): ?>
 <form id="archive-batch" method="post" class="archive-tabs">
     <?= csrfField() ?>
@@ -251,10 +269,10 @@ require __DIR__ . '/includes/header.php';
 <?php endif; ?>
 <?php foreach ($records as $row): ?>
     <section class="content-card archive-entry">
-        <div><label><input form="archive-batch" type="checkbox" name="ids[]" data-enrolled="<?= !empty($row['enrolled']) ? 1 : 0 ?>" value="<?= (int)$row['id'] ?>"> <?= h($row['name']) ?></label>
-            <?php if (!$active): ?><div class="small">Archived <?= h($row['archive_date']) ?></div><?php endif; ?>
+        <div><label><input form="archive-batch" type="checkbox" name="ids[]" data-enrolled="<?= !empty($row['enrolled']) ? 1 : 0 ?>" value="<?= h($row['record_type']) ?>:<?= (int)$row['id'] ?>"> <?= h($row['name']) ?></label>
+            <div class="small"><?= h($row['type_label']) ?><?php if (!$active): ?> · Archived <?= h($row['archive_date']) ?><?php endif; ?></div>
         </div>
-        <?php if (!empty($row['enrolled'])): ?><input form="archive-batch" type="hidden" name="accounts[<?= (int)$row['id'] ?>]" value="<?= (int)$row['enrolled'] ?>"><?php endif; ?>
+        <?php if (!empty($row['enrolled'])): ?><input form="archive-batch" type="hidden" name="accounts[<?= h($row['record_type']) ?>:<?= (int)$row['id'] ?>]" value="<?= (int)$row['enrolled'] ?>"><?php endif; ?>
     </section>
 <?php endforeach; ?>
 <?php if ($records): ?>
@@ -282,12 +300,12 @@ countSelected();
     <?php if (!$showAll): ?><span>Page <?= $page ?> of <?= $pages ?></span><?php endif; ?>
     <?php if ($showAll): ?>
         <span><?= count($records) ?> record<?= count($records) === 1 ? '' : 's' ?> shown</span>
-        <a class="btn btn-outline-secondary" href="?<?= h(http_build_query(['type'=>$type,'view'=>$active?'active':'archived','q'=>$search])) ?>">Show pages</a>
+        <a class="btn btn-outline-secondary" href="?<?= h(http_build_query($keepFilters)) ?>">Show pages</a>
     <?php else: ?>
         <?php foreach (['Previous'=>$page-1,'Next'=>$page+1] as $label=>$target): ?>
-            <?php if ($target >= 1 && $target <= $pages): ?><a class="btn btn-outline-secondary" href="?<?= h(http_build_query(['type'=>$type,'view'=>$active?'active':'archived','q'=>$search,'page'=>$target])) ?>"><?= $label ?></a><?php endif; ?>
+            <?php if ($target >= 1 && $target <= $pages): ?><a class="btn btn-outline-secondary" href="?<?= h(http_build_query($keepFilters + ['page'=>$target])) ?>"><?= $label ?></a><?php endif; ?>
         <?php endforeach; ?>
-        <a class="btn btn-outline-secondary" href="?<?= h(http_build_query(['type'=>$type,'view'=>$active?'active':'archived','q'=>$search,'all'=>'1'])) ?>">Show all</a>
+        <a class="btn btn-outline-secondary" href="?<?= h(http_build_query($keepFilters + ['all'=>'1'])) ?>">Show all</a>
     <?php endif; ?>
 </nav><?php endif; ?>
 <?php require __DIR__ . '/includes/footer.php'; ?>
