@@ -27,7 +27,6 @@ $typeMeta = function (string $type) use ($historyLabels): array {
 
     return [$column, $name];
 };
-$active = ($_GET['view'] ?? '') === 'active';
 $error = '';
 if ($_SERVER['REQUEST_METHOD'] === 'POST') {
     $id = filter_input(INPUT_POST, 'id', FILTER_VALIDATE_INT);
@@ -176,7 +175,7 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
             unset($_SESSION['archive_notice']);
             go($returnPage);
         }
-        go('archived.php?' . http_build_query(array_filter(['type'=>$postedType !== '' && isset($types[$postedType]) ? $postedType : '','view'=>$active ? 'active' : 'archived','q'=>posted('q')], fn($value) => $value !== '')));
+        go('archived.php?' . http_build_query(array_filter(['type'=>$postedType !== '' && isset($types[$postedType]) ? $postedType : '','q'=>posted('q')], fn($value) => $value !== '')));
     } catch (DomainException | PDOException $exception) {
         if ($pdo->inTransaction()) {
             $pdo->rollBack();
@@ -203,10 +202,7 @@ foreach ($types as $listType => $label) {
         continue;
     }
     [$column, $name] = $typeMeta($listType);
-    $where = "$column IS " . ($active ? 'NULL' : 'NOT NULL') . " AND $name LIKE ? ESCAPE '!'";
-    if ($listType === 'household_members' && $active) {
-        $where .= ' AND active=0 AND NOT EXISTS (SELECT 1 FROM household_representatives r WHERE r.member_id=household_members.id)';
-    }
+    $where = "$column IS NOT NULL AND $name LIKE ? ESCAPE '!'";
     $accountField = $listType === 'household_members' ? ',(SELECT account_id FROM resident_enrollments WHERE member_id=household_members.id) AS enrolled' : ", '' AS enrolled";
     $parts[] = "SELECT id,'$listType' AS record_type,'{$types[$listType]}' AS type_label,$name AS name,$column AS archive_date$accountField FROM $listType WHERE $where";
     $args[] = searchPattern($search);
@@ -216,7 +212,7 @@ $query = $pdo->prepare("SELECT COUNT(*) FROM ($union) AS list");
 $query->execute($args);
 $total = (int) $query->fetchColumn();
 $showAll = ($_GET['all'] ?? '') === '1';
-$order = $active ? 'type_label,name,id' : 'archive_date DESC,type_label,name,id';
+$order = 'archive_date DESC,type_label,name,id';
 
 if ($showAll) {
     $page = 1;
@@ -229,54 +225,46 @@ if ($showAll) {
 }
 $query->execute($args);
 $records = $query->fetchAll();
-$keepFilters = array_filter(['type'=>$typeFilter,'view'=>$active ? 'active' : 'archived','q'=>$search], fn($value) => $value !== '');
+$keepFilters = array_filter(['type'=>$typeFilter,'q'=>$search], fn($value) => $value !== '');
 $pageTitle = 'Archived records';
 require __DIR__ . '/includes/header.php';
 ?>
 <h1>Archived records</h1>
 <?php if ($error): ?><p role="alert"><?= h($error) ?></p><?php endif; ?>
 <?php if (isset($_SESSION['archive_notice'])): ?><p role="status"><?= h($_SESSION['archive_notice']) ?></p><?php unset($_SESSION['archive_notice']); endif; ?>
-<nav class="archive-tabs" aria-label="Record status">
-    <?php foreach (['archived'=>'Archived','active'=>'Current'] as $value=>$label): ?>
-        <?php $selected = ($value === 'active') === $active; ?>
-        <a class="btn <?= $selected ? 'btn-primary' : 'btn-outline-secondary' ?>" <?= $selected ? 'aria-current="page"' : '' ?>
-           href="?<?= h(http_build_query(array_filter(['type'=>$typeFilter,'view'=>$value,'q'=>$search], fn($v) => $v !== ''))) ?>"><?= $label ?></a>
-    <?php endforeach; ?>
-</nav>
+
 <form class="filter-panel archive-filter" method="get">
-    <input type="hidden" name="view" value="<?= $active ? 'active' : 'archived' ?>">
     <label>Record type<select class="form-select" name="type">
         <option value="">All records</option>
         <?php foreach ($types as $key=>$label): ?><option value="<?= h($key) ?>" <?= $typeFilter === $key ? 'selected' : '' ?>><?= h($label) ?></option><?php endforeach; ?>
     </select></label>
     <label>Search records<input class="form-control" name="q" value="<?= h($search) ?>"></label>
     <button class="btn btn-primary">Apply filters</button>
-    <?php if ($search !== '' || $typeFilter !== ''): ?><a class="btn btn-outline-secondary" href="?<?= h(http_build_query(['view'=>$active ? 'active' : 'archived'])) ?>">Clear filters</a><?php endif; ?>
+    <?php if ($search !== '' || $typeFilter !== ''): ?><a class="btn btn-outline-secondary" href="archived.php">Clear filters</a><?php endif; ?>
 </form>
 <h2 class="h4"><?= $typeFilter !== '' ? h($types[$typeFilter]) : 'All records' ?> (<?= $total ?>)</h2>
-<?php if (!$records): ?><p class="empty-state"><?= $search !== '' || $typeFilter !== '' ? 'No matches. Clear the filters or choose another record type.' : ($active ? 'No current entries to archive.' : 'No archived records yet.') ?></p><?php endif; ?>
+<?php if (!$records): ?><p class="empty-state"><?= $search !== '' || $typeFilter !== '' ? 'No matches. Clear the filters or choose another record type.' : 'No archived records yet.' ?></p><?php endif; ?>
 <?php if ($records): ?>
 <form id="archive-batch" method="post" class="archive-tabs">
     <?= csrfField() ?>
     <input type="hidden" name="q" value="<?= h($search) ?>">
     <label><input type="checkbox" id="select-page"> Select all displayed</label>
-    <?php if ($active): ?><button class="btn btn-primary" name="action" value="archive" data-confirm="Archive the selected records?">Archive selected</button>
-    <?php else: ?><button class="btn btn-primary" name="action" value="restore" data-confirm="Restore the selected records?">Restore selected</button>
-    <input type="hidden" name="confirm" value="yes"><button id="delete-selection" class="btn btn-outline-danger" name="action" value="delete" data-confirm="Permanently delete the selected records?">Permanently delete selected</button><?php endif; ?>
+    <button class="btn btn-primary" name="action" value="restore" data-confirm="Restore the selected records?">Restore selected</button>
+    <input type="hidden" name="confirm" value="yes"><button id="delete-selection" class="btn btn-outline-danger" name="action" value="delete" data-confirm="Permanently delete the selected records?">Permanently delete selected</button>
     <input type="hidden" id="selection-count" disabled name="selection_count">
     <span id="selected-count" role="status">0 selected</span>
 </form>
 <?php endif; ?>
 <div class="table-responsive">
 <table class="table log-table archive-table">
-    <thead><tr><th class="archive-select">Select</th><th>Record</th><th>Type</th><?php if (!$active): ?><th>Archived</th><?php endif; ?></tr></thead>
+    <thead><tr><th class="archive-select">Select</th><th>Record</th><th>Type</th><th>Archived</th></tr></thead>
     <tbody>
     <?php foreach ($records as $row): ?>
         <tr>
             <td class="archive-select"><input form="archive-batch" type="checkbox" name="ids[]" aria-label="Select <?= h($row['name']) ?>" data-enrolled="<?= !empty($row['enrolled']) ? 1 : 0 ?>" value="<?= h($row['record_type']) ?>:<?= (int)$row['id'] ?>"></td>
             <td class="archive-record"><?= h($row['name']) ?><?= !empty($row['enrolled']) ? ' <span class="status-badge status-neutral">Enrolled resident</span>' : '' ?><?php if (!empty($row['enrolled'])): ?><input form="archive-batch" type="hidden" name="accounts[<?= h($row['record_type']) ?>:<?= (int)$row['id'] ?>]" value="<?= (int)$row['enrolled'] ?>"><?php endif; ?></td>
             <td><span class="status-badge status-neutral"><?= h($row['type_label']) ?></span></td>
-            <?php if (!$active): ?><td class="archive-date"><?= h($row['archive_date']) ?></td><?php endif; ?>
+            <td class="archive-date"><?= h($row['archive_date']) ?></td>
         </tr>
     <?php endforeach; ?>
     </tbody>
