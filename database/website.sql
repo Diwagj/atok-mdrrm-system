@@ -176,6 +176,7 @@ CREATE TABLE relief_goods (
     unit VARCHAR(40) NOT NULL,
     minimum_stock INT UNSIGNED NOT NULL DEFAULT 0,
     balance INT UNSIGNED NOT NULL DEFAULT 0,
+    created_at TIMESTAMP NULL DEFAULT CURRENT_TIMESTAMP,
     UNIQUE (name, unit)
 ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
 

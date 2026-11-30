@@ -116,8 +116,7 @@ require __DIR__ . '/../includes/header.php';
 ?>
 <h1>Municipal relief inventory</h1>
 <p class="d-flex flex-wrap gap-2">
-    <a class="btn btn-primary" href="movements.php?action=add">Receive stock</a>
-    <a class="btn btn-outline-secondary" href="?action=add">Add good</a>
+    <a class="btn btn-primary" href="?action=add">Add good</a>
     <a class="btn btn-outline-secondary" href="movements.php">Relief history</a>
 </p>
 <?php if (!$managing):
@@ -145,7 +144,7 @@ require __DIR__ . '/../includes/header.php';
 <?php if (!$total): ?><p class="empty-state">No goods match this search and stock filter.</p><?php else: ?>
     <?php $archiveType = 'relief_goods'; require __DIR__ . '/../includes/archive_selection.php'; ?>
 <div class="table-responsive"><table class="table">
-            <thead><tr><th>Select</th><th>Good</th><th>Unit</th><th>Available</th><th>Minimum</th><th>Action</th></tr></thead>
+            <thead><tr><th>Select</th><th>Good</th><th>Unit</th><th>Available</th><th>Minimum</th><th>Recorded</th><th>Action</th></tr></thead>
             <tbody>
                 <?php foreach ($query as $row): ?>
                     <tr>
@@ -159,6 +158,7 @@ require __DIR__ . '/../includes/header.php';
                             <?php endif; ?>
                         </td>
                         <td><?= (int)$row['minimum_stock'] ?></td>
+                        <td><?= h(substr($row['created_at'] ?? '', 0, 10)) ?></td>
                         <td><a class="btn btn-outline-secondary" href="?id=<?= (int)$row['id'] ?>">Edit</a></td>
                     </tr>
                 <?php endforeach; ?>
