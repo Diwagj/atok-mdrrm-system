@@ -1157,6 +1157,19 @@ main [role='alert'] {
     margin: 1.25rem 0;
 }
 
+.household-location {
+    margin: 1rem 0;
+}
+
+#household-map {
+    height: 340px;
+    background: #e6eef2;
+}
+
+.household-print-note {
+    color: #526873;
+}
+
 .household-members-heading {
     display: flex;
     flex-wrap: wrap;
@@ -1508,6 +1521,30 @@ select:focus-visible {
 @media print {
     .temporary-password-notice {
         display: none !important;
+    }
+    .navbar,
+    .site-footer,
+    .household-filter,
+    .household-page-actions,
+    .household-pagination,
+    .household-profile-actions,
+    .household-location,
+    #record-selection,
+    .household-members-heading .btn,
+    .household-member-actions {
+        display: none !important;
+    }
+    .household-table th:first-child,
+    .household-table td:first-child,
+    .household-table th:last-child,
+    .household-table td:last-child,
+    .household-member-list > li > input[type="checkbox"] {
+        display: none;
+    }
+    .household-profile,
+    .household-profile-grid > div {
+        border-color: #999;
+        background: white;
     }
 }
 [data-picker-map],

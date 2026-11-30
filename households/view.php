@@ -53,7 +53,16 @@ require __DIR__ . '/../includes/header.php';
     <div class="household-profile-actions">
         <a class="btn btn-outline-primary" href="form.php?id=<?= $id ?>">Edit household</a>
         <a class="btn btn-outline-secondary" href="index.php">Return to registry</a>
+        <button class="btn btn-outline-secondary" type="button" onclick="window.print()">Print household info</button>
     </div>
+</section>
+<section class="household-location" aria-labelledby="household-map-heading">
+    <h2 class="h5" id="household-map-heading">Location on map</h2>
+    <?php if ($household['latitude'] === null): ?>
+        <p class="mb-0">No map pin was recorded for this household.</p>
+    <?php else: ?>
+        <div id="household-map" aria-label="Map showing where this household is located"></div>
+    <?php endif; ?>
 </section>
 <section class="household-members" aria-labelledby="household-members-heading">
     <div class="household-members-heading">
@@ -86,4 +95,22 @@ require __DIR__ . '/../includes/header.php';
         <?php endforeach; ?>
     </ul>
 </section>
+<?php if ($household['latitude'] !== null): ?>
+<link rel="stylesheet" href="../assets/vendor/leaflet/leaflet.css">
+<script src="../assets/vendor/leaflet/leaflet.js"></script>
+<script src="../assets/js/map.js?v=4"></script>
+<script>
+if (window.L) {
+    const householdPin = [<?= (float)$household['latitude'] ?>, <?= (float)$household['longitude'] ?>];
+    const map = L.map('household-map', {scrollWheelZoom: false}).setView(householdPin, 16);
+    L.tileLayer('https://tile.openstreetmap.org/{z}/{x}/{y}.png', {
+        maxZoom: 19,
+        attribution: '&copy; <a href="https://www.openstreetmap.org/copyright">OpenStreetMap contributors</a>'
+    }).addTo(map);
+    L.marker(householdPin, {icon: recordPin('households', '', 1)}).addTo(map).bindPopup(
+        <?= json_encode('Household · ' . $household['barangay'] . ' · ' . $household['address'], JSON_HEX_TAG) ?>
+    );
+}
+</script>
+<?php endif; ?>
 <?php require __DIR__ . '/../includes/footer.php'; ?>

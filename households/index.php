@@ -27,17 +27,19 @@ if ($area !== '') {
     $conditions[] = 'h.barangay=?';
     $args[] = $area;
 }
+$printAll = ($_GET['print'] ?? '') === '1';
 $where = $conditions ? ' WHERE ' . implode(' AND ', $conditions) : '';
 $query = $pdo->prepare('SELECT COUNT(*)' . $from . $where);
 $query->execute($args);
 $total = (int) $query->fetchColumn();
 [$page, $offset, $pages] = pageWindow($total, $requestedPage);
+$limitClause = $printAll ? '' : " LIMIT 10 OFFSET $offset";
 $query = $pdo->prepare(
     'SELECT h.id,h.barangay,h.address,rep.full_name,
     (SELECT COUNT(*) FROM household_members m WHERE m.household_id=h.id AND m.active=1) AS people' .
         $from .
         $where .
-        " ORDER BY h.barangay,h.address,h.id LIMIT 10 OFFSET $offset"
+        " ORDER BY h.barangay,h.address,h.id" . $limitClause
 );
 $query->execute($args);
 
@@ -47,7 +49,9 @@ require __DIR__ . '/../includes/header.php';
 ?>
 <h1>Household registry</h1>
 <p class="household-intro">Search the household records by member, barangay, or address. Open a record to review household details and manage members.</p>
-<p><a class="btn btn-primary" href="form.php">Add household</a></p>
+<p class="household-page-actions"><a class="btn btn-primary" href="form.php">Add household</a>
+<a class="btn btn-outline-secondary" href="?q=<?= urlencode($search) ?>&amp;affected=<?= (int)$affected ?>&amp;barangay=<?= urlencode($area) ?>&amp;print=1">Print list</a></p>
+<?php if ($printAll): ?><p class="household-print-note" role="status">Print view · all <?= $total ?> matching households · use your browser print dialog to save or print this list</p><?php endif; ?>
 <form method="get" class="household-filter filter-panel">
     <input type="hidden" name="affected" value="<?= (int)$affected ?>">
     <input type="hidden" name="barangay" value="<?= h($area) ?>">
@@ -59,7 +63,7 @@ require __DIR__ . '/../includes/header.php';
         <a class="btn btn-outline-secondary" href="index.php">Clear search</a>
     </div>
 </form>
-<p class="household-results-summary" role="status"><strong><?= $total ?></strong> matching households <span>Page <?= $page ?> of <?= $pages ?></span></p>
+<p class="household-results-summary" role="status"><strong><?= $total ?></strong> matching households <?php if (!$printAll): ?><span>Page <?= $page ?> of <?= $pages ?></span><?php endif; ?></p>
 <?php if (!$total): ?><p class="empty-state">No households match this search. Try another name, barangay, or address.</p><?php else: ?>
     <?php $archiveType = 'households'; require __DIR__ . '/../includes/archive_selection.php'; ?>
 <div class="table-responsive">
@@ -78,7 +82,14 @@ require __DIR__ . '/../includes/header.php';
     </div>
 <?php endif; ?>
 <nav class="household-pagination" aria-label="Household pages">
+    <?php if ($printAll): ?>
+        <a class="btn btn-outline-secondary" href="?q=<?= urlencode($search) ?>&amp;affected=<?= (int)$affected ?>&amp;barangay=<?= urlencode($area) ?>">Back to registry</a>
+    <?php else: ?>
     <?php if ($page > 1): ?><a class="btn btn-outline-secondary" href="?q=<?= urlencode($search) ?>&amp;affected=<?= (int)$affected ?>&amp;barangay=<?= urlencode($area) ?>&amp;page=<?= $page-1 ?>">Previous</a><?php endif; ?>
     <?php if ($page < $pages): ?><a class="btn btn-outline-secondary" href="?q=<?= urlencode($search) ?>&amp;affected=<?= (int)$affected ?>&amp;barangay=<?= urlencode($area) ?>&amp;page=<?= $page+1 ?>">Next</a><?php endif; ?>
+    <?php endif; ?>
 </nav>
+<?php if ($printAll): ?>
+<script>window.addEventListener('load', () => window.print());</script>
+<?php endif; ?>
 <?php require __DIR__ . '/../includes/footer.php'; ?>
