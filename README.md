@@ -13,7 +13,7 @@ Each page handles its own request with ordinary PHP and PDO. Bootstrap CSS provi
 - Validate submitted data in PHP even when a form also uses HTML validation. Restrict choices such as roles, statuses, and barangays to known values.
 - Bind user-provided SQL values with PDO prepared statements. Only build query fragments from fixed, application-defined choices; keep result limits numeric.
 - Escape dynamic values with the shared `h()` helper when rendering HTML. Do not copy the older lab examples that place submitted values directly in SQL or page output.
-- Use the shared session and role checks for protected pages. Every POST is checked against the session CSRF token; passwords use PHP's password hashing and verification functions. Sign-in is throttled after five failures for the same email-and-client pair within 15 minutes.
+- Use the shared session and role checks for protected pages. Every POST is checked against the session CSRF token; passwords use PHP's password hashing and verification functions.
 - Deploy operational installations over HTTPS. Session cookies are HTTP-only, use SameSite=Lax, and are marked Secure when the request uses HTTPS.
 - Use transactions when one action changes related records or balances. Reuse shared search, pagination and mobile-number helpers; keep page-specific work procedural. Add a class only when it represents a useful responsibility, not just to wrap a single query.
 - Keep state-changing actions on POST, show clear validation or save errors, and retain operational history when records are deactivated or corrected.
@@ -35,18 +35,18 @@ Use a text municipal masthead, square-cornered controls, plain HTML tables and r
    $password = 'your-local-mysql-password';
    $baseUrl = '/atok-mdrrm-system';
    ```
-3. On a fresh local MySQL installation, import the single SQL file `database/website.sql` in phpMyAdmin. It creates `atok_mdrrm_rebuild`, all application tables, clearly marked fictional test records, and a demo staff account.
+3. On a fresh local MySQL installation, import the single SQL file `database/website.sql` in phpMyAdmin. It creates `atok_mdrrm_rebuild`, all application tables, and one demo staff account.
 4. The demo login is `demo.staff@atok.example.org` with password `AtokDemo-Local!2026`. It can sign in without a forced password change. This shared account and synthetic dataset are for local testing only; never use them in an operational deployment. This system has staff and resident roles, not a separate admin role.
 5. Typical MySQL ports are 3306 on XAMPP and 8889 on MAMP. Set `$baseUrl` to the project folder with a leading slash. Use PHP 8.2+ with PDO MySQL, mbstring, fileinfo and iconv.
 6. Open the project in your browser (for standard MAMP, http://localhost:8888/atok-mdrrm-system/). The presentation, timed speaker notes, code walkthrough and acceptance record are in [submission](submission/). The staff dashboard shows a concise PAGASA weather summary and links to a dedicated Weather page with the regional forecast covering Atok, Benguet, and the Northern Luzon rainfall advisory fetched from official pages. The forecast is regional, not a town-specific measurement; content depends on PAGASA’s availability and page format. Residents can print or download a PDF of their own incident report; staff can print incident reports and filtered disaster summaries. Use the PDF viewer’s printer control or save the PDF.
 
-The SQL file contains fictional households, incidents, evacuation centers, teams, inventory, distributions and announcements. All synthetic records are marked `TEST ONLY`; map coordinates are illustrative and are not surveyed locations. Pending incidents and closed centers remain hidden by the map's normal visibility rules. Import the file only once into a fresh database. It is not a migration or upgrade script for an existing database.
+The optional database/presentation-records.sql file contains fictional households, incidents, evacuation centers, teams, inventory, distributions and announcements. All synthetic records are marked `TEST ONLY`; map coordinates are illustrative and are not surveyed locations. Pending incidents and closed centers remain hidden by the map's normal visibility rules. Import the file only once into a fresh database. It is not a migration or upgrade script for an existing database.
 
-The sign-in page includes MDRRMO contact information, the emergency contacts transcribed from the supplied Atok hotline poster, privacy guidance, and public announcements. Confirm hotline numbers with the relevant offices before operational use. The sign-in form posts to `login.php`, which verifies the saved password hash, applies sign-in throttling, renews the session ID and redirects by role. Shared session checks read the current account on each request. Password resets and status changes invalidate earlier sessions. The staff management page locks staff records during changes so at least one staff account remains active.
+The sign-in page includes MDRRMO contact information, the emergency contacts transcribed from the supplied Atok hotline poster, privacy guidance, and public announcements. Confirm hotline numbers with the relevant offices before operational use. The sign-in form posts to `login.php`, which verifies the saved password hash, renews the session ID and redirects by role. Shared session checks read the current account on each request. Password resets and status changes invalidate earlier sessions. The staff management page locks staff records during changes so at least one staff account remains active.
 
 ## Database scope
 
-This repository intentionally provides one all-in-one SQL import for a local test installation. It includes a shared demo credential and synthetic data, so it must not be used for operational deployment. The SQL import is for a fresh database only; it does not upgrade an existing installation.
+This repository intentionally provides a staff-only SQL import and optional presentation records for a local test installation. It includes a shared demo credential and synthetic data, so it must not be used for operational deployment. The SQL import is for a fresh database only; it does not upgrade an existing installation.
 
 ## Staff archive and relief receipts
 
@@ -104,6 +104,8 @@ The shared picker supports written-only locations and optional pin selection. Th
 
 For existing installations, apply `database/archive-history-entries.sql` once. Archiving does not change operational totals.
 
-Sign-in checks enrollment and active status before asking for the password. To archive a household member, first clear any representative assignment and mark the member inactive. Restore or permanently delete the archived entry from Archived records. Deleting an enrolled member requires confirming removal of their account. Referenced records remain protected. Existing databases need `database/archive-household-members.sql` once.
+Sign-in takes email and password together. To archive a household member, first clear any representative assignment and mark the member inactive. Restore or permanently delete the archived entry from Archived records. Deleting an enrolled member requires confirming removal of their account. Referenced records remain protected. Existing databases need `database/archive-household-members.sql` once.
 
 Staff can select current rows on the module list and choose **Archive selected**. The page keeps its filters and shows the result. **Archived records** also supports batch archive, restore and confirmed permanent deletion across record types. All changes in a selection succeed or roll back together. Response logs and completed stays stay attached to their incident or center and are never archived or deleted separately; stock movements and distribution receipts remain protected because they support balances or reported totals.
+
+[Step-by-step staff-only website test](TEST-WALKTHROUGH.md)
