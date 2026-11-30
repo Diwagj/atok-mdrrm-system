@@ -15,7 +15,7 @@ if (isset($_GET['pdf'])) {
     $query = $pdo->prepare("SELECT m.*,g.name,g.unit,a.full_name AS encoder,
             EXISTS(SELECT 1 FROM stock_movements c WHERE c.corrects_movement_id=m.id) AS corrected,
             EXISTS(SELECT 1 FROM distribution_items i WHERE i.movement_id=m.id) AS distributed
-        FROM stock_movements m JOIN relief_goods g ON g.id=m.good_id JOIN accounts a ON a.id=m.recorded_by WHERE m.id=?");
+        FROM stock_movements m JOIN relief_good_labels g ON g.id=m.good_id JOIN accounts_history_labels a ON a.id=m.recorded_by WHERE m.id=?");
     $query->execute([$movementId]);
     $sourceMovement = $query->fetch();
 
@@ -95,7 +95,7 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
 
 $search = is_string($_GET['q'] ?? null) ? trim($_GET['q']) : '';
 $term = searchPattern($search);
-$from = " FROM stock_movements m JOIN relief_goods g ON g.id=m.good_id JOIN accounts a ON a.id=m.recorded_by
+$from = " FROM stock_movements m JOIN relief_good_labels g ON g.id=m.good_id JOIN accounts_history_labels a ON a.id=m.recorded_by
     WHERE m.history_archived_at IS NULL AND (g.name LIKE ? ESCAPE '!' OR m.reason LIKE ? ESCAPE '!' OR a.full_name LIKE ? ESCAPE '!' OR m.direction LIKE ? ESCAPE '!')";
 $args = [$term,$term,$term,$term];
 if (isset($_GET['history_pdf'])) {

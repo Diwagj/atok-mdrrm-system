@@ -39,7 +39,7 @@ if ($_SERVER['REQUEST_METHOD'] === 'GET' && isset($_GET['copy'])) {
     if ($user['role'] === 'staff') {
         $pdf->section('Response history');
         $query = $pdo->prepare('SELECT a.recorded_at,a.action_taken,a.remarks,t.name,s.full_name FROM response_actions a
-            LEFT JOIN response_teams t ON t.id=a.team_id JOIN accounts s ON s.id=a.staff_id WHERE a.incident_id=? ORDER BY a.recorded_at,a.id');
+            LEFT JOIN response_teams_history_labels t ON t.id=a.team_id JOIN accounts_history_labels s ON s.id=a.staff_id WHERE a.incident_id=? ORDER BY a.recorded_at,a.id');
         $query->execute([$id]);
         $actions = $query->fetchAll();
 
@@ -162,7 +162,7 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
 }
 
 if ($user['role'] === 'staff') {
-    $history = $pdo->prepare('SELECT a.*,t.name,s.full_name FROM response_actions a LEFT JOIN response_teams t ON t.id=a.team_id JOIN accounts s ON s.id=a.staff_id WHERE incident_id=? AND a.history_archived_at IS NULL ORDER BY a.id DESC');
+    $history = $pdo->prepare('SELECT a.*,t.name,s.full_name FROM response_actions a LEFT JOIN response_teams_history_labels t ON t.id=a.team_id JOIN accounts_history_labels s ON s.id=a.staff_id WHERE incident_id=? AND a.history_archived_at IS NULL ORDER BY a.id DESC');
     $history->execute([$id]);
 }
 $pageTitle = $reference;
@@ -199,7 +199,7 @@ require __DIR__ . '/../includes/header.php';
 <a class="btn btn-outline-secondary" href="index.php">Return to reports</a>
 <?php if ($staff): ?>
     <?php
-    $query = $pdo->prepare('SELECT a.team_id,a.status,t.name FROM incident_assignments a JOIN response_teams t ON t.id=a.team_id WHERE incident_id=? ORDER BY t.name');
+    $query = $pdo->prepare('SELECT a.team_id,a.status,t.name FROM incident_assignments a JOIN response_teams_history_labels t ON t.id=a.team_id WHERE incident_id=? ORDER BY t.name');
     $query->execute([$id]);
     $assignments = $query->fetchAll();
     $hasActiveAssignment = in_array('Assigned', array_column($assignments, 'status'), true);

@@ -29,7 +29,7 @@ if (isset($_GET['print']) && !isset($_GET['id']) && !isset($_GET['action'])) {
     ]);
     $stays = $pdo->prepare("SELECT s.arrived_at,s.left_at,m.full_name AS member_name,w.name AS walkin_name
         FROM evacuation_stays s
-        LEFT JOIN household_members m ON m.id=s.member_id
+        LEFT JOIN household_members_history_labels m ON m.id=s.member_id
         LEFT JOIN evacuation_walkins w ON w.id=s.walkin_id
         WHERE s.center_id=? ORDER BY s.arrived_at,s.id");
     $stays->execute([$printId]);

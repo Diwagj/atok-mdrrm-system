@@ -13,6 +13,10 @@ CREATE TABLE IF NOT EXISTS removed_archive_entries (
     PRIMARY KEY (record_type, record_id)
 ) ENGINE=InnoDB;
 
+CREATE TABLE accounts_history_labels (
+    id INT UNSIGNED PRIMARY KEY,
+    full_name VARCHAR(100) NOT NULL
+) ENGINE=InnoDB;
 CREATE TABLE accounts (
     id INT UNSIGNED AUTO_INCREMENT PRIMARY KEY,
     full_name VARCHAR(100) NOT NULL,
@@ -24,7 +28,15 @@ CREATE TABLE accounts (
     must_change BOOLEAN NOT NULL DEFAULT TRUE,
     session_version INT UNSIGNED NOT NULL DEFAULT 1
 ) ENGINE=InnoDB;
+CREATE TRIGGER label_accounts_insert AFTER INSERT ON accounts FOR EACH ROW INSERT INTO accounts_history_labels (id,full_name) VALUES (NEW.id,NEW.full_name);
+CREATE TRIGGER label_accounts_update AFTER UPDATE ON accounts FOR EACH ROW UPDATE accounts_history_labels SET full_name=NEW.full_name WHERE id=NEW.id;
 
+
+CREATE TABLE households_history_labels (
+    id INT UNSIGNED PRIMARY KEY,
+    barangay VARCHAR(40) NOT NULL,
+    address VARCHAR(255) NOT NULL
+) ENGINE=InnoDB;
 CREATE TABLE households (
     archived_at DATETIME NULL,
     latitude DECIMAL(10,7),
@@ -38,7 +50,14 @@ CREATE TABLE households (
     vulnerability VARCHAR(40) NOT NULL,
     hazard_notes VARCHAR(500) NOT NULL DEFAULT ''
 ) ENGINE=InnoDB;
+CREATE TRIGGER label_households_insert AFTER INSERT ON households FOR EACH ROW INSERT INTO households_history_labels (id,barangay,address) VALUES (NEW.id,NEW.barangay,NEW.address);
+CREATE TRIGGER label_households_update AFTER UPDATE ON households FOR EACH ROW UPDATE households_history_labels SET barangay=NEW.barangay,address=NEW.address WHERE id=NEW.id;
 
+
+CREATE TABLE household_members_history_labels (
+    id INT UNSIGNED PRIMARY KEY,
+    full_name VARCHAR(100) NOT NULL
+) ENGINE=InnoDB;
 CREATE TABLE household_members (
     archived_at DATETIME NULL,
     id INT UNSIGNED AUTO_INCREMENT PRIMARY KEY,
@@ -46,8 +65,11 @@ CREATE TABLE household_members (
     full_name VARCHAR(100) NOT NULL,
     active BOOLEAN NOT NULL DEFAULT TRUE,
     UNIQUE (household_id, id),
-    FOREIGN KEY (household_id) REFERENCES households(id)
+    FOREIGN KEY (household_id) REFERENCES households_history_labels(id)
 ) ENGINE=InnoDB;
+CREATE TRIGGER label_household_members_insert AFTER INSERT ON household_members FOR EACH ROW INSERT INTO household_members_history_labels (id,full_name) VALUES (NEW.id,NEW.full_name);
+CREATE TRIGGER label_household_members_update AFTER UPDATE ON household_members FOR EACH ROW UPDATE household_members_history_labels SET full_name=NEW.full_name WHERE id=NEW.id;
+
 
 CREATE TABLE household_representatives (
     household_id INT UNSIGNED PRIMARY KEY,
@@ -62,6 +84,13 @@ CREATE TABLE resident_enrollments (
     FOREIGN KEY (account_id) REFERENCES accounts(id)
 ) ENGINE=InnoDB;
 
+CREATE TABLE incidents_history_labels (
+    id INT UNSIGNED PRIMARY KEY,
+    reported_at TIMESTAMP NOT NULL DEFAULT CURRENT_TIMESTAMP,
+    incident_type VARCHAR(30) NOT NULL,
+    status VARCHAR(20) NOT NULL DEFAULT 'Pending',
+    barangay VARCHAR(40) NULL
+) ENGINE=InnoDB;
 CREATE TABLE incidents (
     latitude DECIMAL(10,7),
     longitude DECIMAL(10,7),
@@ -79,16 +108,23 @@ CREATE TABLE incidents (
     reported_at TIMESTAMP NOT NULL DEFAULT CURRENT_TIMESTAMP,
     INDEX idx_incidents_reported_at (reported_at),
     INDEX idx_incidents_archived_at (archived_at),
-    FOREIGN KEY (submitted_by) REFERENCES accounts(id)
+    FOREIGN KEY (submitted_by) REFERENCES accounts_history_labels(id)
 ) ENGINE=InnoDB;
+CREATE TRIGGER label_incidents_insert AFTER INSERT ON incidents FOR EACH ROW INSERT INTO incidents_history_labels (id,reported_at,incident_type,status,barangay) VALUES (NEW.id,NEW.reported_at,NEW.incident_type,NEW.status,NEW.barangay);
+CREATE TRIGGER label_incidents_update AFTER UPDATE ON incidents FOR EACH ROW UPDATE incidents_history_labels SET reported_at=NEW.reported_at,incident_type=NEW.incident_type,status=NEW.status,barangay=NEW.barangay WHERE id=NEW.id;
+
 
 CREATE TABLE incident_images (
     incident_id INT UNSIGNED PRIMARY KEY,
     image_data MEDIUMBLOB NOT NULL,
     mime VARCHAR(20) NOT NULL,
-    FOREIGN KEY (incident_id) REFERENCES incidents(id)
+    FOREIGN KEY (incident_id) REFERENCES incidents_history_labels(id)
 ) ENGINE=InnoDB;
 
+CREATE TABLE response_teams_history_labels (
+    id INT UNSIGNED PRIMARY KEY,
+    name VARCHAR(100) CHARACTER SET utf8mb4 COLLATE utf8mb4_unicode_ci NOT NULL UNIQUE
+) ENGINE=InnoDB;
 CREATE TABLE response_teams (
     archived_at DATETIME NULL,
     id INT UNSIGNED AUTO_INCREMENT PRIMARY KEY,
@@ -96,14 +132,17 @@ CREATE TABLE response_teams (
     contact_phone VARCHAR(13) NOT NULL DEFAULT '',
     active BOOLEAN NOT NULL DEFAULT TRUE
 ) ENGINE=InnoDB;
+CREATE TRIGGER label_response_teams_insert AFTER INSERT ON response_teams FOR EACH ROW INSERT INTO response_teams_history_labels (id,name) VALUES (NEW.id,NEW.name);
+CREATE TRIGGER label_response_teams_update AFTER UPDATE ON response_teams FOR EACH ROW UPDATE response_teams_history_labels SET name=NEW.name WHERE id=NEW.id;
+
 
 CREATE TABLE incident_assignments (
     incident_id INT UNSIGNED NOT NULL,
     team_id INT UNSIGNED NOT NULL,
     status ENUM('Assigned','Completed','Cancelled') NOT NULL DEFAULT 'Assigned',
     PRIMARY KEY (incident_id,team_id),
-    FOREIGN KEY (incident_id) REFERENCES incidents(id),
-    FOREIGN KEY (team_id) REFERENCES response_teams(id)
+    FOREIGN KEY (incident_id) REFERENCES incidents_history_labels(id),
+    FOREIGN KEY (team_id) REFERENCES response_teams_history_labels(id)
 ) ENGINE=InnoDB;
 
 CREATE TABLE response_actions (
@@ -116,11 +155,19 @@ CREATE TABLE response_actions (
     remarks VARCHAR(500) NOT NULL,
     incident_status VARCHAR(20) NOT NULL,
     recorded_at TIMESTAMP NOT NULL DEFAULT CURRENT_TIMESTAMP,
-    FOREIGN KEY (incident_id) REFERENCES incidents(id),
-    FOREIGN KEY (team_id) REFERENCES response_teams(id),
-    FOREIGN KEY (staff_id) REFERENCES accounts(id)
+    FOREIGN KEY (incident_id) REFERENCES incidents_history_labels(id),
+    FOREIGN KEY (team_id) REFERENCES response_teams_history_labels(id),
+    FOREIGN KEY (staff_id) REFERENCES accounts_history_labels(id)
 ) ENGINE=InnoDB;
 
+CREATE TABLE evacuation_centers_history_labels (
+    id INT UNSIGNED PRIMARY KEY,
+    name VARCHAR(100) NOT NULL,
+    barangay VARCHAR(40) NOT NULL,
+    capacity INT UNSIGNED NOT NULL,
+    archived_at DATETIME NULL,
+    status ENUM('Open','Closed') NOT NULL
+) ENGINE=InnoDB;
 CREATE TABLE evacuation_centers (
     archived_at DATETIME NULL,
     latitude DECIMAL(10,7),
@@ -133,6 +180,9 @@ CREATE TABLE evacuation_centers (
     status ENUM('Open','Closed') NOT NULL,
     UNIQUE (barangay,name)
 ) ENGINE=InnoDB;
+CREATE TRIGGER label_evacuation_centers_insert AFTER INSERT ON evacuation_centers FOR EACH ROW INSERT INTO evacuation_centers_history_labels (id,name,barangay,capacity,archived_at,status) VALUES (NEW.id,NEW.name,NEW.barangay,NEW.capacity,NEW.archived_at,NEW.status);
+CREATE TRIGGER label_evacuation_centers_update AFTER UPDATE ON evacuation_centers FOR EACH ROW UPDATE evacuation_centers_history_labels SET name=NEW.name,barangay=NEW.barangay,capacity=NEW.capacity,archived_at=NEW.archived_at,status=NEW.status WHERE id=NEW.id;
+
 
 CREATE TABLE evacuation_walkins (
     id INT UNSIGNED AUTO_INCREMENT PRIMARY KEY,
@@ -160,11 +210,17 @@ CREATE TABLE evacuation_stays (
     UNIQUE (walkin_id,active_stay),
     INDEX (center_id,left_at),
     INDEX idx_evacuation_stays_arrived_center (arrived_at,center_id),
-    FOREIGN KEY (center_id) REFERENCES evacuation_centers(id),
-    FOREIGN KEY (member_id) REFERENCES household_members(id),
+    FOREIGN KEY (center_id) REFERENCES evacuation_centers_history_labels(id),
+    FOREIGN KEY (member_id) REFERENCES household_members_history_labels(id),
     FOREIGN KEY (walkin_id) REFERENCES evacuation_walkins(id),
-    FOREIGN KEY (arrived_by) REFERENCES accounts(id),
-    FOREIGN KEY (checked_out_by) REFERENCES accounts(id)
+    FOREIGN KEY (arrived_by) REFERENCES accounts_history_labels(id),
+    FOREIGN KEY (checked_out_by) REFERENCES accounts_history_labels(id)
+) ENGINE=InnoDB;
+
+CREATE TABLE relief_good_labels (
+    id INT UNSIGNED PRIMARY KEY,
+    name VARCHAR(100) NOT NULL,
+    unit VARCHAR(40) NOT NULL
 ) ENGINE=InnoDB;
 
 CREATE TABLE relief_goods (
@@ -175,9 +231,22 @@ CREATE TABLE relief_goods (
     minimum_stock INT UNSIGNED NOT NULL DEFAULT 0,
     balance INT UNSIGNED NOT NULL DEFAULT 0,
     created_at TIMESTAMP NULL DEFAULT CURRENT_TIMESTAMP,
-    UNIQUE (name, unit)
+    catalog_slot TINYINT NULL DEFAULT 1,
+    UNIQUE (name, unit, catalog_slot)
 ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
 
+CREATE TRIGGER relief_good_label_insert AFTER INSERT ON relief_goods
+FOR EACH ROW INSERT INTO relief_good_labels (id,name,unit) VALUES (NEW.id,NEW.name,NEW.unit);
+CREATE TRIGGER relief_good_label_update AFTER UPDATE ON relief_goods
+FOR EACH ROW UPDATE relief_good_labels SET name=NEW.name,unit=NEW.unit WHERE id=NEW.id;
+
+CREATE TABLE stock_movements_history_labels (
+    id INT UNSIGNED PRIMARY KEY,
+    good_id INT UNSIGNED NOT NULL,
+    direction ENUM('Stock-in','Stock-out') NOT NULL,
+    quantity INT UNSIGNED NOT NULL,
+    movement_date DATE NOT NULL
+) ENGINE=InnoDB;
 CREATE TABLE stock_movements (
     history_archived_at DATETIME NULL,
     id INT UNSIGNED AUTO_INCREMENT PRIMARY KEY,
@@ -189,12 +258,24 @@ CREATE TABLE stock_movements (
     recorded_by INT UNSIGNED NOT NULL,
     corrects_movement_id INT UNSIGNED NULL UNIQUE,
     recorded_at TIMESTAMP NOT NULL DEFAULT CURRENT_TIMESTAMP,
-    FOREIGN KEY (good_id) REFERENCES relief_goods(id),
-    FOREIGN KEY (recorded_by) REFERENCES accounts(id),
-    FOREIGN KEY (corrects_movement_id) REFERENCES stock_movements(id),
+    FOREIGN KEY (good_id) REFERENCES relief_good_labels(id),
+    FOREIGN KEY (recorded_by) REFERENCES accounts_history_labels(id),
+    FOREIGN KEY (corrects_movement_id) REFERENCES stock_movements_history_labels(id),
     INDEX (movement_date,id)
 ) ENGINE=InnoDB;
+CREATE TRIGGER label_stock_movements_insert AFTER INSERT ON stock_movements FOR EACH ROW INSERT INTO stock_movements_history_labels (id,good_id,direction,quantity,movement_date) VALUES (NEW.id,NEW.good_id,NEW.direction,NEW.quantity,NEW.movement_date);
+CREATE TRIGGER label_stock_movements_update AFTER UPDATE ON stock_movements FOR EACH ROW UPDATE stock_movements_history_labels SET good_id=NEW.good_id,direction=NEW.direction,quantity=NEW.quantity,movement_date=NEW.movement_date WHERE id=NEW.id;
 
+
+CREATE TABLE relief_distributions_history_labels (
+    id INT UNSIGNED PRIMARY KEY,
+    household_id INT UNSIGNED NOT NULL,
+    receiver VARCHAR(100) NOT NULL,
+    staff_id INT UNSIGNED NOT NULL,
+    distributed_at TIMESTAMP NOT NULL DEFAULT CURRENT_TIMESTAMP,
+    barangay_at_issue VARCHAR(40) NULL,
+    history_archived_at DATETIME NULL
+) ENGINE=InnoDB;
 CREATE TABLE relief_distributions (
     history_archived_at DATETIME NULL,
     id INT UNSIGNED AUTO_INCREMENT PRIMARY KEY,
@@ -205,9 +286,12 @@ CREATE TABLE relief_distributions (
     barangay_at_issue VARCHAR(40) NULL,
     submission_key CHAR(32) NOT NULL UNIQUE,
     INDEX idx_relief_distributions_distributed_at (distributed_at),
-    FOREIGN KEY (household_id) REFERENCES households(id),
-    FOREIGN KEY (staff_id) REFERENCES accounts(id)
+    FOREIGN KEY (household_id) REFERENCES households_history_labels(id),
+    FOREIGN KEY (staff_id) REFERENCES accounts_history_labels(id)
 ) ENGINE=InnoDB;
+CREATE TRIGGER label_relief_distributions_insert AFTER INSERT ON relief_distributions FOR EACH ROW INSERT INTO relief_distributions_history_labels (id,household_id,receiver,staff_id,distributed_at,barangay_at_issue,history_archived_at) VALUES (NEW.id,NEW.household_id,NEW.receiver,NEW.staff_id,NEW.distributed_at,NEW.barangay_at_issue,NEW.history_archived_at);
+CREATE TRIGGER label_relief_distributions_update AFTER UPDATE ON relief_distributions FOR EACH ROW UPDATE relief_distributions_history_labels SET household_id=NEW.household_id,receiver=NEW.receiver,staff_id=NEW.staff_id,distributed_at=NEW.distributed_at,barangay_at_issue=NEW.barangay_at_issue,history_archived_at=NEW.history_archived_at WHERE id=NEW.id;
+
 
 CREATE TABLE distribution_items (
     distribution_id INT UNSIGNED NOT NULL,
@@ -215,9 +299,9 @@ CREATE TABLE distribution_items (
     quantity INT UNSIGNED NOT NULL,
     movement_id INT UNSIGNED NOT NULL UNIQUE,
     PRIMARY KEY (distribution_id,good_id),
-    FOREIGN KEY (distribution_id) REFERENCES relief_distributions(id),
-    FOREIGN KEY (good_id) REFERENCES relief_goods(id),
-    FOREIGN KEY (movement_id) REFERENCES stock_movements(id)
+    FOREIGN KEY (distribution_id) REFERENCES relief_distributions_history_labels(id),
+    FOREIGN KEY (good_id) REFERENCES relief_good_labels(id),
+    FOREIGN KEY (movement_id) REFERENCES stock_movements_history_labels(id)
 ) ENGINE=InnoDB;
 
 CREATE TABLE announcements (

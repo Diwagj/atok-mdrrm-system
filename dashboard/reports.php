@@ -71,7 +71,7 @@ if (!$error) {
     [$arrivalRange, $arrivalArgs] = reportDateRange('arrived_at', $dates);
     $query = $pdo->prepare("SELECT c.name,c.barangay,CASE WHEN c.archived_at IS NULL THEN c.status ELSE 'Archived' END AS status,c.capacity,
         COALESCE(current_stays.staying,0) AS staying,COALESCE(period_arrivals.arrivals,0) AS arrivals
-        FROM evacuation_centers c
+        FROM evacuation_centers_history_labels c
         LEFT JOIN (SELECT center_id,COUNT(*) AS staying FROM evacuation_stays
             WHERE left_at IS NULL GROUP BY center_id) current_stays ON current_stays.center_id=c.id
         LEFT JOIN (SELECT center_id,COUNT(*) AS arrivals FROM evacuation_stays
@@ -80,31 +80,31 @@ if (!$error) {
     $query->execute([...$arrivalArgs, $area, $area]);
     $centers = $query->fetchAll();
     [$incidentRange, $incidentArgs] = reportDateRange('reported_at', $dates);
-    $query = $pdo->prepare("SELECT incident_type,status,COUNT(*) AS total FROM incidents
+    $query = $pdo->prepare("SELECT incident_type,status,COUNT(*) AS total FROM incidents_history_labels
         WHERE $incidentRange AND (?='' OR barangay=?) GROUP BY incident_type,status ORDER BY incident_type,status");
     $query->execute([...$incidentArgs, $area, $area]);
     $incidents = $query->fetchAll();
     [$goodsRange, $goodsArgs] = reportDateRange('d.distributed_at', $dates);
     $query = $pdo->prepare("SELECT g.name,g.unit,SUM(i.quantity) AS issued FROM distribution_items i
-        JOIN relief_goods g ON g.id=i.good_id JOIN relief_distributions d ON d.id=i.distribution_id
+        JOIN relief_good_labels g ON g.id=i.good_id JOIN relief_distributions_history_labels d ON d.id=i.distribution_id
         WHERE $goodsRange AND (?='' OR d.barangay_at_issue=?)
         GROUP BY g.id ORDER BY g.name,g.unit");
     $query->execute([...$goodsArgs, $area, $area]);
     $goods = $query->fetchAll();
     $query = $pdo->prepare("SELECT d.barangay_at_issue AS barangay,
             COUNT(*) AS receipts,COUNT(DISTINCT d.household_id) AS households
-        FROM relief_distributions d
+        FROM relief_distributions_history_labels d
         WHERE $goodsRange AND (?='' OR d.barangay_at_issue=?)
         GROUP BY d.barangay_at_issue ORDER BY barangay");
     $query->execute([...$goodsArgs, $area, $area]);
     $distributionAreas = $query->fetchAll();
     [$distributionSummaryRange, $distributionSummaryArgs] = reportDateRange('distributed_at', $dates);
     $query = $pdo->prepare("SELECT COUNT(*) AS receipts,COUNT(DISTINCT household_id) AS households
-        FROM relief_distributions WHERE $distributionSummaryRange AND (?='' OR barangay_at_issue=?)");
+        FROM relief_distributions_history_labels WHERE $distributionSummaryRange AND (?='' OR barangay_at_issue=?)");
     $query->execute([...$distributionSummaryArgs, $area, $area]);
     $distributionSummary = $query->fetch();
     $query = $pdo->prepare(
-        "SELECT COUNT(*) FROM relief_distributions WHERE barangay_at_issue IS NULL AND $distributionSummaryRange"
+        "SELECT COUNT(*) FROM relief_distributions_history_labels WHERE barangay_at_issue IS NULL AND $distributionSummaryRange"
     );
     $query->execute($distributionSummaryArgs);
     $unconfirmed = (int) $query->fetchColumn();

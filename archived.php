@@ -7,7 +7,7 @@ $types = ['households'=>'Households','household_members'=>'Household members', '
     'relief_goods'=>'Relief goods', 'stock_movements'=>'Stock movements', 'relief_distributions'=>'Distributions',
     'announcements'=>'Announcements', 'incidents'=>'Incident reports'];
 $historyLabels = [
-    'stock_movements' => "CONCAT(movement_date,' · ',direction,' · ',quantity,' · ',(SELECT name FROM relief_goods WHERE id=good_id))",
+    'stock_movements' => "CONCAT(movement_date,' · ',direction,' · ',quantity,' · ',(SELECT name FROM relief_good_labels WHERE id=good_id))",
     'relief_distributions' => "CONCAT(distributed_at,' · ',receiver)"
 ];
 // Per-type display expression and archive column. The type always comes from this list.
@@ -103,12 +103,7 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
                     }
                     if ($accountId) {
                         $pdo->prepare('DELETE FROM resident_enrollments WHERE member_id=?')->execute([$id]);
-                        try {
-                            $pdo->prepare("DELETE FROM accounts WHERE id=? AND role='resident'")->execute([$accountId]);
-                        } catch (PDOException $exception) {
-                            if (($exception->errorInfo[1] ?? 0) != 1451) throw $exception;
-                            $pdo->prepare("UPDATE accounts SET active=0, session_version=session_version+1 WHERE id=? AND role='resident'")->execute([$accountId]);
-                        }
+                        $pdo->prepare("DELETE FROM accounts WHERE id=? AND role='resident'")->execute([$accountId]);
                     }
                 }
             }
@@ -145,21 +140,10 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
             } elseif ($action === 'restore' && $record[$column]) {
                 $sql = "UPDATE $type SET $column=NULL WHERE id=?";
             } elseif ($action === 'delete' && $record[$column] && posted('confirm') === 'yes') {
-                // Ledger entries preserve the basis of the recorded physical balance.
-                $retain = $type === 'stock_movements' || ($type === 'relief_goods' && (int)$record['balance'] !== 0);
-                if (!$retain) {
-                    try {
-                        $pdo->prepare("DELETE FROM $type WHERE id=?")->execute([$id]);
-                    } catch (PDOException $exception) {
-                        if (($exception->errorInfo[1] ?? 0) != 1451) {
-                            throw $exception;
-                        }
-                        $retain = true;
-                    }
+                if ($type === 'incidents') {
+                    $pdo->prepare('DELETE FROM incident_images WHERE incident_id=?')->execute([$id]);
                 }
-                if ($retain) {
-                    $pdo->prepare('INSERT INTO removed_archive_entries(record_type,record_id) VALUES(?,?)')->execute([$type,$id]);
-                }
+                $pdo->prepare("DELETE FROM $type WHERE id=?")->execute([$id]);
                 continue;
             } else {
                 throw new DomainException('Check the current record status and confirm any permanent deletion.');

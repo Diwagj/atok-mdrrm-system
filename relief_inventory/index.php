@@ -20,11 +20,42 @@ if ($editing) {
         exit('Good not found.');
     }
 }
+// Compare names without changing the label on receipts.
+function goodName($text)
+{
+    return mb_strtolower(trim(preg_replace('/\s+/u', ' ', $text)));
+}
+
+function pluralGood($name)
+{
+    if (preg_match('/[^aeiou]y$/', $name)) {
+        return substr($name, 0, -1).'ies';
+    }
+    if (preg_match('/(ch|sh|ss|x|z)$/', $name)) {
+        return $name.'es';
+    }
+    return $name.'s';
+}
+
+$units = ['bag','bar','bottle','box','can','carton','dozen','g','kg','kit','liter','ml','pack','pair','piece','roll','sachet','set','sheet','tablet'];
+function catalogUnit($value, $units)
+{
+    $key = goodName($value);
+    foreach ($units as $unit) {
+        if ($key === $unit || $key === pluralGood($unit)) return $unit;
+    }
+    return $key;
+}
+$oldUnit = $editing ? $good['unit'] : '';
+if ($editing && !in_array(catalogUnit($oldUnit,$units), $units, true)) {
+    $units[] = $oldUnit;
+}
 $error = '';
 
 if ($_SERVER['REQUEST_METHOD'] === 'POST') {
     $good['name'] = trim(posted('name'));
-    $good['unit'] = trim(posted('unit'));
+    $good['unit'] = catalogUnit(posted('unit'), $units);
+    if ($editing && $good['unit'] === catalogUnit($oldUnit,$units)) $good['unit'] = $oldUnit;
     $good['minimum_stock'] = trim(posted('minimum_stock'));
     $minimum = filter_var($good['minimum_stock'], FILTER_VALIDATE_INT, [
         'options' => ['min_range' => 0, 'max_range' => 1000000000]
@@ -39,7 +70,7 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
     if (
         $good['name'] === '' ||
         mb_strlen($good['name']) > 100 ||
-        $good['unit'] === '' ||
+        (!in_array($good['unit'],$units,true) && (!$editing || $good['unit'] !== $oldUnit)) ||
         mb_strlen($good['unit']) > 40 ||
         $minimum === false ||
         $opening === false
@@ -47,8 +78,18 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
         $error = 'Enter a name and unit, plus whole-number stock quantities from 0 to 1,000,000,000.';
     } else {
         try {
+            $pdo->beginTransaction();
+            $key = goodName($good['name']);
+            $rows = $pdo->query('SELECT id,name,unit,archived_at,catalog_slot FROM relief_goods ORDER BY id FOR UPDATE');
+            foreach ($rows as $row) {
+                if ($row['catalog_slot'] === null || (int)$row['id'] === (int)$id) continue;
+                $existing = goodName($row['name']);
+                $sameName = $existing === $key || pluralGood($existing) === $key || pluralGood($key) === $existing;
+                if ($sameName) {
+                    throw new DomainException($row['archived_at'] ? 'This good is archived. Restore it or permanently delete it before adding it again.' : 'A good with this name already exists.');
+                }
+            }
             if ($editing) {
-                $pdo->beginTransaction();
                 $query = $pdo->prepare('SELECT unit,balance FROM relief_goods WHERE archived_at IS NULL AND id=? FOR UPDATE');
                 $query->execute([$id]);
                 $locked = $query->fetch();
@@ -84,7 +125,6 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
                 }
                 $pdo->commit();
             } else {
-                $pdo->beginTransaction();
                 $query = $pdo->prepare(
                     'INSERT INTO relief_goods(name,unit,minimum_stock,balance) VALUES(?,?,?,?)'
                 );
@@ -176,7 +216,10 @@ require __DIR__ . '/../includes/header.php';
     <form method="post" class="w-100 form-panel workflow-form">
         <?= csrfField() ?>
         <label class="d-block mb-2">Good name<input class="form-control" name="name" required maxlength="100" value="<?= h($good['name']) ?>"></label>
-        <label class="d-block mb-2">Unit (e.g. packs)<input class="form-control" name="unit" required maxlength="40" value="<?= h($good['unit']) ?>"></label>
+        <label class="d-block mb-2">Unit<select class="form-select" name="unit" required>
+            <option value="">Choose a unit</option>
+            <?php foreach ($units as $unit): ?><option value="<?= h($unit) ?>" <?= catalogUnit($good['unit'],$units) === catalogUnit($unit,$units) ? 'selected' : '' ?>><?= h($unit) ?></option><?php endforeach; ?>
+        </select></label>
         <label class="d-block mb-3">Minimum stock<input class="form-control" type="number" min="0" max="1000000000" name="minimum_stock" required value="<?= h($good['minimum_stock']) ?>"></label>
         <?php if ($editing): ?>
             <fieldset><legend>Stock adjustment (optional)</legend>

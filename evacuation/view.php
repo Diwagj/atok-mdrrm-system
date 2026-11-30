@@ -128,7 +128,7 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
                         $longitude === '' ? null : $longitude
                     ]);
                     $person = $pdo->lastInsertId();
-                    $query = $pdo->prepare('SELECT c.name FROM evacuation_stays s JOIN evacuation_centers c ON c.id=s.center_id
+                    $query = $pdo->prepare('SELECT c.name FROM evacuation_stays s JOIN evacuation_centers_history_labels c ON c.id=s.center_id
                         WHERE s.walkin_id=? AND s.left_at IS NULL LIMIT 1');
                     $query->execute([$person]);
                     $activeCenter = $query->fetchColumn();
@@ -270,7 +270,7 @@ require __DIR__ . '/../includes/header.php';
     <?php
         $query = $pdo->prepare("SELECT w.*,s.id AS stay,c.name AS active_center FROM evacuation_walkins w
             LEFT JOIN evacuation_stays s ON s.walkin_id=w.id AND s.left_at IS NULL
-            LEFT JOIN evacuation_centers c ON c.id=s.center_id
+            LEFT JOIN evacuation_centers_history_labels c ON c.id=s.center_id
             WHERE (?='' OR w.name LIKE ? ESCAPE '!')
             ORDER BY CASE WHEN ?='' THEN w.id END DESC,w.name,w.address,w.id LIMIT 21");
         $term = searchPattern($search);
@@ -311,7 +311,7 @@ require __DIR__ . '/../includes/header.php';
         (int)filter_input(INPUT_GET, 'page', FILTER_VALIDATE_INT)
     );
     $query = $pdo->prepare("SELECT s.*,COALESCE(m.full_name,w.name) AS person FROM evacuation_stays s
-        LEFT JOIN household_members m ON m.id=s.member_id LEFT JOIN evacuation_walkins w ON w.id=s.walkin_id
+        LEFT JOIN household_members_history_labels m ON m.id=s.member_id LEFT JOIN evacuation_walkins w ON w.id=s.walkin_id
         WHERE s.center_id=? AND $where ORDER BY s.id DESC LIMIT 10 OFFSET $offset");
     $query->execute([$id]);
     $stays = $query->fetchAll();

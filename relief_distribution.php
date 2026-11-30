@@ -123,9 +123,9 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
     }
 }
 $historySql = 'SELECT d.id,d.distributed_at,d.receiver,d.barangay_at_issue,h.barangay,h.address,m.full_name AS representative,a.full_name AS encoder
-    FROM relief_distributions d JOIN households h ON h.id=d.household_id
+    FROM relief_distributions_history_labels d JOIN households_history_labels h ON h.id=d.household_id
     LEFT JOIN household_representatives r ON r.household_id=h.id LEFT JOIN household_members m ON m.id=r.member_id
-    JOIN accounts a ON a.id=d.staff_id';
+    JOIN accounts_history_labels a ON a.id=d.staff_id';
 $receipt = null;
 
 if (isset($_GET['receipt'])) {
@@ -137,7 +137,7 @@ if (isset($_GET['receipt'])) {
         http_response_code(404);
         exit('Distribution not found.');
     }
-    $query = $pdo->prepare('SELECT g.name,g.unit,i.quantity FROM distribution_items i JOIN relief_goods g ON g.id=i.good_id WHERE i.distribution_id=? ORDER BY g.name,g.unit');
+    $query = $pdo->prepare('SELECT g.name,g.unit,i.quantity FROM distribution_items i JOIN relief_good_labels g ON g.id=i.good_id WHERE i.distribution_id=? ORDER BY g.name,g.unit');
     $query->execute([$receipt['id']]);
     $items = $query->fetchAll();
     if (isset($_GET['pdf'])) {

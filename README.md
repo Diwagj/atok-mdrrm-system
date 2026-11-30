@@ -113,3 +113,7 @@ Staff can select current rows on the module list and choose **Archive selected**
 ### Permanent archive removal
 
 Archive from each module. The Archived records page shows only archived entries. After staff confirm permanent deletion, unused records are deleted. Linked records and stock-ledger entries are permanently removed from the archive and cannot be restored, while their historical labels, receipts and physical stock balances are preserved. Existing installations should run `database/remove-archive-entries.sql` once.
+
+### Upgrade an existing archive-enabled database
+
+Back up the database and pause website writes. In the selected database, import `database/reuse-deleted-goods.sql` if `relief_goods.catalog_slot` is missing, then import `database/physical-good-deletion.sql` and `database/physical-record-deletion.sql` once in that order. A fresh installation needs only `database/website.sql`. History references keep separate labels so deleting an archived original releases its name while past receipts retain the original item and quantity.
