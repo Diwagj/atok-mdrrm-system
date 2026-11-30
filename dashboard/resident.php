@@ -15,11 +15,11 @@ require __DIR__ . '/../includes/header.php';
     <a class="btn btn-outline-secondary" href="../map/index.php">Community map</a>
     <a class="btn btn-outline-secondary" href="../incidents/index.php">All my reports</a>
 </div>
-<section class="content-card p-3 p-md-4 mb-4" aria-labelledby="latest-report">
+<div class="dashboard-grid"><section class="content-card p-3 p-md-4" aria-labelledby="latest-report">
     <h2 class="h4" id="latest-report">My latest report</h2>
 <?php
 $query = $pdo->prepare("SELECT id,incident_type,status,reported_at FROM incidents
-    WHERE submitted_by=? AND source='Resident' ORDER BY reported_at DESC,id DESC LIMIT 1");
+    WHERE submitted_by=? AND source='Resident' AND archived_at IS NULL ORDER BY reported_at DESC,id DESC LIMIT 1");
 $query->execute([$user['id']]);
 $report = $query->fetch();
 ?>
@@ -31,25 +31,8 @@ $report = $query->fetch();
     <?php endif; ?>
     <p class="text-secondary mt-3 mb-0">Signed in as <?= h($user['full_name']) ?>.</p>
 </section>
-<?php
-$total = (int)$pdo->query("SELECT COUNT(*) FROM announcements WHERE status='Published'")->fetchColumn();
-[$page, $offset, $pages] = pageWindow($total, (int)filter_input(INPUT_GET, 'page', FILTER_VALIDATE_INT), 5);
-$notices = $pdo->query("SELECT title,category,message,published_at FROM announcements WHERE status='Published' ORDER BY published_at DESC,id DESC LIMIT 5 OFFSET $offset")->fetchAll();
-?>
-<?php if ($notices): ?>
-    <section class="resident-announcements mt-4" aria-labelledby="notices">
-        <h2 id="notices">Resident announcements</h2>
-        <?php foreach ($notices as $notice): ?>
-            <article class="mb-3">
-                <h3 class="h5"><?= h($notice['title']) ?></h3>
-                <p class="mb-1"><?= h($notice['category']) ?> · <?= h($notice['published_at']) ?></p>
-                <p><?= nl2br(h($notice['message'])) ?></p>
-            </article>
-        <?php endforeach; ?>
-    </section>
-    <?php if ($page > 1): ?><a class="btn btn-outline-secondary" href="?page=<?= $page - 1 ?>#notices">Previous notices</a><?php endif; ?>
-    <?php if ($page < $pages): ?><a class="btn btn-outline-secondary" href="?page=<?= $page + 1 ?>#notices">More notices</a><?php endif; ?>
-<?php else: ?>
-    <p>No published announcements.</p>
-<?php endif; ?>
+<section class="content-card p-3"><h2 class="h4">Latest announcement</h2>
+<?php $latest = $pdo->query("SELECT title,message FROM announcements WHERE status='Published' AND archived_at IS NULL ORDER BY published_at DESC,id DESC LIMIT 1")->fetch(); ?>
+<?php if ($latest): ?><strong><?= h($latest['title']) ?></strong><p><?= h(mb_strimwidth($latest['message'],0,200,'…')) ?></p><?php else: ?><p>No published announcements.</p><?php endif; ?>
+<a class="btn btn-outline-secondary" href="announcements.php">View announcements</a></section></div>
 <?php require __DIR__ . '/../includes/footer.php'; ?>

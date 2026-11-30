@@ -222,6 +222,7 @@ require __DIR__ . '/../includes/header.php';
 ?>
 <?php require __DIR__ . '/tabs.php'; ?>
 <p class="summary-intro">Review evacuation, incident, household, and relief activity. Choose a barangay and date range to focus the report.</p>
+<p>Dates filter incidents, evacuation arrivals and relief distributions. Affected households and people staying now use current registry and occupancy records.</p>
 <form method="get" class="summary-filter filter-panel">
     <h2 class="h5">Report filters</h2>
     <div class="summary-filter-grid">

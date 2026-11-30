@@ -46,18 +46,12 @@ if ($_SERVER['REQUEST_METHOD'] === 'GET' && isset($_GET['copy'])) {
         if (!$actions) {
             $pdf->lineText('No response actions recorded.');
         }
-        foreach ($actions as $action) {
-            $pdf->lineText(
-                $action['recorded_at'] .
-                    ' | ' .
-                    $action['action_taken'] .
-                    ' | ' .
-                    ($action['name'] ?? 'Staff review') .
-                    ' | ' .
-                    $action['remarks'] .
-                    ' | Recorded by ' .
-                    $action['full_name']
-            );
+        if ($actions) {
+            $rows = [];
+            foreach ($actions as $action) {
+                $rows[] = [$action['recorded_at'],$action['action_taken'],$action['name'] ?? 'Staff review',$action['remarks'],$action['full_name']];
+            }
+            $pdf->table(['Recorded','Action','Team','Remarks','Staff'], $rows, [33,27,28,58,30]);
         }
     }
     if ($user['role'] === 'staff') {

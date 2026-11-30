@@ -143,7 +143,8 @@ if (isset($_GET['receipt'])) {
     if (isset($_GET['pdf'])) {
         require_once __DIR__ . '/includes/report_pdf.php';
         $pdf = startOfficeReport('Relief distribution receipt');
-        $pdf->fields(['Receipt'=>'ATOK-RD-' . $receipt['id'], 'Issued'=>$receipt['distributed_at'],
+        $pdf->fields(['Receipt'=>'ATOK-RD-' . $receipt['id'], 'Issued'=>$receipt['distributed_at']]);
+        $pdf->fields([
             'Barangay at issue'=>$receipt['barangay_at_issue'] ?? 'Unconfirmed',
             'Received by'=>$receipt['receiver'],
             'Recorded by'=>$receipt['encoder']]);
@@ -209,14 +210,14 @@ require __DIR__ . '/includes/header.php';
     <section class="form-section">
         <h2 class="h5">Receiving details</h2>
         <label class="d-block mb-2">Find household<input class="form-control mb-2" id="find-household" type="search" placeholder="Find representative or address"></label>
-        <label class="d-block mb-2">Affected household<select class="form-select" name="household" required>
+        <label class="d-block mb-2">Household<select class="form-select" name="household" required>
                 <option value="">Choose household</option>
             <?php
             $query = $pdo->query("SELECT h.id,h.barangay,h.address,h.registry_reason,m.full_name FROM households h LEFT JOIN household_representatives r ON r.household_id=h.id
-                LEFT JOIN household_members m ON m.id=r.member_id WHERE h.archived_at IS NULL AND h.registry_reason IN ('Affected','Monitored and affected') ORDER BY h.barangay,m.full_name,h.address");
+                LEFT JOIN household_members m ON m.id=r.member_id WHERE h.archived_at IS NULL ORDER BY h.barangay,m.full_name,h.address");
 
             foreach ($query as $row): ?>
-                <option value="<?= (int)$row['id'] ?>" <?= $household === (string)$row['id'] ? 'selected' : '' ?>><?= h(($row['full_name'] ?? 'Representative not selected').' · '.$row['barangay'].' · '.$row['address']) ?></option>
+                <option <?= $row['registry_reason'] === 'Monitored' ? 'disabled' : '' ?> value="<?= (int)$row['id'] ?>" <?= $household === (string)$row['id'] ? 'selected' : '' ?>><?= h(($row['full_name'] ?? 'Representative not selected').' · '.$row['barangay'].' · '.$row['address'].' · '.$row['registry_reason']) ?></option>
             <?php endforeach; ?>
     </select></label>
     <p class="form-text">New households appear here. Relief can be recorded only for households classified as Affected or Monitored and affected in the <a href="households/index.php">household registry</a>.</p>

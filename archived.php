@@ -262,7 +262,7 @@ require __DIR__ . '/includes/header.php';
     <label><input type="checkbox" id="select-page"> Select all displayed</label>
     <?php if ($active): ?><button class="btn btn-primary" name="action" value="archive" data-confirm="Archive the selected records?">Archive selected</button>
     <?php else: ?><button class="btn btn-primary" name="action" value="restore" data-confirm="Restore the selected records?">Restore selected</button>
-    <input type="hidden" name="confirm" value="yes"><button id="delete-selection" class="btn btn-outline-danger" name="action" value="delete" data-confirm="Permanently delete the selected records?">Delete selected</button><?php endif; ?>
+    <input type="hidden" name="confirm" value="yes"><button id="delete-selection" class="btn btn-outline-danger" name="action" value="delete" data-confirm="Permanently delete the selected records?">Permanently delete selected</button><?php endif; ?>
     <input type="hidden" id="selection-count" disabled name="selection_count">
     <span id="selected-count" role="status">0 selected</span>
 </form>

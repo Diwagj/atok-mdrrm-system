@@ -36,6 +36,7 @@ $base = h(rtrim($baseUrl, '/'));
                             <a class="nav-link text-white" href="<?= $base ?>/incidents/index.php"><?= $user['role'] === 'staff' ? 'Incident reports' : 'My reports' ?></a>
                             <?php if ($user['role'] === 'resident'): ?>
                                 <a class="nav-link text-white" href="<?= $base ?>/map/index.php">Community map</a>
+                                <a class="nav-link text-white" href="<?= $base ?>/dashboard/announcements.php">Announcements</a>
                             <?php endif; ?>
                         <?php endif; ?>
                         <?php if ($user['role'] === 'staff' && !$user['must_change']): ?>
