@@ -77,8 +77,10 @@ CREATE TABLE incidents (
     location VARCHAR(255) NOT NULL,
     description TEXT NOT NULL,
     status VARCHAR(20) NOT NULL DEFAULT 'Pending',
+    archived_at DATETIME NULL,
     reported_at TIMESTAMP NOT NULL DEFAULT CURRENT_TIMESTAMP,
     INDEX idx_incidents_reported_at (reported_at),
+    INDEX idx_incidents_archived_at (archived_at),
     FOREIGN KEY (submitted_by) REFERENCES accounts(id)
 ) ENGINE=InnoDB;
 
@@ -242,6 +244,7 @@ CREATE TABLE announcements (
     revision INT UNSIGNED NOT NULL DEFAULT 1,
     show_on_login BOOLEAN NOT NULL DEFAULT FALSE,
     published_at DATETIME DEFAULT NULL,
+    archived_at DATETIME NULL,
     INDEX (status, published_at, id)
 ) ENGINE=InnoDB;
 

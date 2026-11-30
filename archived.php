@@ -5,7 +5,8 @@ $user = requireRole('staff');
 // Table names are chosen only from this list. The record ID is always bound.
 $types = ['households'=>'Households','household_members'=>'Household members', 'response_teams'=>'Response teams', 'evacuation_centers'=>'Evacuation centers',
     'relief_goods'=>'Relief goods', 'stock_movements'=>'Stock movements', 'relief_distributions'=>'Distributions',
-    'evacuation_stays'=>'Completed stays', 'response_actions'=>'Response actions'];
+    'evacuation_stays'=>'Completed stays', 'response_actions'=>'Response actions', 'announcements'=>'Announcements',
+    'incidents'=>'Incident reports'];
 $type = $_GET['type'] ?? null;
 if (!is_string($type)) {
     $type = is_string($_POST['type'] ?? null) ? $_POST['type'] : 'response_teams';
@@ -26,15 +27,21 @@ $name = $isHistory ? $historyLabels[$type] : ($type === 'household_members' ? 'f
 if ($type === 'households') {
     $name = "CONCAT(barangay,' · ',address)";
 }
+if ($type === 'incidents') {
+    $name = "CONCAT('ATOK-IR-',YEAR(reported_at),'-',LPAD(id,GREATEST(4,CHAR_LENGTH(id)),'0'))";
+}
+if ($type === 'announcements') {
+    $name = 'title';
+}
 $active = ($_GET['view'] ?? '') === 'active';
 $filter = $active ? "$column IS NULL" : "$column IS NOT NULL";
 $error = '';
 if ($_SERVER['REQUEST_METHOD'] === 'POST') {
     $id = filter_input(INPUT_POST, 'id', FILTER_VALIDATE_INT);
     $action = posted('action');
-    $listPages = ['households'=>'households/index.php','response_teams'=>'response_teams.php','evacuation_centers'=>'evacuation/index.php','relief_goods'=>'relief_inventory/index.php','stock_movements'=>'relief_inventory/movements.php','relief_distributions'=>'relief_distribution.php','evacuation_stays'=>'evacuation/view.php','response_actions'=>'incidents/view.php','household_members'=>'households/view.php'];
+    $listPages = ['households'=>'households/index.php','response_teams'=>'response_teams.php','evacuation_centers'=>'evacuation/index.php','relief_goods'=>'relief_inventory/index.php','stock_movements'=>'relief_inventory/movements.php','relief_distributions'=>'relief_distribution.php','evacuation_stays'=>'evacuation/view.php','response_actions'=>'incidents/view.php','household_members'=>'households/view.php','announcements'=>'announcement.php','incidents'=>'incidents/index.php'];
     $returnPage = null;
-    if (posted('return_list') === '1' && $action === 'archive') {
+    if (posted('return_list') === '1' && in_array($action, ['archive', 'restore'], true)) {
         parse_str(posted('return_query'), $filters);
         $returnPage = $listPages[$type].'?'.http_build_query($filters);
     }
@@ -129,6 +136,14 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
                         throw new DomainException('This team still has an open incident.');
                     }
                 }
+                if ($type === 'incidents' && $record['status'] !== 'Resolved') {
+                    throw new DomainException('Only resolved reports can be archived.');
+                }
+                if ($type === 'incidents') {
+                    // Archiving removes the report's response history and team links.
+                    $pdo->prepare('DELETE FROM response_actions WHERE incident_id=?')->execute([$id]);
+                    $pdo->prepare('DELETE FROM incident_assignments WHERE incident_id=?')->execute([$id]);
+                }
                 $sql = "UPDATE $type SET $column=NOW() WHERE id=?";
             } elseif ($action === 'restore' && $record[$column]) {
                 $sql = "UPDATE $type SET $column=NULL WHERE id=?";
@@ -136,6 +151,11 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
                 // Foreign keys protect historical assignments, stays, receipt lines and movements.
                 if ($type === 'relief_goods' && (int)$record['balance'] !== 0) {
                     throw new DomainException('Goods with remaining stock cannot be deleted.');
+                }
+                if ($type === 'incidents') {
+                    $pdo->prepare('DELETE FROM incident_images WHERE incident_id=?')->execute([$id]);
+                    $pdo->prepare('DELETE FROM response_actions WHERE incident_id=?')->execute([$id]);
+                    $pdo->prepare('DELETE FROM incident_assignments WHERE incident_id=?')->execute([$id]);
                 }
                 $sql = "DELETE FROM $type WHERE id=?";
             } else {

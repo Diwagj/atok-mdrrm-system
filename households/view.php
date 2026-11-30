@@ -52,9 +52,6 @@ require __DIR__ . '/../includes/header.php';
     </dl>
     <div class="household-profile-actions">
         <a class="btn btn-outline-primary" href="form.php?id=<?= $id ?>">Edit household</a>
-        <form method="post" action="../archived.php" data-confirm="Archive this household?">
-            <?= csrfField() ?><input type="hidden" name="return_list" value="1"><input type="hidden" name="type" value="households"><input type="hidden" name="id" value="<?= $id ?>">
-            <button class="btn btn-outline-secondary" name="action" value="archive">Archive household</button></form>
         <a class="btn btn-outline-secondary" href="index.php">Return to registry</a>
     </div>
 </section>

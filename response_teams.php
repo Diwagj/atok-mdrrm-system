@@ -105,17 +105,6 @@ require __DIR__ . '/includes/header.php';
         <button class="btn btn-primary" name="action" value="save">Save team</button>
         <a class="btn btn-outline-secondary" href="response_teams.php">Cancel</a>
     </form>
-    <?php if ($editing): ?>
-        <p><form method="post" action="archived.php" class="d-inline" data-confirm="Archive this team? It will no longer appear in current lists."<?= $team['active'] ? ' data-blocked' : '' ?>>
-            <?= csrfField() ?>
-            <input type="hidden" name="type" value="response_teams"><input type="hidden" name="return_list" value="1">
-            <input type="hidden" name="id" value="<?= (int)$team['id'] ?>">
-            <input type="hidden" name="action" value="archive">
-            <input type="hidden" name="q" value="<?= h($team['name']) ?>">
-            <button class="btn btn-outline-danger">Archive team</button>
-        </form></p>
-        <p class="text-danger d-none" id="archive-blocked">This team is still available for dispatch. Set it to inactive before archiving.</p>
-    <?php endif; ?>
 <?php else: ?>
 
 <?php

@@ -80,7 +80,7 @@ require __DIR__ . '/includes/header.php';
     </aside>
 </div>
 <?php
-$notice = $pdo->query("SELECT title,category,message,published_at FROM announcements WHERE status='Published' ORDER BY published_at DESC,id DESC LIMIT 1")->fetch();
+$notice = $pdo->query("SELECT title,category,message,published_at FROM announcements WHERE status='Published' AND archived_at IS NULL ORDER BY published_at DESC,id DESC LIMIT 1")->fetch();
 ?>
 <?php if ($notice): ?>
     <section class="login-announcements mt-4" aria-labelledby="notices">

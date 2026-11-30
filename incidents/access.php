@@ -14,7 +14,7 @@ function readIncident(PDO $pdo, array $user, int|false|null $id): array
     $args = [$id];
 
     if ($user['role'] === 'resident') {
-        $sql .= " AND i.submitted_by=? AND i.source='Resident'";
+        $sql .= " AND i.submitted_by=? AND i.source='Resident' AND i.archived_at IS NULL";
         $args[] = $user['id'];
     }
     $query = $pdo->prepare($sql);

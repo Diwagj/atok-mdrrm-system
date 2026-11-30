@@ -8,8 +8,10 @@ $conditions = [];
 $args = [];
 
 if (!$staff) {
-    $conditions[] = "submitted_by=? AND source='Resident'";
+    $conditions[] = "submitted_by=? AND source='Resident' AND archived_at IS NULL";
     $args[] = $user['id'];
+} else {
+    $conditions[] = 'archived_at IS NULL';
 }
 $filters = [];
 
@@ -86,13 +88,14 @@ require __DIR__ . '/../includes/header.php';
 <p class="results-summary"><?= $total ?> matching reports · Page <?= $page ?> of <?= $pages ?></p>
 <?php if (!$total): ?><p class="empty-state">No reports match these filters. Try changing or clearing the filters.</p><?php else: ?>
     <div class="table-responsive"><table class="table">
-            <thead><tr><th>Reference</th><th>Type</th><th>Barangay</th><th>Status</th><th>Reported</th></tr></thead>
+            <thead><tr><th>Reference</th><th>Type</th><th>Barangay</th><th>Status</th><th>Reported</th><th>Actions</th></tr></thead>
             <tbody>
                 <?php foreach ($query as $row): ?>
                     <tr>
                         <td><a href="view.php?id=<?= (int)$row['id'] ?>">ATOK-IR-<?= substr($row['reported_at'],0,4) ?>-<?= str_pad($row['id'],4,'0',STR_PAD_LEFT) ?></a></td>
                         <td><?= h($row['incident_type']) ?></td><td><?= h($row['barangay'] ?? 'Awaiting confirmation') ?></td>
                         <td><span class="status-badge status-<?= strtolower(h($row['status'])) ?>"><?= h($row['status']) ?></span></td><td><?= h($row['reported_at']) ?></td>
+                        <td><a class="btn btn-outline-secondary btn-sm" target="_blank" rel="noopener" href="view.php?id=<?= (int)$row['id'] ?>&amp;copy=1">Print</a></td>
                     </tr>
                 <?php endforeach; ?>
             </tbody>

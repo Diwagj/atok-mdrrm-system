@@ -5,6 +5,60 @@ require __DIR__ . '/../includes/session.php';
 require_once __DIR__ . '/../map/boundary.php';
 
 $user = requireRole('staff');
+
+if (isset($_GET['print']) && !isset($_GET['id']) && !isset($_GET['action'])) {
+    $printId = filter_input(INPUT_GET, 'print', FILTER_VALIDATE_INT);
+    $query = $pdo->prepare('SELECT * FROM evacuation_centers WHERE id=?');
+    $query->execute([$printId]);
+    $center = $query->fetch();
+
+    if (!$center) {
+        http_response_code(404);
+        exit('Center not found.');
+    }
+    require_once __DIR__ . '/../includes/report_pdf.php';
+    $pdf = startOfficeReport('Evacuation center report');
+    $pdf->fields([
+        'Center' => $center['name'],
+        'Barangay' => $center['barangay'],
+        'Status' => $center['status'] . ($center['archived_at'] !== null ? ' (Archived)' : '')
+    ]);
+    $pdf->fields([
+        'Address' => $center['address'],
+        'Capacity' => number_format((int) $center['capacity']) . ' people'
+    ]);
+    $stays = $pdo->prepare("SELECT s.arrived_at,s.left_at,m.full_name AS member_name,w.name AS walkin_name
+        FROM evacuation_stays s
+        LEFT JOIN household_members m ON m.id=s.member_id
+        LEFT JOIN evacuation_walkins w ON w.id=s.walkin_id
+        WHERE s.center_id=? ORDER BY s.arrived_at,s.id");
+    $stays->execute([$printId]);
+    $rows = [];
+    $current = 0;
+
+    foreach ($stays as $stay) {
+        if ($stay['left_at'] === null) {
+            $current++;
+        }
+        $rows[] = [
+            $stay['arrived_at'],
+            $stay['member_name'] ?? $stay['walkin_name'] ?? 'Unknown',
+            $stay['member_name'] !== null ? 'Household member' : 'Walk-in',
+            $stay['left_at'] ?? 'Still staying'
+        ];
+    }
+    $pdf->section('Stay history');
+    $pdf->lineText('Currently staying: ' . $current . ' · Total stays recorded: ' . count($rows));
+
+    if ($rows) {
+        $pdf->table(['Arrived', 'Name', 'Registered as', 'Checked out'], $rows, [35, 55, 40, 46]);
+    } else {
+        $pdf->lineText('No stays recorded for this center.');
+    }
+    $pdf->signatureBlock(['Prepared by', 'Noted by']);
+    $pdf->Output('I', 'evacuation-center-' . (int) $printId . '.pdf');
+    exit();
+}
 $editing = isset($_GET['id']);
 $adding = ($_GET['action'] ?? '') === 'add';
 if (($_GET['action'] ?? '') === 'delete') { go('archived.php?type=evacuation_centers&view=active'); }
@@ -162,7 +216,8 @@ require __DIR__ . '/../includes/header.php';
                             <td><input type="checkbox" form="record-selection" name="ids[]" aria-label="Select record <?= (int)$row['id'] ?>" value="<?= (int)$row['id'] ?>"></td><td><?= h($row['name']) ?></td><td><?= h($row['barangay']) ?></td>
                             <td><span class="status-badge status-<?= strtolower(h($row['status'])) ?>"><?= h($row['status']) ?></span></td><td><?= (int)$row['staying'] ?> / <?= (int)$row['capacity'] ?></td>
                             <td><a class="btn btn-outline-primary" href="view.php?id=<?= (int)$row['id'] ?>">Manage stays</a>
-                            <a class="btn btn-outline-secondary" href="?id=<?= (int)$row['id'] ?>">Edit</a></td>
+                            <a class="btn btn-outline-secondary" href="?id=<?= (int)$row['id'] ?>">Edit</a>
+                            <a class="btn btn-outline-secondary" target="_blank" rel="noopener" href="?print=<?= (int)$row['id'] ?>">Print</a></td>
                         </tr>
                     <?php endforeach; ?>
                 </tbody>
@@ -196,16 +251,5 @@ require __DIR__ . '/../includes/header.php';
         <button class="btn btn-primary" name="action" value="save">Save center</button>
         <a class="btn btn-outline-secondary" href="index.php">Cancel</a>
     </form>
-    <?php if ($editing): ?>
-        <p class="mt-3"><form method="post" action="../archived.php" class="d-inline" data-confirm="Archive this center? It will no longer appear in current lists."<?= $form['status'] === 'Open' ? ' data-blocked' : '' ?>>
-            <?= csrfField() ?>
-            <input type="hidden" name="type" value="evacuation_centers"><input type="hidden" name="return_list" value="1">
-            <input type="hidden" name="id" value="<?= (int)$form['id'] ?>">
-            <input type="hidden" name="action" value="archive">
-            <input type="hidden" name="q" value="<?= h($form['name']) ?>">
-            <button class="btn btn-outline-danger">Archive center</button>
-        </form></p>
-        <p class="text-danger d-none" id="archive-blocked">This center is still open. Close it and check everyone out before archiving.</p>
-    <?php endif; ?>
 <?php endif; ?>
 <?php require __DIR__ . '/../includes/footer.php'; ?>

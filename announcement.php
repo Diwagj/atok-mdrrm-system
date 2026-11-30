@@ -161,20 +161,38 @@ require __DIR__ . '/includes/header.php';
 <?php
 $search = is_string($_GET['q'] ?? null) ? trim($_GET['q']) : '';
 $term = searchPattern($search);
-$query = $pdo->prepare("SELECT COUNT(*) FROM announcements WHERE title LIKE ? ESCAPE '!'");
+$showArchived = ($_GET['archived'] ?? '') === '1';
+$listWhere = " WHERE title LIKE ? ESCAPE '!'" . ($showArchived ? ' AND archived_at IS NOT NULL' : ' AND archived_at IS NULL');
+$query = $pdo->prepare('SELECT COUNT(*) FROM announcements' . $listWhere);
 $query->execute([$term]);
 $total = (int)$query->fetchColumn();
 [$page, $offset, $pages] = pageWindow($total, (int)filter_input(INPUT_GET, 'page', FILTER_VALIDATE_INT));
-$rows = $pdo->prepare("SELECT id,title,status FROM announcements WHERE title LIKE ? ESCAPE '!' ORDER BY id DESC LIMIT 10 OFFSET $offset");
+$rows = $pdo->prepare('SELECT id,title,status,archived_at FROM announcements' . $listWhere . " ORDER BY id DESC LIMIT 10 OFFSET $offset");
 $rows->execute([$term]);
+$archiveConfirm = 'Archive the selected announcements? They will be hidden from residents even if published or still a draft.';
 ?>
-    <form method="get" class="filter-panel"><label>Search titles <input class="form-control" name="q" value="<?= h($search) ?>"></label> <button class="btn btn-outline-secondary">Search</button></form>
+    <form method="get" class="filter-panel"><label>Search titles <input class="form-control" name="q" value="<?= h($search) ?>"></label> <?php if ($showArchived): ?><input type="hidden" name="archived" value="1"><?php endif; ?> <button class="btn btn-outline-secondary">Search</button></form>
+    <p><a class="btn btn-outline-secondary" href="?<?= h(http_build_query($showArchived ? ['q'=>$search] : ['q'=>$search,'archived'=>'1'])) ?>"><?= $showArchived ? 'Show active announcements' : 'Show archived announcements' ?></a></p>
     <?php if (!$total): ?><p>No matching announcements.</p><?php endif; ?>
+    <?php if (!$showArchived) { $archiveType = 'announcements'; require __DIR__ . '/includes/archive_selection.php'; } ?>
     <?php foreach ($rows as $row): ?>
         <div class="dashboard-row content-card p-3">
-            <p class="mb-0"><?= h($row['title']) ?> · <span class="status-badge status-<?= strtolower(h($row['status'])) ?>"><?= h($row['status']) ?></span>
+            <p class="mb-0">
+                <?php if (!$showArchived): ?><input type="checkbox" form="record-selection" name="ids[]" aria-label="Select announcement <?= (int)$row['id'] ?>" value="<?= (int)$row['id'] ?>"><?php endif; ?>
+                <?= h($row['title']) ?> · <span class="status-badge status-<?= strtolower(h($row['status'])) ?>"><?= h($row['status']) ?></span>
             </p>
-            <a class="btn btn-outline-secondary" href="?id=<?= (int)$row['id'] ?>">Edit</a>
+            <?php if ($showArchived): ?>
+                <form method="post" action="archived.php" class="d-inline">
+                    <?= csrfField() ?>
+                    <input type="hidden" name="type" value="announcements">
+                    <input type="hidden" name="id" value="<?= (int)$row['id'] ?>">
+                    <input type="hidden" name="return_list" value="1">
+                    <input type="hidden" name="return_query" value="<?= h(http_build_query(['q'=>$search,'archived'=>'1'])) ?>">
+                    <button class="btn btn-outline-primary" name="action" value="restore">Restore</button>
+                </form>
+            <?php else: ?>
+                <a class="btn btn-outline-secondary" href="?id=<?= (int)$row['id'] ?>">Edit</a>
+            <?php endif; ?>
         </div>
     <?php endforeach; ?>
     <?php if ($page > 1): ?><a class="btn btn-outline-secondary" href="?q=<?= urlencode($search) ?>&amp;page=<?= $page - 1 ?>">Previous</a><?php endif; ?>

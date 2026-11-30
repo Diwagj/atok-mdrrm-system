@@ -1,4 +1,4 @@
-<form id="record-selection" method="post" action="<?= $base ?>/archived.php" class="archive-tabs" data-confirm="Archive the selected records?">
+<form id="record-selection" method="post" action="<?= $base ?>/archived.php" class="archive-tabs" data-confirm="<?= h($archiveConfirm ?? 'Archive the selected records?') ?>">
     <?= csrfField() ?>
     <input type="hidden" name="type" value="<?= h($archiveType) ?>">
     <input type="hidden" name="return_list" value="1">

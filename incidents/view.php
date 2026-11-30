@@ -37,9 +37,9 @@ if ($_SERVER['REQUEST_METHOD'] === 'GET' && isset($_GET['copy'])) {
     $pdf->lineText($report['description']);
 
     if ($user['role'] === 'staff') {
-        $pdf->section('Response actions');
-        $query = $pdo->prepare('SELECT a.recorded_at,a.action_taken,a.remarks,t.name FROM response_actions a
-            LEFT JOIN response_teams t ON t.id=a.team_id WHERE a.incident_id=? ORDER BY a.recorded_at,a.id');
+        $pdf->section('Response history');
+        $query = $pdo->prepare('SELECT a.recorded_at,a.action_taken,a.remarks,t.name,s.full_name FROM response_actions a
+            LEFT JOIN response_teams t ON t.id=a.team_id JOIN accounts s ON s.id=a.staff_id WHERE a.incident_id=? ORDER BY a.recorded_at,a.id');
         $query->execute([$id]);
         $actions = $query->fetchAll();
 
@@ -54,7 +54,9 @@ if ($_SERVER['REQUEST_METHOD'] === 'GET' && isset($_GET['copy'])) {
                     ' | ' .
                     ($action['name'] ?? 'Staff review') .
                     ' | ' .
-                    $action['remarks']
+                    $action['remarks'] .
+                    ' | Recorded by ' .
+                    $action['full_name']
             );
         }
     }
@@ -201,6 +203,16 @@ require __DIR__ . '/../includes/header.php';
 <?php if ($report['has_image']): ?><p><a class="btn btn-outline-secondary" href="image.php?id=<?= $id ?>">View attached image</a></p><?php endif; ?>
 <a class="btn btn-primary" target="_blank" rel="noopener" href="?id=<?= $id ?>&amp;copy=1">Print or download incident PDF</a>
 <a class="btn btn-outline-secondary" href="index.php">Return to reports</a>
+<?php if ($staff && $report['status'] === 'Resolved'): ?>
+    <form method="post" action="../archived.php" class="d-inline" data-confirm="Archive this report? Its response history logs will be removed and its map marker cleared.">
+        <?= csrfField() ?>
+        <input type="hidden" name="type" value="incidents">
+        <input type="hidden" name="id" value="<?= (int)$id ?>">
+        <input type="hidden" name="return_list" value="1">
+        <input type="hidden" name="return_query" value="">
+        <button class="btn btn-outline-danger" name="action" value="archive">Archive report</button>
+    </form>
+<?php endif; ?>
 <?php if ($staff): ?>
     <?php
     $query = $pdo->prepare('SELECT a.team_id,a.status,t.name FROM incident_assignments a JOIN response_teams t ON t.id=a.team_id WHERE incident_id=? ORDER BY t.name');
