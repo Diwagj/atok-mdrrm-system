@@ -82,7 +82,7 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
         $error =
             $exception instanceof DomainException
                 ? $exception->getMessage()
-                : 'Could not save. Names must be unique; teams with incident history cannot be deleted.';
+                : 'Could not save. Team names must be unique within the municipality.';
     }
 }
 

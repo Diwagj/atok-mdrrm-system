@@ -82,8 +82,6 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
                 }
                 $pdo->prepare('DELETE FROM distribution_items WHERE good_id=?')->execute([$id]);
                 $pdo->prepare('DELETE FROM stock_movements WHERE good_id=?')->execute([$id]);
-            } elseif ($type === 'relief_points') {
-                $pdo->prepare('UPDATE relief_distributions SET point_id=NULL WHERE point_id=?')->execute([$id]);
             }
             $sql = "DELETE FROM $type WHERE id=?";
         } else {
