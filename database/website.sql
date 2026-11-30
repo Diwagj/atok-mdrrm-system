@@ -197,23 +197,10 @@ CREATE TABLE stock_movements (
     INDEX (movement_date,id)
 ) ENGINE=InnoDB;
 
-CREATE TABLE relief_points (
-    archived_at DATETIME NULL,
-    latitude DECIMAL(10,7),
-    longitude DECIMAL(10,7),
-    active BOOLEAN NOT NULL DEFAULT TRUE,
-    id INT UNSIGNED AUTO_INCREMENT PRIMARY KEY,
-    name VARCHAR(100) NOT NULL,
-    barangay VARCHAR(40) NOT NULL,
-    address VARCHAR(255) NOT NULL,
-    UNIQUE (barangay,name)
-) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
-
 CREATE TABLE relief_distributions (
     history_archived_at DATETIME NULL,
     id INT UNSIGNED AUTO_INCREMENT PRIMARY KEY,
     household_id INT UNSIGNED NOT NULL,
-    point_id INT UNSIGNED NULL,
     receiver VARCHAR(100) NOT NULL,
     staff_id INT UNSIGNED NOT NULL,
     distributed_at TIMESTAMP NOT NULL DEFAULT CURRENT_TIMESTAMP,
@@ -221,7 +208,6 @@ CREATE TABLE relief_distributions (
     submission_key CHAR(32) NOT NULL UNIQUE,
     INDEX idx_relief_distributions_distributed_at (distributed_at),
     FOREIGN KEY (household_id) REFERENCES households(id),
-    FOREIGN KEY (point_id) REFERENCES relief_points(id),
     FOREIGN KEY (staff_id) REFERENCES accounts(id)
 ) ENGINE=InnoDB;
 
@@ -452,26 +438,16 @@ WHERE @staff_id IS NOT NULL
       WHERE m.good_id=g.id AND m.reason='TEST ONLY - Opening balance'
   );
 
-INSERT INTO relief_points (name,barangay,address,latitude,longitude)
-SELECT s.name,s.barangay,s.address,s.latitude,s.longitude
-FROM (
-    SELECT 'TEST ONLY - Distribution point 01' AS name,'Abiang' AS barangay,'TEST ONLY - Distribution address 01' AS address,16.6000 AS latitude,120.6600 AS longitude
-    UNION ALL SELECT 'TEST ONLY - Distribution point 02','Caliking','TEST ONLY - Distribution address 02',16.6100,120.6800
-    UNION ALL SELECT 'TEST ONLY - Distribution point 03','Cattubo','TEST ONLY - Distribution address 03',16.6200,120.7000
-) AS s
-WHERE NOT EXISTS (SELECT 1 FROM relief_points p WHERE p.name=s.name AND p.barangay=s.barangay);
-
 INSERT INTO relief_distributions
-    (household_id,point_id,receiver,staff_id,barangay_at_issue,submission_key)
-SELECT h.id,p.id,m.full_name,@staff_id,h.barangay,s.submission_key
+    (household_id,receiver,staff_id,barangay_at_issue,submission_key)
+SELECT h.id,m.full_name,@staff_id,h.barangay,s.submission_key
 FROM (
-    SELECT 'TEST ONLY - Abiang block 01' AS address,'TEST ONLY - Distribution point 01' AS point_name,'Abiang' AS point_barangay,'dddddddddddddddddddddddddddd0001' AS submission_key
-    UNION ALL SELECT 'TEST ONLY - Caliking block 02','TEST ONLY - Distribution point 02','Caliking','dddddddddddddddddddddddddddd0002'
+    SELECT 'TEST ONLY - Abiang block 01' AS address,'dddddddddddddddddddddddddddd0001' AS submission_key
+    UNION ALL SELECT 'TEST ONLY - Caliking block 02','dddddddddddddddddddddddddddd0002'
 ) AS s
 JOIN households h ON h.address=s.address
 JOIN household_representatives r ON r.household_id=h.id
 JOIN household_members m ON m.id=r.member_id
-JOIN relief_points p ON p.name=s.point_name AND p.barangay=s.point_barangay
 WHERE @staff_id IS NOT NULL
   AND NOT EXISTS (SELECT 1 FROM relief_distributions d WHERE d.submission_key=s.submission_key);
 
@@ -576,14 +552,5 @@ SET latitude=CASE RIGHT(location,2)
         WHEN '10' THEN 120.7600 WHEN '11' THEN 120.7600 WHEN '12' THEN 120.7800
         ELSE longitude END
 WHERE location LIKE 'TEST ONLY - location %';
-
-UPDATE relief_points
-SET latitude=CASE RIGHT(name,2)
-        WHEN '01' THEN 16.6000 WHEN '02' THEN 16.6100 WHEN '03' THEN 16.6200
-        ELSE latitude END,
-    longitude=CASE RIGHT(name,2)
-        WHEN '01' THEN 120.6600 WHEN '02' THEN 120.6800 WHEN '03' THEN 120.7000
-        ELSE longitude END
-WHERE name LIKE 'TEST ONLY - Distribution point %';
 
 COMMIT;

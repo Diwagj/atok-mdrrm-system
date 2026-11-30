@@ -58,7 +58,6 @@ function recordPin(kind, type, count = 1) {
             'closed-center',
             '<path d="M3 21h18M5 21V5h14v16M9 21v-5h6v5M9 9h2m2 0h2m-6 3h2m2 0h2M4 4l16 16"/>',
         ],
-        relief: ['relief', '<path d="m3 7 9-4 9 4v11l-9 4-9-4V7Zm0 0 9 4 9-4M12 11v11m-4-7h2m4 0h2"/>'],
         household: ['household', '<path d="m2 11 10-8 10 8M5 9v12h14V9M9 21v-7h6v7"/>'],
         person: ['person', '<circle cx="12" cy="7" r="4"/><path d="M4 22v-2a8 8 0 0 1 16 0v2"/>'],
     };
@@ -67,8 +66,6 @@ function recordPin(kind, type, count = 1) {
     if (kind === 'centers') icon = icons[type === 'Closed' ? 'closed-center' : 'center'];
 
     if (kind === 'households') icon = icons.household;
-
-    if (kind === 'relief_locations') icon = icons.relief;
 
     if (kind === 'walkins') icon = icons.person;
 

@@ -82,9 +82,9 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
             throw new DomainException('Select a registered affected household.');
         }
         $query = $pdo->prepare(
-            'INSERT INTO relief_distributions(household_id,point_id,receiver,staff_id,submission_key,barangay_at_issue) VALUES(?,?,?,?,?,?)'
+            'INSERT INTO relief_distributions(household_id,receiver,staff_id,submission_key,barangay_at_issue) VALUES(?,?,?,?,?)'
         );
-        $query->execute([$household, null, $receiver, $user['id'], $key, $recipient['barangay']]);
+        $query->execute([$household, $receiver, $user['id'], $key, $recipient['barangay']]);
         $distribution = $pdo->lastInsertId();
         $stock = $pdo->prepare('SELECT name,balance FROM relief_goods WHERE archived_at IS NULL AND id=? FOR UPDATE');
         $deduct = $pdo->prepare('UPDATE relief_goods SET balance=balance-? WHERE id=?');

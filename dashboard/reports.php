@@ -52,7 +52,7 @@ $stayingTotal = 0;
 $incidents = [];
 $incidentTotal = 0;
 $goods = [];
-$distributionPoints = [];
+$distributionAreas = [];
 $distributionSummary = ['receipts' => 0, 'households' => 0];
 $unconfirmed = 0;
 $periodLabel = ($dates['from'] ?: 'Earliest record') . ' through ' . ($dates['through'] ?: 'Latest record');
@@ -91,13 +91,13 @@ if (!$error) {
         GROUP BY g.id ORDER BY g.name,g.unit");
     $query->execute([...$goodsArgs, $area, $area]);
     $goods = $query->fetchAll();
-    $query = $pdo->prepare("SELECT COALESCE(p.name,'No distribution point recorded') AS name,d.barangay_at_issue AS barangay,
-            COUNT(*) AS receipts,COUNT(DISTINCT d.household_id) AS households,MAX(d.point_id IS NULL) AS unpointed
-        FROM relief_distributions d LEFT JOIN relief_points p ON p.id=d.point_id
+    $query = $pdo->prepare("SELECT d.barangay_at_issue AS barangay,
+            COUNT(*) AS receipts,COUNT(DISTINCT d.household_id) AS households
+        FROM relief_distributions d
         WHERE $goodsRange AND (?='' OR d.barangay_at_issue=?)
-        GROUP BY p.id,p.name,d.barangay_at_issue ORDER BY p.name,barangay");
+        GROUP BY d.barangay_at_issue ORDER BY barangay");
     $query->execute([...$goodsArgs, $area, $area]);
-    $distributionPoints = $query->fetchAll();
+    $distributionAreas = $query->fetchAll();
     [$distributionSummaryRange, $distributionSummaryArgs] = reportDateRange('distributed_at', $dates);
     $query = $pdo->prepare("SELECT COUNT(*) AS receipts,COUNT(DISTINCT household_id) AS households
         FROM relief_distributions WHERE $distributionSummaryRange AND (?='' OR barangay_at_issue=?)");
@@ -184,22 +184,20 @@ if (!$error && $export === 'pdf') {
         'Receipts' => $distributionSummary['receipts'],
         'Households issued aid' => $distributionSummary['households']
     ]);
-    $pointRows = [];
+    $areaRows = [];
 
-    foreach ($distributionPoints as $row) {
-        $pointRows[] = [
-            $row['name'],
+    foreach ($distributionAreas as $row) {
+        $areaRows[] = [
             $row['barangay'] ?? 'Unconfirmed',
             (int) $row['receipts'],
             (int) $row['households']
         ];
     }
-    if ($pointRows) {
-        $pdf->table(['Distribution point', 'Barangay at issue', 'Receipts', 'Households'], $pointRows, [
-            62,
-            54,
-            30,
-            30
+    if ($areaRows) {
+        $pdf->table(['Barangay at issue', 'Receipts', 'Households'], $areaRows, [
+            66,
+            46,
+            46
         ]);
     } else {
         $pdf->lineText('No distribution receipts for this selection.');
@@ -315,21 +313,18 @@ require __DIR__ . '/../includes/header.php';
         <?php require __DIR__ . '/report-pagination.php'; ?>
     </details>
 <?php
-    $section = 'distributionPoints';
+    $section = 'distributionAreas';
     $expanded = ($_GET['section'] ?? '') === $section;
-    [$page, $offset, $pages] = pageWindow(count($distributionPoints), $expanded ? (int)filter_input(INPUT_GET, 'page', FILTER_VALIDATE_INT) : 1, 5);
+    [$page, $offset, $pages] = pageWindow(count($distributionAreas), $expanded ? (int)filter_input(INPUT_GET, 'page', FILTER_VALIDATE_INT) : 1, 5);
 ?>
-    <details class="summary-section" id="distributionPoints" <?= $expanded ? 'open' : '' ?>>
+    <details class="summary-section" id="distributionAreas" <?= $expanded ? 'open' : '' ?>>
         <summary>Distribution activity by location</summary>
         <p class="results-summary">During the selected period: <?= (int)$distributionSummary['receipts'] ?> <?= pluralize('receipt', (int)$distributionSummary['receipts']) ?> · <?= (int)$distributionSummary['households'] ?> unique <?= pluralize('household', (int)$distributionSummary['households']) ?>.</p>
-        <?php if ((int) array_sum(array_column($distributionPoints, 'unpointed')) > 0): ?>
-            <p>Receipts listed under "No distribution point recorded" were issued without selecting a distribution point. Record the point on the receipt to group them correctly.</p>
-        <?php endif; ?>
-        <?php if (!$distributionPoints): ?><p class="empty-state">No distribution receipts for this selection.</p><?php else: ?>
+        <?php if (!$distributionAreas): ?><p class="empty-state">No distribution receipts for this selection.</p><?php else: ?>
             <div class="table-responsive"><table class="table record-list-table summary-table">
-                    <thead><tr><th>Distribution point</th><th>Barangay at issue</th><th class="summary-count">Receipts</th><th class="summary-count">Households</th></tr></thead>
-                    <tbody><?php foreach (array_slice($distributionPoints, $offset, 5) as $row): ?>
-                            <tr><td><?= h($row['name']) ?></td><td><?= h($row['barangay'] ?? 'Unconfirmed') ?></td><td class="summary-count"><?= (int)$row['receipts'] ?></td><td class="summary-count"><?= (int)$row['households'] ?></td></tr>
+                    <thead><tr><th>Barangay at issue</th><th class="summary-count">Receipts</th><th class="summary-count">Households</th></tr></thead>
+                    <tbody><?php foreach (array_slice($distributionAreas, $offset, 5) as $row): ?>
+                            <tr><td><?= h($row['barangay'] ?? 'Unconfirmed') ?></td><td class="summary-count"><?= (int)$row['receipts'] ?></td><td class="summary-count"><?= (int)$row['households'] ?></td></tr>
                     <?php endforeach; ?></tbody>
             </table></div>
         <?php endif; ?>

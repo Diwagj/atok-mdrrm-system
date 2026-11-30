@@ -15,9 +15,7 @@ $queries = [
     'incidents' => "SELECT incident_type AS label, status, barangay, latitude, longitude FROM incidents
         WHERE status IN ('Verified','Responding','Resolved') AND archived_at IS NULL AND latitude IS NOT NULL AND longitude IS NOT NULL",
     'centers' => "SELECT name AS label,status,barangay,latitude,longitude FROM evacuation_centers
-        WHERE archived_at IS NULL AND status='Open' AND latitude IS NOT NULL AND longitude IS NOT NULL",
-    'relief_locations' => "SELECT name AS label,'Distribution point' AS status,barangay,latitude,longitude FROM relief_points
-        WHERE archived_at IS NULL AND active=1 AND latitude IS NOT NULL AND longitude IS NOT NULL"
+        WHERE archived_at IS NULL AND status='Open' AND latitude IS NOT NULL AND longitude IS NOT NULL"
 ];
 
 if ($user['role'] === 'staff') {
@@ -64,7 +62,6 @@ require __DIR__ . '/../includes/header.php';
     <li><span class="map-legend-symbol"><?= mapIcon('road') ?></span> Road obstruction</li>
     <li><span class="map-legend-symbol"><?= mapIcon('emergency') ?></span> Other emergency</li>
     <li><span class="map-legend-symbol"><?= mapIcon('center') ?></span> Open evacuation center</li>
-    <li><span class="map-legend-symbol"><?= mapIcon('relief') ?></span> Active relief point</li>
     <?php if ($user['role'] === 'staff'): ?><li><span class="map-legend-symbol"><?= mapIcon('household') ?></span> Household (staff only)</li><?php endif; ?>
 </ul>
 <div class="d-flex flex-wrap gap-2 mb-2">

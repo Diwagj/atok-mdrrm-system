@@ -117,7 +117,7 @@ document.querySelectorAll('.location-picker').forEach((root) => {
                     }
                     if (version !== addressVersion || address.value !== previousText) return;
                     address.value = label;
-                    addressStatus.textContent = ['centers', 'walkins', 'relief_locations'].includes(root.dataset.kind) ? '' : 'Address suggested; please confirm.';
+                    addressStatus.textContent = ['centers', 'walkins'].includes(root.dataset.kind) ? '' : 'Address suggested; please confirm.';
                 } catch (error) {
                     if (version === addressVersion) {
                         addressStatus.textContent =
@@ -177,7 +177,6 @@ document.querySelectorAll('.location-picker').forEach((root) => {
         incidents: 'type',
         households: 'hazard_type',
         centers: 'status',
-        relief_locations: 'location_type',
     };
     const typeField = form.querySelector('select[name="' + typeFields[root.dataset.kind] + '"]');
     function currentIcon() {
