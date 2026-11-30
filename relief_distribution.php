@@ -161,7 +161,7 @@ $search = is_string($_GET['q'] ?? null) ? trim($_GET['q']) : '';
 $term = searchPattern($search);
 $area = is_string($_GET['area'] ?? null) ? $_GET['area'] : '';
 $date = is_string($_GET['date'] ?? null) ? $_GET['date'] : '';
-$filter = " WHERE (d.receiver LIKE ? ESCAPE '!' OR h.address LIKE ? ESCAPE '!' OR m.full_name LIKE ? ESCAPE '!' OR CONCAT('ATOK-RD-',d.id)=?)";
+$filter = " WHERE d.history_archived_at IS NULL AND (d.receiver LIKE ? ESCAPE '!' OR h.address LIKE ? ESCAPE '!' OR m.full_name LIKE ? ESCAPE '!' OR CONCAT('ATOK-RD-',d.id)=?)";
 $args = [$term,$term,$term,$search];
 if ($area !== '') {
     $filter .= ' AND d.barangay_at_issue=?';
@@ -316,7 +316,12 @@ require __DIR__ . '/includes/header.php';
                     <td><?= h($entry['distributed_at']) ?></td>
                     <td><?= h(($entry['representative'] ?? 'Representative not selected').' · '.($entry['barangay_at_issue'] ?? 'Unconfirmed')) ?></td>
                     <td><?= h($entry['receiver']) ?></td>
-                    <td><a class="btn btn-outline-secondary btn-sm" href="?receipt=<?= (int)$entry['id'] ?>">View receipt</a></td>
+                    <td><a class="btn btn-outline-secondary btn-sm" href="?receipt=<?= (int)$entry['id'] ?>">View receipt</a><form class="d-inline" method="post" action="archived.php" data-confirm="Archive this history entry?">
+            <?= csrfField() ?>
+            <input type="hidden" name="type" value="relief_distributions">
+            <input type="hidden" name="id" value="<?= (int)$entry['id'] ?>">
+            <button class="btn btn-outline-secondary btn-sm" name="action" value="archive">Archive</button>
+        </form></td>
                 </tr>
         <?php endforeach; ?></tbody>
 </table></div>

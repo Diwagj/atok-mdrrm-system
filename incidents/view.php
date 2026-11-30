@@ -169,7 +169,7 @@ if (isset($_GET['history_pdf'])) {
     requireRole('staff');
 }
 if ($user['role'] === 'staff') {
-    $history = $pdo->prepare('SELECT a.*,t.name,s.full_name FROM response_actions a LEFT JOIN response_teams t ON t.id=a.team_id JOIN accounts s ON s.id=a.staff_id WHERE incident_id=? ORDER BY a.id DESC');
+    $history = $pdo->prepare('SELECT a.*,t.name,s.full_name FROM response_actions a LEFT JOIN response_teams t ON t.id=a.team_id JOIN accounts s ON s.id=a.staff_id WHERE incident_id=? AND a.history_archived_at IS NULL ORDER BY a.id DESC');
     $history->execute([$id]);
     if (isset($_GET['history_pdf'])) {
         require_once __DIR__ . '/../includes/report_pdf.php';
@@ -266,7 +266,12 @@ require __DIR__ . '/../includes/header.php';
         <?php if ($entry['name']): ?> · <?= h($entry['name']) ?><?php endif; ?>
         · <span class="status-badge status-<?= strtolower(h($entry['incident_status'])) ?>"><?= h($entry['incident_status']) ?></span>
         <p><span class="log-time"><?= h($entry['recorded_at']) ?></span> · Recorded by <?= h($entry['full_name']) ?></p>
-        <p><?= h($entry['remarks']) ?></p>
+        <p><?= h($entry['remarks']) ?></p><form class="d-inline" method="post" action="../archived.php" data-confirm="Archive this history entry?">
+            <?= csrfField() ?>
+            <input type="hidden" name="type" value="response_actions">
+            <input type="hidden" name="id" value="<?= (int)$entry['id'] ?>">
+            <button class="btn btn-outline-secondary btn-sm" name="action" value="archive">Archive</button>
+        </form>
     </li>
 <?php endforeach; ?>
 </ul>

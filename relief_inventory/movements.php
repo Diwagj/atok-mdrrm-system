@@ -7,10 +7,11 @@ $user = requireRole('staff');
 $today = $pdo->query('SELECT CURRENT_DATE')->fetchColumn();
 $adding = ($_GET['action'] ?? '') === 'add';
 $correcting = ($_GET['action'] ?? '') === 'correct';
+if ($correcting) { go('relief_inventory/movements.php'); }
 $movementId = filter_input(INPUT_GET, 'id', FILTER_VALIDATE_INT);
 $sourceMovement = null;
 
-if ($correcting || isset($_GET['pdf'])) {
+if (isset($_GET['pdf'])) {
     $query = $pdo->prepare("SELECT m.*,g.name,g.unit,a.full_name AS encoder,
             EXISTS(SELECT 1 FROM stock_movements c WHERE c.corrects_movement_id=m.id) AS corrected,
             EXISTS(SELECT 1 FROM distribution_items i WHERE i.movement_id=m.id) AS distributed
@@ -44,87 +45,7 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
     ]);
     $goodId = filter_var(posted('good'), FILTER_VALIDATE_INT);
 
-    if ($correcting) {
-        $reason = trim(posted('reason'));
-        if (!$movementId || $reason === '' || mb_strlen($reason) > 200) {
-            $error = 'Enter a correction reason of up to 200 characters.';
-        } else {
-            try {
-                $pdo->beginTransaction();
-                $query = $pdo->prepare('SELECT m.*,g.balance FROM stock_movements m
-                    JOIN relief_goods g ON g.id=m.good_id WHERE m.id=? FOR UPDATE');
-                $query->execute([$movementId]);
-                $source = $query->fetch();
-
-                if (!$source) {
-                    throw new DomainException('Movement not found.');
-                }
-                $query = $pdo->prepare(
-                    'SELECT id FROM stock_movements WHERE corrects_movement_id=? FOR UPDATE'
-                );
-                $query->execute([$movementId]);
-
-                if ($query->fetchColumn()) {
-                    throw new DomainException(
-                        'This movement already has a correction. Correct the later movement instead.'
-                    );
-                }
-                $query = $pdo->prepare('SELECT movement_id FROM distribution_items WHERE movement_id=?');
-                $query->execute([$movementId]);
-
-                if ($query->fetchColumn()) {
-                    throw new DomainException(
-                        'Distribution-linked stock-out movements cannot be corrected here. Keep the receipt unchanged and record a separate documented stock adjustment if needed.'
-                    );
-                }
-                $query = $pdo->prepare('SELECT balance FROM relief_goods WHERE archived_at IS NULL AND id=? FOR UPDATE');
-                $query->execute([$source['good_id']]);
-                $balance = $query->fetchColumn();
-                if ($balance === false) { throw new DomainException('Restore this good before correcting its stock.'); }
-                $balance = (int)$balance;
-                $reverseDirection = $source['direction'] === 'Stock-in' ? 'Stock-out' : 'Stock-in';
-
-                if ($reverseDirection === 'Stock-out' && (int) $source['quantity'] > $balance) {
-                    throw new DomainException(
-                        'The current balance is too low to reverse this stock-in. Record a documented adjustment after reviewing the ledger.'
-                    );
-                }
-                $newBalance =
-                    $reverseDirection === 'Stock-in'
-                        ? $balance + (int) $source['quantity']
-                        : $balance - (int) $source['quantity'];
-
-                if ($newBalance > 1000000000) {
-                    throw new DomainException('The correction would exceed the supported inventory limit.');
-                }
-                $query = $pdo->prepare('UPDATE relief_goods SET balance=? WHERE id=?');
-                $query->execute([$newBalance, $source['good_id']]);
-                $query = $pdo->prepare('INSERT INTO stock_movements(good_id,direction,quantity,movement_date,reason,recorded_by,corrects_movement_id)
-                    VALUES(?,?,?,?,?,?,?)');
-                $query->execute([
-                    $source['good_id'],
-                    $reverseDirection,
-                    $source['quantity'],
-                    $today,
-                    'Correction of movement #' . $movementId . ': ' . $reason,
-                    $user['id'],
-                    $movementId
-                ]);
-                $pdo->commit();
-                $_SESSION['inventory_notice'] =
-                    'Correction recorded as a new movement. Available stock: ' . $newBalance . '.';
-                go('relief_inventory/movements.php');
-            } catch (DomainException | PDOException $exception) {
-                if ($pdo->inTransaction()) {
-                    $pdo->rollBack();
-                }
-                $error =
-                    $exception instanceof DomainException
-                        ? $exception->getMessage()
-                        : 'Could not record this correction. No movement was changed.';
-            }
-        }
-    } elseif (!$quantity || !$goodId || !in_array($direction, ['Stock-in', 'Stock-out'], true)) {
+    if (!$quantity || !$goodId || !in_array($direction, ['Stock-in', 'Stock-out'], true)) {
         $error = 'Choose a good, movement type and positive whole quantity.';
     } elseif (!validDate($date) || $date < '1000-01-01' || $date > $today) {
         $error = 'Enter a valid movement date on or before today.';
@@ -175,7 +96,7 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
 $search = is_string($_GET['q'] ?? null) ? trim($_GET['q']) : '';
 $term = searchPattern($search);
 $from = " FROM stock_movements m JOIN relief_goods g ON g.id=m.good_id JOIN accounts a ON a.id=m.recorded_by
-    WHERE g.name LIKE ? ESCAPE '!' OR m.reason LIKE ? ESCAPE '!' OR a.full_name LIKE ? ESCAPE '!' OR m.direction LIKE ? ESCAPE '!'";
+    WHERE m.history_archived_at IS NULL AND (g.name LIKE ? ESCAPE '!' OR m.reason LIKE ? ESCAPE '!' OR a.full_name LIKE ? ESCAPE '!' OR m.direction LIKE ? ESCAPE '!')";
 $args = [$term,$term,$term,$term];
 if (isset($_GET['history_pdf'])) {
     require_once __DIR__ . '/../includes/report_pdf.php';
@@ -191,23 +112,7 @@ require __DIR__ . '/../includes/header.php';
 <a class="btn btn-outline-secondary" href="index.php">Return to municipal inventory</a>
 <?php if ($error): ?><p role="alert"><?= h($error) ?></p><?php endif; ?>
 <?php if (isset($_SESSION['inventory_notice'])): ?><p role="status"><?= h($_SESSION['inventory_notice']) ?></p><?php unset($_SESSION['inventory_notice']); endif; ?>
-    <?php if ($correcting): ?>
-        <section class="form-panel w-100 my-3">
-            <h2 class="h4">Correct movement #<?= (int)$sourceMovement['id'] ?></h2>
-            <p><?= h($sourceMovement['movement_date'].' · '.$sourceMovement['name'].' · '.$sourceMovement['direction'].' · '.$sourceMovement['quantity'].' '.$sourceMovement['unit']) ?></p>
-            <p>The original remains unchanged. This creates one full, opposite movement. Corrections of distribution-linked stock-outs are not allowed.</p>
-            <?php if ($sourceMovement['corrected']): ?><p role="status">This movement already has a correction.</p>
-            <?php elseif ($sourceMovement['distributed']): ?><p role="status">This movement is linked to a distribution receipt and cannot be reversed here.</p>
-            <?php else: ?>
-                <form method="post" action="?action=correct&amp;id=<?= (int)$movementId ?>" class="workflow-form">
-                    <?= csrfField() ?>
-                    <label class="d-block mb-3">Reason for correction<input class="form-control" name="reason" maxlength="200" required value="<?= h(posted('reason')) ?>"></label>
-                    <button class="btn btn-primary">Record compensating movement</button>
-                    <a class="btn btn-outline-secondary" href="movements.php">Cancel</a>
-                </form>
-            <?php endif; ?>
-        </section>
-    <?php elseif ($adding): ?>
+    <?php if ($adding): ?>
         <form method="post" action="?action=add" class="w-100 my-3 form-panel workflow-form">
             <?= csrfField() ?>
             <label class="d-block mb-2">Good and unit<select class="form-select" name="good" required>
@@ -253,7 +158,12 @@ $query->execute($args);
                             <td><?= h($row['movement_date']) ?></td><td><?= h($row['name']) ?></td>
                             <td><?= h($row['direction']) ?></td><td><?= h($row['quantity'].' '.$row['unit']) ?></td>
                             <td><?= h($row['reason']) ?></td><td><?= h($row['full_name']) ?></td>
-                            <td><?php if ($row['corrected']): ?>Corrected<?php elseif ($row['distributed']): ?>Receipt-linked<?php else: ?><a class="btn btn-outline-secondary" href="?action=correct&amp;id=<?= (int)$row['id'] ?>">Correct</a><?php endif; ?></td>
+                            <td><form class="d-inline" method="post" action="../archived.php" data-confirm="Archive this history entry?">
+            <?= csrfField() ?>
+            <input type="hidden" name="type" value="stock_movements">
+            <input type="hidden" name="id" value="<?= (int)$row['id'] ?>">
+            <button class="btn btn-outline-secondary btn-sm" name="action" value="archive">Archive</button>
+        </form></td>
                         </tr>
                     <?php endforeach; ?>
                 </tbody>

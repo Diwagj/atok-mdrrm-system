@@ -4,7 +4,8 @@ $user = requireRole('staff');
 
 // Table names are chosen only from this list. The record ID is always bound.
 $types = ['response_teams'=>'Response teams', 'evacuation_centers'=>'Evacuation centers',
-    'relief_goods'=>'Relief goods'];
+    'relief_goods'=>'Relief goods', 'stock_movements'=>'Stock movements', 'relief_distributions'=>'Distributions',
+    'evacuation_stays'=>'Completed stays', 'response_actions'=>'Response actions'];
 $type = $_GET['type'] ?? null;
 if (!is_string($type)) {
     $type = is_string($_POST['type'] ?? null) ? $_POST['type'] : 'response_teams';
@@ -13,21 +14,36 @@ if (!isset($types[$type])) {
     http_response_code(400);
     exit('Choose a listed record type.');
 }
+$historyLabels = [
+    'stock_movements' => "CONCAT(movement_date,' · ',direction,' · ',quantity,' · ',(SELECT name FROM relief_goods WHERE id=good_id))",
+    'relief_distributions' => "CONCAT(distributed_at,' · ',receiver)",
+    'evacuation_stays' => "CONCAT(arrived_at,' · ',(SELECT name FROM evacuation_centers WHERE id=center_id))",
+    'response_actions' => "CONCAT(recorded_at,' · Incident ',incident_id,' · ',action_taken)"
+];
+$isHistory = isset($historyLabels[$type]);
+$column = $isHistory ? 'history_archived_at' : 'archived_at';
+$name = $isHistory ? $historyLabels[$type] : 'name';
 $active = ($_GET['view'] ?? '') === 'active';
-$filter = $active ? 'archived_at IS NULL' : 'archived_at IS NOT NULL';
+$filter = $active ? "$column IS NULL" : "$column IS NOT NULL";
 $error = '';
 if ($_SERVER['REQUEST_METHOD'] === 'POST') {
     $id = filter_input(INPUT_POST, 'id', FILTER_VALIDATE_INT);
     $action = posted('action');
     try {
         $pdo->beginTransaction();
-        $query = $pdo->prepare("SELECT * FROM $type WHERE id=? FOR UPDATE");
+        $query = $pdo->prepare("SELECT *, $name AS display_name FROM $type WHERE id=? FOR UPDATE");
         $query->execute([$id]);
         $record = $query->fetch();
         if (!$record) {
             throw new DomainException('Record no longer exists.');
         }
-        if ($action === 'archive' && !$record['archived_at']) {
+        if ($isHistory && $action === 'delete') {
+            throw new DomainException('Operational history can be restored but cannot be permanently deleted.');
+        }
+        if ($type === 'evacuation_stays' && !$record['left_at']) {
+            throw new DomainException('Check out the evacuee before archiving this stay.');
+        }
+        if ($action === 'archive' && !$record[$column]) {
             if ($type === 'relief_goods' && (int)$record['balance'] !== 0) {
                 throw new DomainException('Goods with remaining stock cannot be archived.');
             }
@@ -53,10 +69,10 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
                     throw new DomainException('This team still has an open incident.');
                 }
             }
-            $sql = "UPDATE $type SET archived_at=NOW() WHERE id=?";
-        } elseif ($action === 'restore' && $record['archived_at']) {
-            $sql = "UPDATE $type SET archived_at=NULL WHERE id=?";
-        } elseif ($action === 'delete' && $record['archived_at'] && posted('confirm') === 'yes') {
+            $sql = "UPDATE $type SET $column=NOW() WHERE id=?";
+        } elseif ($action === 'restore' && $record[$column]) {
+            $sql = "UPDATE $type SET $column=NULL WHERE id=?";
+        } elseif ($action === 'delete' && $record[$column] && posted('confirm') === 'yes') {
             // Foreign keys protect historical assignments, stays, receipt lines and movements.
             if ($type === 'relief_goods' && (int)$record['balance'] !== 0) {
                 throw new DomainException('Goods with remaining stock cannot be deleted.');
@@ -68,7 +84,7 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
         $query = $pdo->prepare($sql);
         $query->execute([$id]);
         $pdo->commit();
-        $_SESSION['archive_notice'] = $record['name'] . ' — ' . ['archive'=>'archived','restore'=>'restored','delete'=>'permanently deleted'][$action] . '.';
+        $_SESSION['archive_notice'] = $record['display_name'] . ' — ' . ['archive'=>'archived','restore'=>'restored','delete'=>'permanently deleted'][$action] . '.';
         go('archived.php?' . http_build_query(['type'=>$type,'view'=>$active ? 'active' : 'archived','q'=>posted('q')]));
     } catch (DomainException | PDOException $exception) {
         if ($pdo->inTransaction()) {
@@ -79,7 +95,7 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
     }
 }
 $search = is_string($_GET['q'] ?? null) ? trim($_GET['q']) : '';
-$where = " FROM $type WHERE $filter AND name LIKE ? ESCAPE '!'";
+$where = " FROM $type WHERE $filter AND $name LIKE ? ESCAPE '!'";
 $args = [searchPattern($search)];
 $query = $pdo->prepare('SELECT COUNT(*)' . $where);
 $query->execute($args);
@@ -88,10 +104,10 @@ if ($showAll) {
     $page = 1;
     $offset = 0;
     $pages = 1;
-    $query = $pdo->prepare('SELECT id,name' . $where . ' ORDER BY name,id');
+    $query = $pdo->prepare("SELECT id,$name AS name" . $where . ' ORDER BY name,id');
 } else {
     [$page,$offset,$pages] = pageWindow((int)$query->fetchColumn(), (int)filter_input(INPUT_GET,'page',FILTER_VALIDATE_INT));
-    $query = $pdo->prepare('SELECT id,name' . $where . " ORDER BY name,id LIMIT 10 OFFSET $offset");
+    $query = $pdo->prepare("SELECT id,$name AS name" . $where . " ORDER BY name,id LIMIT 10 OFFSET $offset");
 }
 $query->execute($args);
 $records = $query->fetchAll();
@@ -120,8 +136,8 @@ require __DIR__ . '/includes/header.php';
             <input type="hidden" name="q" value="<?= h($search) ?>">
             <?php if ($active): ?><button class="btn btn-outline-primary" name="action" value="archive">Archive</button>
             <?php else: ?><button class="btn btn-outline-primary" name="action" value="restore" formnovalidate>Restore</button>
-                <input type="hidden" name="confirm" value="yes">
-                <button class="btn btn-outline-danger" name="action" value="delete" data-confirm="Permanently delete this unused record? This cannot be undone.">Permanently delete</button>
+                <?php if (!$isHistory): ?><input type="hidden" name="confirm" value="yes">
+                <button class="btn btn-outline-danger" name="action" value="delete" data-confirm="Permanently delete this unused record? This cannot be undone.">Permanently delete</button><?php endif; ?>
             <?php endif; ?>
         </form>
     </section>

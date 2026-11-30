@@ -78,7 +78,7 @@ From the staff dashboard open Evacuation centers, add a center and select Manage
 
 ## Municipal relief inventory
 
-Open Relief inventory from the staff dashboard. When adding a good, enter its opening quantity; a positive opening balance is recorded as a stock-in movement in the same transaction. Use Record or find a stock movement for later deliveries and issues. Movements are immutable: use Correct to append a full compensating movement with a reason. The original remains in the ledger, and distribution-linked stock-outs cannot be reversed through inventory because they are part of a receipt. The encoder comes from the signed-in staff account. Zero stock displays Out of stock; a positive balance at or below the minimum displays Low stock.
+Open Relief inventory from the staff dashboard. When adding a good, enter its opening quantity; a positive opening balance is recorded as a stock-in movement in the same transaction. Use Record or find a stock movement for later deliveries and issues. For a balance adjustment, edit the good and record the quantity and reason. Archive hides a movement from the working log and its list PDF. The original remains in the ledger, and distribution-linked stock-outs cannot be reversed through inventory because they are part of a receipt. The encoder comes from the signed-in staff account. Zero stock displays Out of stock; a positive balance at or below the minimum displays Low stock.
 
 ## Page organization
 
@@ -101,3 +101,5 @@ The staff dashboard has Overview and Disaster Reports tabs. Overview links the c
 Account deactivation is confirmed and preserves the account and its references. Announcements are withdrawn rather than deleted. Marking an enrolled household member inactive also deactivates the linked sign-in account while retaining household, evacuation-stay and distribution history; reactivating a member does not restore account access. Incident and summary PDFs use black-and-white office styling with blank signature fields; they do not imply approval or invent signatories.
 
 The shared picker supports written-only locations and optional pin selection. The bundled approximate outline comes from the previous project's Atok extract (license in assets/data). Confirm it with the municipality before operational use. Current location requires localhost or HTTPS and browser permission. Map tiles use an external service. Address lookup is opt-in: coordinates are sent to Photon only after the user selects “Suggest address from selected pin”; a written address works without lookup. The community map includes located verified/responding/resolved incidents, open centers and active distribution points. Household pins are staff-only.
+
+For existing installations, apply `database/archive-history-entries.sql` once. Staff may restore archived movements, receipts, response actions and completed stays under Archived records. Archiving does not change operational totals.

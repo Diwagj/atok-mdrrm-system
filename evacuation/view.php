@@ -202,7 +202,7 @@ if (isset($_GET['stay_pdf'])) {
 }
 if (isset($_GET['history_pdf']) && in_array($tab, ['current','history'], true)) {
     require_once __DIR__ . '/../includes/report_pdf.php';
-    $where = $tab === 'current' ? 's.left_at IS NULL' : 's.left_at IS NOT NULL';
+    $where = $tab === 'current' ? 's.left_at IS NULL' : 's.left_at IS NOT NULL AND s.history_archived_at IS NULL';
     $query = $pdo->prepare("SELECT COALESCE(m.full_name,w.name),s.arrived_at,COALESCE(CAST(s.left_at AS CHAR),'Currently staying') FROM evacuation_stays s
         LEFT JOIN household_members m ON m.id=s.member_id LEFT JOIN evacuation_walkins w ON w.id=s.walkin_id
         WHERE s.center_id=? AND $where ORDER BY s.id DESC");
@@ -329,7 +329,7 @@ require __DIR__ . '/../includes/header.php';
     </table></div>
 <?php endif; ?>
 <?php else:
-    $where = $tab === 'current' ? 's.left_at IS NULL' : 's.left_at IS NOT NULL';
+    $where = $tab === 'current' ? 's.left_at IS NULL' : 's.left_at IS NOT NULL AND s.history_archived_at IS NULL';
     $query = $pdo->prepare("SELECT COUNT(*) FROM evacuation_stays s WHERE s.center_id=? AND $where");
     $query->execute([$id]);
     [$page, $offset, $pages] = pageWindow(
@@ -358,7 +358,12 @@ require __DIR__ . '/../includes/header.php';
                                     <input type="hidden" name="stay" value="<?= (int)$stay['id'] ?>">
                                     <button class="btn btn-outline-secondary btn-sm" name="action" value="checkout">Check out</button>
                                 </form>
-                    <?php else: ?><span class="status-badge status-completed">Completed</span><?php endif; ?></td>
+                    <?php else: ?><span class="status-badge status-completed">Completed</span><form class="d-inline" method="post" action="../archived.php" data-confirm="Archive this history entry?">
+            <?= csrfField() ?>
+            <input type="hidden" name="type" value="evacuation_stays">
+            <input type="hidden" name="id" value="<?= (int)$stay['id'] ?>">
+            <button class="btn btn-outline-secondary btn-sm" name="action" value="archive">Archive</button>
+        </form><?php endif; ?></td>
                     </tr>
             <?php endforeach; ?></tbody>
     </table></div>
