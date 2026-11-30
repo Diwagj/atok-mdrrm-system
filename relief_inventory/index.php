@@ -37,7 +37,7 @@ function pluralGood($name)
     return $name.'s';
 }
 
-$units = ['bag','bar','bottle','box','can','carton','dozen','g','kg','kit','liter','ml','pack','pair','piece','roll','sachet','set','sheet','tablet'];
+$units = ['bag','bottle','box','can','carton','dozen','kit','liter','pack','pair','piece','roll','sachet','set','tablet'];
 function catalogUnit($value, $units)
 {
     $key = goodName($value);
@@ -47,15 +47,14 @@ function catalogUnit($value, $units)
     return $key;
 }
 $oldUnit = $editing ? $good['unit'] : '';
-if ($editing && !in_array(catalogUnit($oldUnit,$units), $units, true)) {
-    $units[] = $oldUnit;
-}
 $error = '';
 
 if ($_SERVER['REQUEST_METHOD'] === 'POST') {
     $good['name'] = trim(posted('name'));
-    $good['unit'] = catalogUnit(posted('unit'), $units);
-    if ($editing && $good['unit'] === catalogUnit($oldUnit,$units)) $good['unit'] = $oldUnit;
+    $unitIsOther = posted('unit') === 'other';
+    $customUnit = $unitIsOther ? goodName(posted('unit_other')) : '';
+    $good['unit'] = $unitIsOther ? $customUnit : catalogUnit(posted('unit'), $units);
+    if ($editing && !$unitIsOther && $good['unit'] === catalogUnit($oldUnit, $units)) $good['unit'] = $oldUnit;
     $good['minimum_stock'] = trim(posted('minimum_stock'));
     $minimum = filter_var($good['minimum_stock'], FILTER_VALIDATE_INT, [
         'options' => ['min_range' => 0, 'max_range' => 1000000000]
@@ -70,12 +69,13 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
     if (
         $good['name'] === '' ||
         mb_strlen($good['name']) > 100 ||
-        (!in_array($good['unit'],$units,true) && (!$editing || $good['unit'] !== $oldUnit)) ||
+        ($unitIsOther && ($customUnit === '' || $customUnit === 'other' || mb_strlen($customUnit) > 40)) ||
+        (!$unitIsOther && !in_array($good['unit'], $units, true) && (!$editing || $good['unit'] !== $oldUnit)) ||
         mb_strlen($good['unit']) > 40 ||
         $minimum === false ||
         $opening === false
     ) {
-        $error = 'Enter a name and unit, plus whole-number stock quantities from 0 to 1,000,000,000.';
+        $error = 'Enter a name and unit (type the unit when choosing Other), plus whole-number stock quantities from 0 to 1,000,000,000.';
     } else {
         try {
             $pdo->beginTransaction();
@@ -216,10 +216,26 @@ require __DIR__ . '/../includes/header.php';
     <form method="post" class="w-100 form-panel workflow-form">
         <?= csrfField() ?>
         <label class="d-block mb-2">Good name<input class="form-control" name="name" required maxlength="100" value="<?= h($good['name']) ?>"></label>
-        <label class="d-block mb-2">Unit<select class="form-select" name="unit" required>
+        <label class="d-block mb-2">Unit<select class="form-select" name="unit" required id="unit-select">
             <option value="">Choose a unit</option>
-            <?php foreach ($units as $unit): ?><option value="<?= h($unit) ?>" <?= catalogUnit($good['unit'],$units) === catalogUnit($unit,$units) ? 'selected' : '' ?>><?= h($unit) ?></option><?php endforeach; ?>
+            <?php
+            $selectedCustom = $good['unit'] !== '' && !in_array(catalogUnit($good['unit'], $units), $units, true);
+            foreach ($units as $unit): ?><option value="<?= h($unit) ?>" <?= !$selectedCustom && catalogUnit($good['unit'],$units) === catalogUnit($unit,$units) ? 'selected' : '' ?>><?= h($unit) ?></option><?php endforeach; ?>
+            <option value="other" <?= $selectedCustom ? 'selected' : '' ?>>Other</option>
         </select></label>
+        <label class="d-block mb-3 <?= $selectedCustom ? '' : 'd-none' ?>" id="unit-other-label">Specify the unit<input class="form-control" name="unit_other" maxlength="40" value="<?= h($selectedCustom ? $good['unit'] : posted('unit_other')) ?>"></label>
+        <script>
+            const unitSelect = document.querySelector('#unit-select');
+            const unitOtherLabel = document.querySelector('#unit-other-label');
+            const unitOtherInput = unitOtherLabel.querySelector('input');
+            function syncUnitOther() {
+                const other = unitSelect.value === 'other';
+                unitOtherLabel.classList.toggle('d-none', !other);
+                unitOtherInput.required = other;
+            }
+            unitSelect.addEventListener('change', syncUnitOther);
+            syncUnitOther();
+        </script>
         <label class="d-block mb-3">Minimum stock<input class="form-control" type="number" min="0" max="1000000000" name="minimum_stock" required value="<?= h($good['minimum_stock']) ?>"></label>
         <?php if ($editing): ?>
             <fieldset><legend>Stock adjustment (optional)</legend>
