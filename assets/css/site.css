@@ -740,20 +740,6 @@ main [role='alert'] {
     background: #e8f3f1;
 }
 
-.summary-period-list {
-    padding: 0;
-    list-style: none;
-}
-
-.summary-period-list li {
-    padding: 0.65rem 0;
-    border-bottom: 1px solid #e8eef0;
-}
-
-.summary-period-list li:last-child {
-    border-bottom: 0;
-}
-
 .summary-intro {
     max-width: 70ch;
     color: #526873;

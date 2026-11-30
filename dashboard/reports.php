@@ -337,10 +337,16 @@ require __DIR__ . '/../includes/header.php';
 ?>
     <details class="summary-section" id="goods" <?= $expanded ? 'open' : '' ?>>
         <summary>Goods distributed during selected period</summary>
-        <p>Grouped by good and unit, using the barangay recorded at issue. Older distributions with an unconfirmed barangay appear only under All barangays.</p>
+        <p>Totals grouped by good and unit, using the barangay recorded at issue. Distributions with an unconfirmed barangay appear only under All barangays.</p>
         <?php if ($unconfirmed): ?><p>Municipal distributions with unconfirmed barangay in this period: <?= $unconfirmed ?>.</p><?php endif; ?>
-        <?php if (!$goods): ?><p class="empty-state">No goods distributed in this period.</p><?php endif; ?>
-        <?php if ($goods): ?><ul class="summary-period-list"><?php foreach (array_slice($goods, $offset, 5) as $row): ?><li><?= h($row['name']) ?> · <?= (int)$row['issued'] ?> <?= h(pluralize($row['unit'], (int)$row['issued'])) ?></li><?php endforeach; ?></ul><?php endif; ?>
+        <?php if (!$goods): ?><p class="empty-state">No goods distributed in this period.</p><?php else: ?>
+            <div class="table-responsive"><table class="table record-list-table summary-table">
+                    <thead><tr><th>Relief good</th><th class="summary-count">Quantity issued</th></tr></thead>
+                    <tbody><?php foreach (array_slice($goods, $offset, 5) as $row): ?>
+                            <tr><td><?= h($row['name']) ?></td><td class="summary-count"><strong><?= (int)$row['issued'] ?></strong> <?= h(pluralize($row['unit'], (int)$row['issued'])) ?></td></tr>
+                    <?php endforeach; ?></tbody>
+            </table></div>
+        <?php endif; ?>
         <?php require __DIR__ . '/report-pagination.php'; ?>
     </details>
 <?php endif; ?>
