@@ -36,7 +36,8 @@ $total = (int) $query->fetchColumn();
 $limitClause = $printAll ? '' : " LIMIT 10 OFFSET $offset";
 $query = $pdo->prepare(
     'SELECT h.id,h.barangay,h.address,rep.full_name,
-    (SELECT COUNT(*) FROM household_members m WHERE m.household_id=h.id AND m.active=1) AS people' .
+    (SELECT COUNT(*) FROM household_members m WHERE m.household_id=h.id AND m.active=1) AS people,
+    (SELECT COUNT(*) FROM household_members m WHERE m.household_id=h.id AND m.archived_at IS NULL) AS members_total' .
         $from .
         $where .
         " ORDER BY h.barangay,h.address,h.id" . $limitClause
@@ -68,12 +69,12 @@ require __DIR__ . '/../includes/header.php';
     <?php $archiveType = 'households'; require __DIR__ . '/../includes/archive_selection.php'; ?>
 <div class="table-responsive">
         <table class="table household-table">
-            <thead><tr><th>Select</th><th>Representative</th><th>Barangay</th><th>Address / landmark</th><th>Active members</th><th>Record</th></tr></thead>
+            <thead><tr><th>Select</th><th>Representative</th><th>Barangay</th><th>Address / landmark</th><th class="summary-count">Active members</th><th class="summary-count">Total members</th><th>Record</th></tr></thead>
             <tbody>
                 <?php foreach ($query as $row): ?>
                     <tr>
                         <td><input type="checkbox" form="record-selection" name="ids[]" aria-label="Select record <?= (int)$row['id'] ?>" value="<?= (int)$row['id'] ?>"></td><td><?= h($row['full_name'] ?? 'Representative not selected') ?></td>
-                        <td><?= h($row['barangay']) ?></td><td><?= h($row['address']) ?></td><td><?= (int)$row['people'] ?></td>
+                        <td><?= h($row['barangay']) ?></td><td><?= h($row['address']) ?></td><td class="summary-count"><?= (int)$row['people'] ?></td><td class="summary-count"><?= (int)$row['members_total'] ?></td>
                         <td><a class="btn btn-outline-secondary" href="view.php?id=<?= (int)$row['id'] ?>">View</a></td>
                     </tr>
                 <?php endforeach; ?>

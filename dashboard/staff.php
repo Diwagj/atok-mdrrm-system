@@ -42,14 +42,19 @@ $query = $pdo->prepare(
 );
 $query->execute($args);
 $affected = $query->fetchColumn();
-$attention = (int) $pdo
-    ->query('SELECT COUNT(*) FROM relief_goods WHERE archived_at IS NULL AND balance<=minimum_stock')
-    ->fetchColumn();
-$query = $pdo->query("SELECT id,name,unit,balance,minimum_stock FROM relief_goods
-    WHERE archived_at IS NULL AND balance<=minimum_stock
-    ORDER BY (balance=0) DESC,name,unit
-    LIMIT 5");
-$goodsNeedingAttention = $query->fetchAll(PDO::FETCH_ASSOC);
+// Distribution activity for the last seven days, inclusive of today.
+$distributionFrom = date('Y-m-d', strtotime('-6 days'));
+$distributionThrough = date('Y-m-d');
+$query = $pdo->prepare("SELECT COUNT(*) AS receipts,COUNT(DISTINCT d.household_id) AS households
+    FROM relief_distributions d
+    WHERE d.distributed_at >= ? AND d.distributed_at < ? + INTERVAL 1 DAY AND (?='' OR d.barangay_at_issue=?)");
+$query->execute([$distributionFrom, $distributionThrough, $area, $area]);
+$recentDistribution = $query->fetch();
+$query = $pdo->prepare("SELECT COALESCE(SUM(i.quantity),0) FROM distribution_items i
+    JOIN relief_distributions d ON d.id=i.distribution_id
+    WHERE d.distributed_at >= ? AND d.distributed_at < ? + INTERVAL 1 DAY AND (?='' OR d.barangay_at_issue=?)");
+$query->execute([$distributionFrom, $distributionThrough, $area, $area]);
+$recentUnits = (int) $query->fetchColumn();
 ?>
 <form method="get" class="dashboard-filter filter-panel">
     <label>Barangay
@@ -119,32 +124,18 @@ $goodsNeedingAttention = $query->fetchAll(PDO::FETCH_ASSOC);
     </section>
 
 </div>
-<section class="dashboard-card mt-3" aria-labelledby="municipal-goods">
-    <h2 class="h4" id="municipal-goods">Municipal goods needing attention</h2>
-    <p><?= $attention ?> goods at or below minimum stock · All barangays</p>
-    <?php if (!$goodsNeedingAttention): ?>
-        <p class="empty-state">No municipal goods are currently at or below minimum stock.</p>
-    <?php else: ?>
-        <?php foreach ($goodsNeedingAttention as $good): ?>
-            <div class="dashboard-row">
-                <p>
-                    <strong><?= h($good['name']) ?></strong>
-                    <span class="text-secondary">· <?= (int)$good['balance'] ?> <?= h($good['unit']) ?> available</span>
-                </p>
-                <?php if ((int)$good['balance'] === 0): ?>
-                    <span class="status-badge status-out">Out of stock</span>
-                <?php else: ?>
-                    <span class="status-badge status-low">Low stock · minimum <?= (int)$good['minimum_stock'] ?></span>
-                <?php endif; ?>
-            </div>
-        <?php endforeach; ?>
-        <?php if ($attention > count($goodsNeedingAttention)): ?>
-            <p class="mt-2">Showing <?= count($goodsNeedingAttention) ?> of <?= $attention ?> goods needing attention.</p>
-        <?php endif; ?>
-    <?php endif; ?>
-    <a href="../relief_inventory/index.php?attention=1">View goods needing attention</a>
+<section class="dashboard-card mt-3" aria-labelledby="distribution-activity">
+    <h2 class="h4" id="distribution-activity">Relief distribution activity</h2>
+    <p>
+        <strong><?= (int)$recentDistribution['receipts'] ?></strong> receipt<?= (int)$recentDistribution['receipts'] === 1 ? '' : 's' ?> ·
+        <strong><?= (int)$recentDistribution['households'] ?></strong> household<?= (int)$recentDistribution['households'] === 1 ? '' : 's' ?> reached ·
+        <strong><?= $recentUnits ?></strong> units of goods issued
+        <span class="text-secondary">· last 7 days · <?= h($area ?: 'All barangays') ?></span>
+    </p>
+    <?php if (!(int)$recentDistribution['receipts']): ?><p class="empty-state">No goods were distributed in the last seven days for this selection.</p><?php endif; ?>
+    <a href="../relief_distribution.php#history">View distribution history</a>
     <span class="mx-1">·</span>
-    <a href="../relief_inventory/index.php">View all municipal goods</a>
+    <a href="reports.php">Open disaster reports</a>
 </section>
 <?php
 require __DIR__ . '/../includes/weather.php';

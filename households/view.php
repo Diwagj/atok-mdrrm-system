@@ -66,7 +66,7 @@ require __DIR__ . '/../includes/header.php';
 </section>
 <section class="household-members" aria-labelledby="household-members-heading">
     <div class="household-members-heading">
-        <div><h2 id="household-members-heading">Household members</h2><p><?= $count ?> active member<?= $count === 1 ? '' : 's' ?></p></div>
+        <div><h2 id="household-members-heading">Household members</h2><p><?= $count ?> active member<?= $count === 1 ? '' : 's' ?> · <?= count($members) ?> total in the household</p></div>
         <a class="btn btn-primary" href="member.php?id=<?= $id ?>">Add member</a>
     </div>
     <?php $archiveType = 'household_members'; require __DIR__ . '/../includes/archive_selection.php'; ?>
