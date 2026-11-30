@@ -75,7 +75,9 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
             $query = $pdo->prepare("SELECT *, $name AS display_name FROM $type WHERE id=? FOR UPDATE");
             $query->execute([$id]);
             $record = $query->fetch();
-            if (!$record) {
+            $removed = $pdo->prepare('SELECT 1 FROM removed_archive_entries WHERE record_type=? AND record_id=?');
+            $removed->execute([$type,$id]);
+            if (!$record || $removed->fetchColumn()) {
                 throw new DomainException('Record no longer exists.');
             }
             if ($type === 'households' && $action === 'archive') {
@@ -101,17 +103,13 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
                     }
                     if ($accountId) {
                         $pdo->prepare('DELETE FROM resident_enrollments WHERE member_id=?')->execute([$id]);
-                        $pdo->prepare("DELETE FROM accounts WHERE id=? AND role='resident'")->execute([$accountId]);
+                        try {
+                            $pdo->prepare("DELETE FROM accounts WHERE id=? AND role='resident'")->execute([$accountId]);
+                        } catch (PDOException $exception) {
+                            if (($exception->errorInfo[1] ?? 0) != 1451) throw $exception;
+                            $pdo->prepare("UPDATE accounts SET active=0, session_version=session_version+1 WHERE id=? AND role='resident'")->execute([$accountId]);
+                        }
                     }
-                }
-            }
-            if (isset($historyLabels[$type]) && $action === 'delete') {
-                $dependencies = [
-                    'stock_movements' => 'This entry supports the stock ledger or a receipt.',
-                    'relief_distributions' => 'This receipt contributes to relief distribution totals.'
-                ];
-                if (isset($dependencies[$type])) {
-                    throw new DomainException($dependencies[$type] . ' Keep it archived.');
                 }
             }
             if ($action === 'archive' && !$record[$column]) {
@@ -143,25 +141,26 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
                 if ($type === 'incidents' && $record['status'] !== 'Resolved') {
                     throw new DomainException('Only resolved reports can be archived.');
                 }
-                if ($type === 'incidents') {
-                    // Archiving removes the report's response history and team links.
-                    $pdo->prepare('DELETE FROM response_actions WHERE incident_id=?')->execute([$id]);
-                    $pdo->prepare('DELETE FROM incident_assignments WHERE incident_id=?')->execute([$id]);
-                }
                 $sql = "UPDATE $type SET $column=NOW() WHERE id=?";
             } elseif ($action === 'restore' && $record[$column]) {
                 $sql = "UPDATE $type SET $column=NULL WHERE id=?";
             } elseif ($action === 'delete' && $record[$column] && posted('confirm') === 'yes') {
-                // Foreign keys protect historical assignments, stays, receipt lines and movements.
-                if ($type === 'relief_goods' && (int)$record['balance'] !== 0) {
-                    throw new DomainException('Goods with remaining stock cannot be deleted.');
+                // Ledger entries preserve the basis of the recorded physical balance.
+                $retain = $type === 'stock_movements' || ($type === 'relief_goods' && (int)$record['balance'] !== 0);
+                if (!$retain) {
+                    try {
+                        $pdo->prepare("DELETE FROM $type WHERE id=?")->execute([$id]);
+                    } catch (PDOException $exception) {
+                        if (($exception->errorInfo[1] ?? 0) != 1451) {
+                            throw $exception;
+                        }
+                        $retain = true;
+                    }
                 }
-                if ($type === 'incidents') {
-                    $pdo->prepare('DELETE FROM incident_images WHERE incident_id=?')->execute([$id]);
-                    $pdo->prepare('DELETE FROM response_actions WHERE incident_id=?')->execute([$id]);
-                    $pdo->prepare('DELETE FROM incident_assignments WHERE incident_id=?')->execute([$id]);
+                if ($retain) {
+                    $pdo->prepare('INSERT INTO removed_archive_entries(record_type,record_id) VALUES(?,?)')->execute([$type,$id]);
                 }
-                $sql = "DELETE FROM $type WHERE id=?";
+                continue;
             } else {
                 throw new DomainException('Check the current record status and confirm any permanent deletion.');
             }
@@ -204,7 +203,7 @@ foreach ($types as $listType => $label) {
     [$column, $name] = $typeMeta($listType);
     $where = "$column IS NOT NULL AND $name LIKE ? ESCAPE '!'";
     $accountField = $listType === 'household_members' ? ',(SELECT account_id FROM resident_enrollments WHERE member_id=household_members.id) AS enrolled' : ", '' AS enrolled";
-    $parts[] = "SELECT id,'$listType' AS record_type,'{$types[$listType]}' AS type_label,$name AS name,$column AS archive_date$accountField FROM $listType WHERE $where";
+    $parts[] = "SELECT id,'$listType' AS record_type,'{$types[$listType]}' AS type_label,$name AS name,$column AS archive_date$accountField FROM $listType WHERE $where AND NOT EXISTS (SELECT 1 FROM removed_archive_entries x WHERE x.record_type='$listType' AND x.record_id=$listType.id)";
     $args[] = searchPattern($search);
 }
 $union = implode(' UNION ALL ', $parts);

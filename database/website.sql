@@ -7,6 +7,12 @@ CREATE DATABASE IF NOT EXISTS atok_mdrrm_rebuild
 
 USE atok_mdrrm_rebuild;
 
+CREATE TABLE IF NOT EXISTS removed_archive_entries (
+    record_type VARCHAR(40) NOT NULL,
+    record_id INT UNSIGNED NOT NULL,
+    PRIMARY KEY (record_type, record_id)
+) ENGINE=InnoDB;
+
 CREATE TABLE accounts (
     id INT UNSIGNED AUTO_INCREMENT PRIMARY KEY,
     full_name VARCHAR(100) NOT NULL,

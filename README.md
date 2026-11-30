@@ -109,3 +109,7 @@ Sign-in takes email and password together. To archive a household member, first 
 Staff can select current rows on the module list and choose **Archive selected**. The page keeps its filters and shows the result. **Archived records** also supports batch archive, restore and confirmed permanent deletion across record types. All changes in a selection succeed or roll back together. Response logs and completed stays stay attached to their incident or center and are never archived or deleted separately; stock movements and distribution receipts remain protected because they support balances or reported totals.
 
 [Step-by-step staff-only website test](TEST-WALKTHROUGH.md)
+
+### Permanent archive removal
+
+Archive from each module. The Archived records page shows only archived entries. After staff confirm permanent deletion, unused records are deleted. Linked records and stock-ledger entries are permanently removed from the archive and cannot be restored, while their historical labels, receipts and physical stock balances are preserved. Existing installations should run `database/remove-archive-entries.sql` once.
