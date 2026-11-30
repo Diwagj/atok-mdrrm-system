@@ -57,31 +57,9 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
         } elseif ($action === 'restore' && $record['archived_at']) {
             $sql = "UPDATE $type SET archived_at=NULL WHERE id=?";
         } elseif ($action === 'delete' && $record['archived_at'] && posted('confirm') === 'yes') {
-            // Deletion needs no active work on the record; its finished history
-            // is removed with it. Foreign keys remain as a safety net.
-            if ($type === 'response_teams') {
-                $query = $pdo->prepare("SELECT id FROM incidents WHERE status NOT IN ('Resolved','Rejected') AND id IN
-                    (SELECT incident_id FROM incident_assignments WHERE team_id=?
-                     UNION SELECT incident_id FROM response_actions WHERE team_id=?) LIMIT 1");
-                $query->execute([$id,$id]);
-                if ($query->fetchColumn()) {
-                    throw new DomainException('This team still has an open incident. Resolve it before deleting.');
-                }
-                $pdo->prepare('DELETE FROM incident_assignments WHERE team_id=?')->execute([$id]);
-                $pdo->prepare('DELETE FROM response_actions WHERE team_id=?')->execute([$id]);
-            } elseif ($type === 'evacuation_centers') {
-                $query = $pdo->prepare('SELECT id FROM evacuation_stays WHERE center_id=? AND left_at IS NULL LIMIT 1');
-                $query->execute([$id]);
-                if ($query->fetchColumn()) {
-                    throw new DomainException('This center still has occupants. Check them out before deleting.');
-                }
-                $pdo->prepare('DELETE FROM evacuation_stays WHERE center_id=?')->execute([$id]);
-            } elseif ($type === 'relief_goods') {
-                if ((int)$record['balance'] !== 0) {
-                    throw new DomainException('Goods with remaining stock cannot be deleted.');
-                }
-                $pdo->prepare('DELETE FROM distribution_items WHERE good_id=?')->execute([$id]);
-                $pdo->prepare('DELETE FROM stock_movements WHERE good_id=?')->execute([$id]);
+            // Foreign keys protect historical assignments, stays, receipt lines and movements.
+            if ($type === 'relief_goods' && (int)$record['balance'] !== 0) {
+                throw new DomainException('Goods with remaining stock cannot be deleted.');
             }
             $sql = "DELETE FROM $type WHERE id=?";
         } else {
@@ -143,7 +121,7 @@ require __DIR__ . '/includes/header.php';
             <?php if ($active): ?><button class="btn btn-outline-primary" name="action" value="archive">Archive</button>
             <?php else: ?><button class="btn btn-outline-primary" name="action" value="restore" formnovalidate>Restore</button>
                 <input type="hidden" name="confirm" value="yes">
-                <button class="btn btn-outline-danger" name="action" value="delete" data-confirm="Permanently delete this record and its finished history? This cannot be undone.">Permanently delete</button>
+                <button class="btn btn-outline-danger" name="action" value="delete" data-confirm="Permanently delete this unused record? This cannot be undone.">Permanently delete</button>
             <?php endif; ?>
         </form>
     </section>

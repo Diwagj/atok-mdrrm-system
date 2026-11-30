@@ -165,6 +165,21 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
     }
 }
 
+if (isset($_GET['history_pdf'])) {
+    requireRole('staff');
+}
+if ($user['role'] === 'staff') {
+    $history = $pdo->prepare('SELECT a.*,t.name,s.full_name FROM response_actions a LEFT JOIN response_teams t ON t.id=a.team_id JOIN accounts s ON s.id=a.staff_id WHERE incident_id=? ORDER BY a.id DESC');
+    $history->execute([$id]);
+    if (isset($_GET['history_pdf'])) {
+        require_once __DIR__ . '/../includes/report_pdf.php';
+        $rows = [];
+        foreach ($history as $entry) {
+            $rows[] = [$entry['recorded_at'],$entry['name'] ?? 'Unassigned',$entry['action_taken'],$entry['incident_status'],$entry['remarks'],$entry['full_name']];
+        }
+        printHistoryList('Response history', $reference, ['Date','Team','Action','Status','Remarks','Staff'], $rows, [25,27,27,22,47,28]);
+    }
+}
 $pageTitle = $reference;
 
 require __DIR__ . '/../includes/header.php';
@@ -242,12 +257,9 @@ require __DIR__ . '/../includes/header.php';
         </form>
     <?php endif; ?>
 <?php endforeach; ?>
-<h2 class="h4">Response history</h2>
+<h2 class="h4">Response history</h2><a class="btn btn-outline-secondary btn-sm" href="?<?= h(http_build_query(['history_pdf'=>1,'id'=>$id])) ?>">Print history PDF</a>
 <ul class="response-history">
         <?php
-        $history = $pdo->prepare('SELECT a.*,t.name,s.full_name FROM response_actions a LEFT JOIN response_teams t ON t.id=a.team_id JOIN accounts s ON s.id=a.staff_id WHERE incident_id=? ORDER BY a.id DESC');
-        $history->execute([$id]);
-
         foreach ($history as $entry): ?>
     <li>
         <strong><?= h($entry['action_taken']) ?></strong>

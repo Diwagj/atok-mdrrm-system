@@ -204,3 +204,13 @@ function startOfficeReport($title)
 
     return $pdf;
 }
+
+function printHistoryList($title, $scope, $headers, $rows, $widths)
+{
+    $pdf = startOfficeReport($title);
+    $pdf->lineText($scope);
+    $pdf->lineText('Matching entries: ' . count($rows));
+    $pdf->table($headers, $rows, $widths);
+    $pdf->Output('I', 'history-list.pdf');
+    exit;
+}

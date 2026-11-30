@@ -172,6 +172,17 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
     }
 }
 
+$search = is_string($_GET['q'] ?? null) ? trim($_GET['q']) : '';
+$term = searchPattern($search);
+$from = " FROM stock_movements m JOIN relief_goods g ON g.id=m.good_id JOIN accounts a ON a.id=m.recorded_by
+    WHERE g.name LIKE ? ESCAPE '!' OR m.reason LIKE ? ESCAPE '!' OR a.full_name LIKE ? ESCAPE '!' OR m.direction LIKE ? ESCAPE '!'";
+$args = [$term,$term,$term,$term];
+if (isset($_GET['history_pdf'])) {
+    require_once __DIR__ . '/../includes/report_pdf.php';
+    $query = $pdo->prepare('SELECT m.movement_date,g.name,m.direction,CONCAT(m.quantity," ",g.unit),m.reason,a.full_name' . $from . ' ORDER BY m.movement_date DESC,m.id DESC');
+    $query->execute($args);
+    printHistoryList('Relief history', 'Search: '.($search ?: 'All movements'), ['Date','Good','Movement','Quantity','Reason','Staff'], $query->fetchAll(PDO::FETCH_NUM), [22,32,23,24,45,30]);
+}
 $pageTitle = 'Relief history';
 
 require __DIR__ . '/../includes/header.php';
@@ -217,13 +228,8 @@ require __DIR__ . '/../includes/header.php';
         </form>
     <?php else: ?>
         <p><a class="btn btn-primary" href="?action=add">Record stock movement</a></p>
-        <h2 id="history">Stock movements</h2>
+        <h2 id="history">Stock movements</h2><a class="btn btn-outline-secondary btn-sm" href="?<?= h(http_build_query(['history_pdf'=>1,'q'=>$search])) ?>">Print history PDF</a>
 <?php
-$search = is_string($_GET['q'] ?? null) ? trim($_GET['q']) : '';
-$term = searchPattern($search);
-$from = " FROM stock_movements m JOIN relief_goods g ON g.id=m.good_id JOIN accounts a ON a.id=m.recorded_by
-    WHERE g.name LIKE ? ESCAPE '!' OR m.reason LIKE ? ESCAPE '!' OR a.full_name LIKE ? ESCAPE '!' OR m.direction LIKE ? ESCAPE '!'";
-$args = [$term,$term,$term,$term];
 $query = $pdo->prepare('SELECT COUNT(*)' . $from);
 $query->execute($args);
 [$page, $offset, $pages] = pageWindow(
@@ -247,7 +253,7 @@ $query->execute($args);
                             <td><?= h($row['movement_date']) ?></td><td><?= h($row['name']) ?></td>
                             <td><?= h($row['direction']) ?></td><td><?= h($row['quantity'].' '.$row['unit']) ?></td>
                             <td><?= h($row['reason']) ?></td><td><?= h($row['full_name']) ?></td>
-                            <td><a class="btn btn-outline-secondary btn-sm" href="?pdf=1&amp;id=<?= (int)$row['id'] ?>">Print PDF</a> <?php if ($row['corrected']): ?>Corrected<?php elseif ($row['distributed']): ?>Receipt-linked<?php else: ?><a class="btn btn-outline-secondary" href="?action=correct&amp;id=<?= (int)$row['id'] ?>">Correct</a><?php endif; ?></td>
+                            <td><?php if ($row['corrected']): ?>Corrected<?php elseif ($row['distributed']): ?>Receipt-linked<?php else: ?><a class="btn btn-outline-secondary" href="?action=correct&amp;id=<?= (int)$row['id'] ?>">Correct</a><?php endif; ?></td>
                         </tr>
                     <?php endforeach; ?>
                 </tbody>

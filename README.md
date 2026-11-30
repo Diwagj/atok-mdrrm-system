@@ -52,7 +52,7 @@ This repository intentionally provides one all-in-one SQL import for a local tes
 
 Every active staff account can open **Registry & admin → Archived records**. Choose a record type and **Current records** to archive a team, center or relief good; centers and teams can also be archived directly from their edit pages with a confirmation prompt. Teams must be inactive and have no unresolved or rejected-linked incidents outstanding; a team with an active incident cannot be set inactive. Centers must be closed and empty and goods must have zero stock. Archived records leave current lists and selectors.
 
-Choose **Archived records** to restore an entry or confirm permanent deletion. A record can be permanently deleted once nothing is active on it — no open incident for a team, no current occupants for a center, no remaining stock for a good; its finished history is removed with it, and distribution receipts keep their text. Staff can open **Relief → Relief distribution**, select a receipt in history and choose **Print receipt PDF**.
+Choose **Archived records** to restore an entry or confirm permanent deletion. Only unused archived records can be permanently deleted. History lists have a staff-only Print history PDF action covering all matching pages. Staff can open **Relief → Relief distribution**, select a receipt in history and choose **Print receipt PDF**.
 
 For an existing database from the preceding version, select the application database and run `database/archive-master-records.sql` once. Fresh installations already include these fields.
 

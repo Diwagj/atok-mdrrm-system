@@ -157,6 +157,30 @@ if (isset($_GET['receipt'])) {
     }
 }
 
+$search = is_string($_GET['q'] ?? null) ? trim($_GET['q']) : '';
+$term = searchPattern($search);
+$area = is_string($_GET['area'] ?? null) ? $_GET['area'] : '';
+$date = is_string($_GET['date'] ?? null) ? $_GET['date'] : '';
+$filter = " WHERE (d.receiver LIKE ? ESCAPE '!' OR h.address LIKE ? ESCAPE '!' OR m.full_name LIKE ? ESCAPE '!' OR CONCAT('ATOK-RD-',d.id)=?)";
+$args = [$term,$term,$term,$search];
+if ($area !== '') {
+    $filter .= ' AND d.barangay_at_issue=?';
+    $args[] = $area;
+}
+if ($date !== '') {
+    $filter .= ' AND DATE(d.distributed_at)=?';
+    $args[] = validDate($date) ? $date : null;
+}
+if (isset($_GET['history_pdf'])) {
+    require_once __DIR__ . '/includes/report_pdf.php';
+    $query = $pdo->prepare($historySql . $filter . ' ORDER BY d.id DESC');
+    $query->execute($args);
+    $rows = [];
+    foreach ($query as $row) {
+        $rows[] = ['ATOK-RD-'.$row['id'], $row['distributed_at'], ($row['representative'] ?? 'Representative not selected').' · '.$row['address'], $row['barangay_at_issue'] ?? 'Unconfirmed', $row['receiver']];
+    }
+    printHistoryList('Distribution history', 'Search: '.($search ?: 'All').' | Barangay: '.($area ?: 'All').' | Date: '.($date ?: 'All'), ['Receipt','Issued','Household','Barangay','Receiver'], $rows, [24,32,57,27,36]);
+}
 $pageTitle = 'Relief distribution';
 
 require __DIR__ . '/includes/header.php';
@@ -274,22 +298,8 @@ require __DIR__ . '/includes/header.php';
 <p class="d-flex flex-wrap gap-2">
     <a class="btn btn-primary" href="?action=distribute">Distribute to household</a>
 </p>
-<h2 id="history" class="h4 mt-4">Distribution history</h2>
+<h2 id="history" class="h4 mt-4">Distribution history</h2><a class="btn btn-outline-secondary btn-sm" href="?<?= h(http_build_query(['history_pdf'=>1,'q'=>$search,'area'=>$area,'date'=>$date])) ?>">Print history PDF</a>
     <?php
-    $search = is_string($_GET['q'] ?? null) ? trim($_GET['q']) : '';
-    $term = searchPattern($search);
-    $area = is_string($_GET['area'] ?? null) ? $_GET['area'] : '';
-    $date = is_string($_GET['date'] ?? null) ? $_GET['date'] : '';
-    $filter = " WHERE (d.receiver LIKE ? ESCAPE '!' OR h.address LIKE ? ESCAPE '!' OR m.full_name LIKE ? ESCAPE '!' OR CONCAT('ATOK-RD-',d.id)=?)";
-    $args = [$term,$term,$term,$search];
-    if ($area !== '') {
-        $filter .= ' AND d.barangay_at_issue=?';
-        $args[] = $area;
-    }
-    if ($date !== '') {
-        $filter .= ' AND DATE(d.distributed_at)=?';
-        $args[] = validDate($date) ? $date : null;
-    }
     $query = $pdo->prepare('SELECT COUNT(*) FROM (' . $historySql . $filter . ') matches_found');
     $query->execute($args);
     $total = (int)$query->fetchColumn();
