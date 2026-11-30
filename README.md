@@ -50,9 +50,9 @@ This repository intentionally provides one all-in-one SQL import for a local tes
 
 ## Staff archive and relief receipts
 
-Every active staff account can open **Registry & admin → Archived records**. Choose a record type and **Current records** to archive a team, center, relief good or relief point. Teams qualify once all linked incidents are resolved or rejected. Centers must be empty and goods must have zero stock. Archived records leave current lists and selectors. Past stays, responses, movements and receipts remain available.
+Every active staff account can open **Registry & admin → Archived records**. Choose a record type and **Current records** to archive a team, center, relief good or relief point; centers and teams can also be archived directly from their edit pages with a confirmation prompt. Teams must be inactive and have no unresolved or rejected-linked incidents outstanding; a team with an active incident cannot be set inactive. Centers must be closed and empty and goods must have zero stock. Archived records leave current lists and selectors. Past stays, responses, movements and receipts remain available.
 
-Choose **Archived records** to restore an entry or confirm permanent deletion. Only unused entries can be permanently deleted. Staff can open **Relief → Relief distribution**, select a receipt in history and choose **Print receipt PDF**.
+Choose **Archived records** to restore an entry or confirm permanent deletion. A record can be permanently deleted once nothing is active on it — no open incident for a team, no current occupants for a center, no remaining stock for a good; its finished history is removed with it, and distribution receipts keep their text but lose a deleted point reference. Staff can open **Relief → Relief distribution**, select a receipt in history and choose **Print receipt PDF**.
 
 For an existing database from the preceding version, select the application database and run `database/archive-master-records.sql` once. Fresh installations already include these fields.
 
@@ -70,11 +70,11 @@ The optional image is validated using PHP fileinfo and image metadata. One JPEG,
 
 ## Emergency response
 
-Staff open Response teams on the dashboard to register a team, then review a pending incident on its detail page. Verify and assign dispatches the selected team immediately. Progress, cancellation, resumption and completion appear in dated staff history. Residents see the overall status when they refresh. Previously assigned teams can be deactivated after outstanding work ends; their history prevents permanent deletion.
+Staff open Response teams on the dashboard to register a team, then review a pending incident on its detail page. Verify and assign dispatches the selected team immediately. Progress, cancellation, resumption and completion appear in dated staff history. Residents see the overall status when they refresh. Previously assigned teams can be deactivated after outstanding work ends; a team linked to an incident that is not yet resolved or rejected must stay available, and only an inactive team can be archived.
 
 ## Evacuation management
 
-From the staff dashboard open Evacuation centers, add a center and select Manage stays. Household arrivals are saved as one transaction; checkout ends an individual stay. Search returning walk-ins by name before registering a new person. New walk-ins may have an optional location pin selected on the map; it is retained on the staff-only walk-in record and is not published on the community map. Occupancy is the number of stays without a checkout time. Closed centers accept no arrivals. History protects previously used centers from deletion.
+From the staff dashboard open Evacuation centers, add a center and select Manage stays. Household arrivals are saved as one transaction; checkout ends an individual stay. Search returning walk-ins by name before registering a new person. New walk-ins may have an optional location pin selected on the map; it is retained on the staff-only walk-in record and is not published on the community map. Occupancy is the number of stays without a checkout time. Closed centers accept no arrivals. A center with no current occupants can be permanently deleted from Archived records, removing its past stays.
 
 ## Municipal relief inventory
 

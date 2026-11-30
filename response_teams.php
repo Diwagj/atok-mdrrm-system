@@ -52,12 +52,14 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
             if ($editing) {
                 if (!$team['active']) {
                     $query = $pdo->prepare(
-                        "SELECT COUNT(*) FROM incident_assignments WHERE team_id=? AND status='Assigned'"
+                        "SELECT COUNT(*) FROM incidents WHERE status NOT IN ('Resolved','Rejected') AND id IN
+                            (SELECT incident_id FROM incident_assignments WHERE team_id=?
+                             UNION SELECT incident_id FROM response_actions WHERE team_id=?)"
                     );
-                    $query->execute([$id]);
+                    $query->execute([$id,$id]);
 
                     if ($query->fetchColumn() > 0) {
-                        throw new DomainException('Complete or cancel outstanding assignments first.');
+                        throw new DomainException('This team is linked to an incident that is not yet resolved or rejected. It must stay available.');
                     }
                 }
                 $query = $pdo->prepare(
@@ -104,7 +106,15 @@ require __DIR__ . '/includes/header.php';
         <a class="btn btn-outline-secondary" href="response_teams.php">Cancel</a>
     </form>
     <?php if ($editing): ?>
-        <p><a class="btn btn-outline-danger" href="archived.php?view=active&amp;type=response_teams&amp;q=<?= urlencode($team['name']) ?>">Archive team</a></p>
+        <p><form method="post" action="archived.php" class="d-inline" data-confirm="Archive this team? It will no longer appear in current lists."<?= $team['active'] ? ' data-blocked' : '' ?>>
+            <?= csrfField() ?>
+            <input type="hidden" name="type" value="response_teams">
+            <input type="hidden" name="id" value="<?= (int)$team['id'] ?>">
+            <input type="hidden" name="action" value="archive">
+            <input type="hidden" name="q" value="<?= h($team['name']) ?>">
+            <button class="btn btn-outline-danger">Archive team</button>
+        </form></p>
+        <p class="text-danger d-none" id="archive-blocked">This team is still available for dispatch. Set it to inactive before archiving.</p>
     <?php endif; ?>
 <?php else: ?>
 

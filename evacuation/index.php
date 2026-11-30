@@ -196,7 +196,15 @@ require __DIR__ . '/../includes/header.php';
         <a class="btn btn-outline-secondary" href="index.php">Cancel</a>
     </form>
     <?php if ($editing): ?>
-        <p class="mt-3"><a class="btn btn-outline-danger" href="../archived.php?type=evacuation_centers&amp;view=active&amp;q=<?= urlencode($form['name']) ?>">Archive center</a></p>
+        <p class="mt-3"><form method="post" action="../archived.php" class="d-inline" data-confirm="Archive this center? It will no longer appear in current lists."<?= $form['status'] === 'Open' ? ' data-blocked' : '' ?>>
+            <?= csrfField() ?>
+            <input type="hidden" name="type" value="evacuation_centers">
+            <input type="hidden" name="id" value="<?= (int)$form['id'] ?>">
+            <input type="hidden" name="action" value="archive">
+            <input type="hidden" name="q" value="<?= h($form['name']) ?>">
+            <button class="btn btn-outline-danger">Archive center</button>
+        </form></p>
+        <p class="text-danger d-none" id="archive-blocked">This center is still open. Close it and check everyone out before archiving.</p>
     <?php endif; ?>
 <?php endif; ?>
 <?php require __DIR__ . '/../includes/footer.php'; ?>
