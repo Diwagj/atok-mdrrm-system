@@ -99,15 +99,16 @@ $where = " FROM $type WHERE $filter AND $name LIKE ? ESCAPE '!'";
 $args = [searchPattern($search)];
 $query = $pdo->prepare('SELECT COUNT(*)' . $where);
 $query->execute($args);
+$total = (int)$query->fetchColumn();
 $showAll = ($_GET['all'] ?? '') === '1';
 if ($showAll) {
     $page = 1;
     $offset = 0;
     $pages = 1;
-    $query = $pdo->prepare("SELECT id,$name AS name" . $where . ' ORDER BY name,id');
+    $query = $pdo->prepare("SELECT id,$name AS name,$column AS archive_date" . $where . ' ORDER BY name,id');
 } else {
-    [$page,$offset,$pages] = pageWindow((int)$query->fetchColumn(), (int)filter_input(INPUT_GET,'page',FILTER_VALIDATE_INT));
-    $query = $pdo->prepare("SELECT id,$name AS name" . $where . " ORDER BY name,id LIMIT 10 OFFSET $offset");
+    [$page,$offset,$pages] = pageWindow($total, (int)filter_input(INPUT_GET,'page',FILTER_VALIDATE_INT));
+    $query = $pdo->prepare("SELECT id,$name AS name,$column AS archive_date" . $where . " ORDER BY name,id LIMIT 10 OFFSET $offset");
 }
 $query->execute($args);
 $records = $query->fetchAll();
@@ -117,20 +118,34 @@ require __DIR__ . '/includes/header.php';
 <h1>Archived records</h1>
 <?php if ($error): ?><p role="alert"><?= h($error) ?></p><?php endif; ?>
 <?php if (isset($_SESSION['archive_notice'])): ?><p role="status"><?= h($_SESSION['archive_notice']) ?></p><?php unset($_SESSION['archive_notice']); endif; ?>
-<form class="filter-panel mb-3" method="get">
+<nav class="archive-tabs" aria-label="Record status">
+    <?php foreach (['archived'=>'Archived','active'=>'Current'] as $value=>$label): ?>
+        <?php $selected = ($value === 'active') === $active; ?>
+        <a class="btn <?= $selected ? 'btn-primary' : 'btn-outline-secondary' ?>" <?= $selected ? 'aria-current="page"' : '' ?>
+           href="?<?= h(http_build_query(['type'=>$type,'view'=>$value,'q'=>$search])) ?>"><?= $label ?></a>
+    <?php endforeach; ?>
+</nav>
+<form class="filter-panel archive-filter" method="get">
+    <input type="hidden" name="view" value="<?= $active ? 'active' : 'archived' ?>">
     <label>Record type<select class="form-select" name="type">
-        <?php foreach ($types as $key=>$label): ?><option value="<?= $key ?>" <?= $type === $key ? 'selected' : '' ?>><?= h($label) ?></option><?php endforeach; ?>
+        <?php foreach (['Records'=>array_diff_key($types,$historyLabels),'History logs'=>array_intersect_key($types,$historyLabels)] as $group=>$options): ?>
+            <optgroup label="<?= h($group) ?>">
+            <?php foreach ($options as $key=>$label): ?><option value="<?= $key ?>" <?= $type === $key ? 'selected' : '' ?>><?= h($label) ?></option><?php endforeach; ?>
+            </optgroup>
+        <?php endforeach; ?>
     </select></label>
-    <label>Show<select class="form-select" name="view"><option value="archived">Archived records</option><option value="active" <?= $active ? 'selected' : '' ?>>Current records</option></select></label>
-    <label>Search name<input class="form-control" name="q" value="<?= h($search) ?>"></label>
-    <?php if ($showAll): ?><input type="hidden" name="all" value="1"><?php endif; ?>
-    <button class="btn btn-primary">Apply</button>
+    <label>Search records<input class="form-control" name="q" value="<?= h($search) ?>"></label>
+    <button class="btn btn-primary">Apply filters</button>
+    <?php if ($search !== ''): ?><a class="btn btn-outline-secondary" href="?<?= h(http_build_query(['type'=>$type,'view'=>$active?'active':'archived'])) ?>">Clear search</a><?php endif; ?>
 </form>
-<?php if (!$records): ?><p>No matching records.</p><?php endif; ?>
+<h2 class="h4"><?= h($types[$type]) ?> (<?= $total ?>)</h2>
+<?php if (!$records): ?><p class="empty-state"><?= $search !== '' ? 'No matches. Clear the search or choose another record type.' : ($active ? 'No current entries of this type.' : 'No archived entries of this type. Choose Current to find an entry to archive.') ?></p><?php endif; ?>
 <?php foreach ($records as $row): ?>
-    <section class="content-card p-3 mb-2">
-        <strong><?= h($row['name']) ?></strong>
-        <form method="post" class="d-flex flex-wrap gap-2 mt-2"<?= $active ? ' data-confirm="Archive this record? It will move to the archived list."' : '' ?>>
+    <section class="content-card archive-entry">
+        <div><strong><?= h($row['name']) ?></strong>
+            <?php if (!$active): ?><div class="small">Archived <?= h($row['archive_date']) ?></div><?php endif; ?>
+        </div>
+        <form method="post" class="archive-actions"<?= $active ? ' data-confirm="Archive this record? It will move to the archived list."' : '' ?>>
             <?= csrfField() ?>
             <input type="hidden" name="id" value="<?= (int)$row['id'] ?>">
             <input type="hidden" name="q" value="<?= h($search) ?>">
@@ -142,7 +157,8 @@ require __DIR__ . '/includes/header.php';
         </form>
     </section>
 <?php endforeach; ?>
-<p class="mt-3">
+<?php if ($total > 10): ?><nav class="archive-tabs" aria-label="Results pages">
+    <?php if (!$showAll): ?><span>Page <?= $page ?> of <?= $pages ?></span><?php endif; ?>
     <?php if ($showAll): ?>
         <span><?= count($records) ?> record<?= count($records) === 1 ? '' : 's' ?> shown</span>
         <a class="btn btn-outline-secondary" href="?<?= h(http_build_query(['type'=>$type,'view'=>$active?'active':'archived','q'=>$search])) ?>">Show pages</a>
@@ -152,5 +168,5 @@ require __DIR__ . '/includes/header.php';
         <?php endforeach; ?>
         <a class="btn btn-outline-secondary" href="?<?= h(http_build_query(['type'=>$type,'view'=>$active?'active':'archived','q'=>$search,'all'=>'1'])) ?>">Show all</a>
     <?php endif; ?>
-</p>
+</nav><?php endif; ?>
 <?php require __DIR__ . '/includes/footer.php'; ?>
