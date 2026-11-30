@@ -133,7 +133,7 @@ require __DIR__ . '/../includes/header.php';
         </form>
     <?php else: ?>
         <p><a class="btn btn-primary" href="?action=add">Record stock movement</a></p>
-        <h2 id="history">Stock movements</h2><a class="btn btn-outline-secondary btn-sm" href="?<?= h(http_build_query(['history_pdf'=>1,'q'=>$search])) ?>">Print history PDF</a>
+        <h2 id="history">Stock movements</h2><a class="btn btn-outline-secondary btn-sm" target="_blank" rel="noopener" href="?<?= h(http_build_query(['history_pdf'=>1,'q'=>$search])) ?>">Print history PDF</a>
 <?php
 $query = $pdo->prepare('SELECT COUNT(*)' . $from);
 $query->execute($args);
