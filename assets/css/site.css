@@ -1188,7 +1188,7 @@ main [role='alert'] {
 .household-member-list > li {
     display: flex;
     align-items: center;
-    justify-content: space-between;
+    justify-content: flex-start;
     gap: 1rem;
     padding: 0.85rem 1rem;
     border: 1px solid var(--atok-border);
@@ -1199,6 +1199,7 @@ main [role='alert'] {
 .household-member-info {
     display: grid;
     min-width: 0;
+    flex: 1;
     gap: 0.3rem;
 }
 
