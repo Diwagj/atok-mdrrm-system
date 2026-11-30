@@ -12,9 +12,7 @@ function mapIcon(string $name): string
         'road' => '<path d="M7 22 10 2m7 20L14 2M12 5v3m0 4v3m0 4v2M3 8h4m10 0h4M2 16h4m12 0h4"/>',
         'emergency' => '<path d="M12 3 2 21h20L12 3Z"/><path d="M12 9v5m0 3h.01"/>',
         'center' => '<path d="M3 21h18M5 21V5h14v16M9 21v-5h6v5M9 9h2m2 0h2m-6 3h2m2 0h2M10 2h4v3h-4z"/>',
-        'closed-center' => '<path d="M3 21h18M5 21V5h14v16M9 21v-5h6v5M9 9h2m2 0h2m-6 3h2m2 0h2M4 4l16 16"/>',
-        'household' => '<path d="m2 11 10-8 10 8M5 9v12h14V9M9 21v-7h6v7"/>',
-        'person' => '<circle cx="12" cy="7" r="4"/><path d="M4 22v-2a8 8 0 0 1 16 0v2"/>'
+        'household' => '<path d="m2 11 10-8 10 8M5 9v12h14V9M9 21v-7h6v7"/>'
     ];
     $icon = $paths[$name] ?? $paths['emergency'];
     $class = h('map-icon map-icon--' . $name);

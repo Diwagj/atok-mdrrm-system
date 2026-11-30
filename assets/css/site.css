@@ -725,12 +725,7 @@ main [role='alert'] {
 
 .map-icon--fire,
 .map-icon--emergency,
-.map-icon--closed-center {
-    stroke: #8b3528;
-}
-
-.map-icon--flood,
-.map-icon--relief {
+.map-icon--flood {
     stroke: #175b59;
 }
 
@@ -1599,8 +1594,7 @@ select:focus-visible {
     stroke: #8b3528;
 }
 
-.record-marker--flood svg,
-.record-marker--relief svg {
+.record-marker--flood svg {
     stroke: #175b59;
 }
 
