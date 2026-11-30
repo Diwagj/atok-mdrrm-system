@@ -4,6 +4,16 @@
 require __DIR__ . '/../includes/session.php';
 
 $user = requireRole('staff');
+
+// Pluralize count labels and stock units for display.
+function pluralize(string $word, int $count): string
+{
+    if ($count === 1) {
+        return $word;
+    }
+    return preg_match('/(s|x|ch|sh)$/i', $word) ? $word . 'es' : $word . 's';
+}
+
 $area = in_array($_GET['barangay'] ?? '', BARANGAYS, true) ? $_GET['barangay'] : '';
 $export = is_string($_GET['export'] ?? null) ? $_GET['export'] : '';
 $dates = [];
@@ -81,8 +91,8 @@ if (!$error) {
         GROUP BY g.id ORDER BY g.name,g.unit");
     $query->execute([...$goodsArgs, $area, $area]);
     $goods = $query->fetchAll();
-    $query = $pdo->prepare("SELECT COALESCE(p.name,'No point recorded') AS name,d.barangay_at_issue AS barangay,
-            COUNT(*) AS receipts,COUNT(DISTINCT d.household_id) AS households
+    $query = $pdo->prepare("SELECT COALESCE(p.name,'No distribution point recorded') AS name,d.barangay_at_issue AS barangay,
+            COUNT(*) AS receipts,COUNT(DISTINCT d.household_id) AS households,MAX(d.point_id IS NULL) AS unpointed
         FROM relief_distributions d LEFT JOIN relief_points p ON p.id=d.point_id
         WHERE $goodsRange AND (?='' OR d.barangay_at_issue=?)
         GROUP BY p.id,p.name,d.barangay_at_issue ORDER BY p.name,barangay");
@@ -249,7 +259,7 @@ require __DIR__ . '/../includes/header.php';
         <div><span class="summary-metric-value"><?= $affectedTotal ?></span><span class="summary-metric-label">Affected households</span><span class="summary-metric-note">Current registry</span></div>
         <div><span class="summary-metric-value"><?= $stayingTotal ?></span><span class="summary-metric-label">People staying in centers</span><span class="summary-metric-note">Current occupancy</span></div>
         <div><span class="summary-metric-value"><?= $incidentTotal ?></span><span class="summary-metric-label">Incident reports</span><span class="summary-metric-note">Selected period</span></div>
-        <div><span class="summary-metric-value"><?= (int)$distributionSummary['receipts'] ?></span><span class="summary-metric-label">Relief distribution receipts</span><span class="summary-metric-note"><?= (int)$distributionSummary['households'] ?> unique households · selected period</span></div>
+        <div><span class="summary-metric-value"><?= (int)$distributionSummary['receipts'] ?></span><span class="summary-metric-label">Relief distribution receipts</span><span class="summary-metric-note"><?= (int)$distributionSummary['households'] ?> unique <?= pluralize('household', (int)$distributionSummary['households']) ?> · selected period</span></div>
     </section>
 <?php
     $section = 'centers';
@@ -311,7 +321,10 @@ require __DIR__ . '/../includes/header.php';
 ?>
     <details class="summary-section" id="distributionPoints" <?= $expanded ? 'open' : '' ?>>
         <summary>Distribution activity by location</summary>
-        <p class="results-summary">During the selected period: <?= (int)$distributionSummary['receipts'] ?> receipts · <?= (int)$distributionSummary['households'] ?> unique households.</p>
+        <p class="results-summary">During the selected period: <?= (int)$distributionSummary['receipts'] ?> <?= pluralize('receipt', (int)$distributionSummary['receipts']) ?> · <?= (int)$distributionSummary['households'] ?> unique <?= pluralize('household', (int)$distributionSummary['households']) ?>.</p>
+        <?php if ((int) array_sum(array_column($distributionPoints, 'unpointed')) > 0): ?>
+            <p>Receipts listed under "No distribution point recorded" were issued without selecting a distribution point. Record the point on the receipt to group them correctly.</p>
+        <?php endif; ?>
         <?php if (!$distributionPoints): ?><p class="empty-state">No distribution receipts for this selection.</p><?php else: ?>
             <div class="table-responsive"><table class="table record-list-table summary-table">
                     <thead><tr><th>Distribution point</th><th>Barangay at issue</th><th class="summary-count">Receipts</th><th class="summary-count">Households</th></tr></thead>
@@ -332,7 +345,7 @@ require __DIR__ . '/../includes/header.php';
         <p>Grouped by good and unit, using the barangay recorded at issue. Older distributions with an unconfirmed barangay appear only under All barangays.</p>
         <?php if ($unconfirmed): ?><p>Municipal distributions with unconfirmed barangay in this period: <?= $unconfirmed ?>.</p><?php endif; ?>
         <?php if (!$goods): ?><p class="empty-state">No goods distributed in this period.</p><?php endif; ?>
-        <?php if ($goods): ?><ul class="summary-period-list"><?php foreach (array_slice($goods, $offset, 5) as $row): ?><li><?= h($row['name']) ?> · <?= (int)$row['issued'] ?> <?= h($row['unit']) ?></li><?php endforeach; ?></ul><?php endif; ?>
+        <?php if ($goods): ?><ul class="summary-period-list"><?php foreach (array_slice($goods, $offset, 5) as $row): ?><li><?= h($row['name']) ?> · <?= (int)$row['issued'] ?> <?= h(pluralize($row['unit'], (int)$row['issued'])) ?></li><?php endforeach; ?></ul><?php endif; ?>
         <?php require __DIR__ . '/report-pagination.php'; ?>
     </details>
 <?php endif; ?>
