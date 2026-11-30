@@ -3,7 +3,7 @@ require __DIR__ . '/includes/session.php';
 $user = requireRole('staff');
 
 // Table names are chosen only from this list. The record ID is always bound.
-$types = ['response_teams'=>'Response teams', 'evacuation_centers'=>'Evacuation centers',
+$types = ['household_members'=>'Household members', 'response_teams'=>'Response teams', 'evacuation_centers'=>'Evacuation centers',
     'relief_goods'=>'Relief goods', 'stock_movements'=>'Stock movements', 'relief_distributions'=>'Distributions',
     'evacuation_stays'=>'Completed stays', 'response_actions'=>'Response actions'];
 $type = $_GET['type'] ?? null;
@@ -22,7 +22,7 @@ $historyLabels = [
 ];
 $isHistory = isset($historyLabels[$type]);
 $column = $isHistory ? 'history_archived_at' : 'archived_at';
-$name = $isHistory ? $historyLabels[$type] : 'name';
+$name = $isHistory ? $historyLabels[$type] : ($type === 'household_members' ? 'full_name' : 'name');
 $active = ($_GET['view'] ?? '') === 'active';
 $filter = $active ? "$column IS NULL" : "$column IS NOT NULL";
 $error = '';
@@ -36,6 +36,25 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
         $record = $query->fetch();
         if (!$record) {
             throw new DomainException('Record no longer exists.');
+        }
+        if ($type === 'household_members') {
+            $query = $pdo->prepare('SELECT member_id FROM household_representatives WHERE member_id=?');
+            $query->execute([$id]);
+            if ($record['active'] || $query->fetchColumn()) {
+                throw new DomainException('Only inactive members who are not representatives can be archived or removed.');
+            }
+            if ($action === 'delete' && $record['archived_at'] && posted('confirm') === 'yes') {
+                $query = $pdo->prepare('SELECT account_id FROM resident_enrollments WHERE member_id=? FOR UPDATE');
+                $query->execute([$id]);
+                $accountId = $query->fetchColumn();
+                if ((string)$accountId !== posted('confirmed_account')) {
+                    throw new DomainException('Refresh and confirm the current enrolled account.');
+                }
+                if ($accountId) {
+                    $pdo->prepare('DELETE FROM resident_enrollments WHERE member_id=?')->execute([$id]);
+                    $pdo->prepare("DELETE FROM accounts WHERE id=? AND role='resident'")->execute([$accountId]);
+                }
+            }
         }
         if ($isHistory && $action === 'delete') {
             throw new DomainException('Operational history can be restored but cannot be permanently deleted.');
@@ -96,19 +115,23 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
 }
 $search = is_string($_GET['q'] ?? null) ? trim($_GET['q']) : '';
 $where = " FROM $type WHERE $filter AND $name LIKE ? ESCAPE '!'";
+if ($active && $type === 'household_members') {
+    $where .= ' AND active=0 AND NOT EXISTS (SELECT 1 FROM household_representatives r WHERE r.member_id=household_members.id)';
+}
 $args = [searchPattern($search)];
 $query = $pdo->prepare('SELECT COUNT(*)' . $where);
 $query->execute($args);
 $total = (int)$query->fetchColumn();
+$accountField = $type === 'household_members' ? ',(SELECT account_id FROM resident_enrollments WHERE member_id=household_members.id) AS enrolled' : '';
 $showAll = ($_GET['all'] ?? '') === '1';
 if ($showAll) {
     $page = 1;
     $offset = 0;
     $pages = 1;
-    $query = $pdo->prepare("SELECT id,$name AS name,$column AS archive_date" . $where . ' ORDER BY name,id');
+    $query = $pdo->prepare("SELECT id,$name AS name,$column AS archive_date$accountField" . $where . ' ORDER BY name,id');
 } else {
     [$page,$offset,$pages] = pageWindow($total, (int)filter_input(INPUT_GET,'page',FILTER_VALIDATE_INT));
-    $query = $pdo->prepare("SELECT id,$name AS name,$column AS archive_date" . $where . " ORDER BY name,id LIMIT 10 OFFSET $offset");
+    $query = $pdo->prepare("SELECT id,$name AS name,$column AS archive_date$accountField" . $where . " ORDER BY name,id LIMIT 10 OFFSET $offset");
 }
 $query->execute($args);
 $records = $query->fetchAll();
@@ -152,7 +175,8 @@ require __DIR__ . '/includes/header.php';
             <?php if ($active): ?><button class="btn btn-outline-primary" name="action" value="archive">Archive</button>
             <?php else: ?><button class="btn btn-outline-primary" name="action" value="restore" formnovalidate>Restore</button>
                 <?php if (!$isHistory): ?><input type="hidden" name="confirm" value="yes">
-                <button class="btn btn-outline-danger" name="action" value="delete" data-confirm="Permanently delete this unused record? This cannot be undone.">Permanently delete</button><?php endif; ?>
+                <?php if (!empty($row['enrolled'])): ?><label><input type="checkbox" required name="confirmed_account" value="<?= (int)$row['enrolled'] ?>"> Also delete this member’s enrolled account</label><?php endif; ?>
+                <button class="btn btn-outline-danger" name="action" value="delete" data-confirm="Permanently delete this record and any confirmed enrolled account? This cannot be undone.">Permanently delete</button><?php endif; ?>
             <?php endif; ?>
         </form>
     </section>

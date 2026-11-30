@@ -9,7 +9,7 @@ $query = $pdo->prepare('SELECT m.*,r.member_id AS representative,e.account_id,a.
     LEFT JOIN household_representatives r ON r.member_id=m.id
     LEFT JOIN resident_enrollments e ON e.member_id=m.id
     LEFT JOIN accounts a ON a.id=e.account_id
-    WHERE m.household_id=? ORDER BY m.active DESC,m.full_name,m.id');
+    WHERE m.archived_at IS NULL AND m.household_id=? ORDER BY m.active DESC,m.full_name,m.id');
 $query->execute([$id]);
 $members = $query->fetchAll();
 $representative = 'Representative not selected';

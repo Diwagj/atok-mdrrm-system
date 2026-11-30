@@ -8,6 +8,7 @@ if ($user || $_SERVER['REQUEST_METHOD'] !== 'POST') {
     go('index.php');
 }
 
+unset($_SESSION['password_email']);
 $email = trim(posted('email'));
 $attemptKey = hash('sha256', strtolower($email) . "\0" . ($_SERVER['REMOTE_ADDR'] ?? 'unknown'));
 $loginError = 'Email or password is incorrect.';
@@ -26,23 +27,28 @@ try {
         $query->execute([$email]);
         $account = $query->fetch();
 
-        if ($account && password_verify(posted('password'), $account['password_hash'])) {
+        if ($account && $account['active'] && posted('step') === 'email') {
+            $_SESSION['password_email'] = $email;
+            go('index.php');
+        }
+        if ($account && $account['active'] && password_verify(posted('password'), $account['password_hash'])) {
             $query = $pdo->prepare('DELETE FROM login_attempts WHERE attempt_key=?');
             $query->execute([$attemptKey]);
 
-            if (!$account['active']) {
+            session_regenerate_id(true);
+            $_SESSION['user_id'] = $account['id'];
+            $_SESSION['version'] = (int) $account['session_version'];
+            $_SESSION['token'] = bin2hex(random_bytes(32));
+            go('index.php');
+        } else {
+            if (!$account) {
+                $loginError = 'This email is not enrolled. Contact MDRRMO staff.';
+            } elseif (!$account['active']) {
                 $loginError = 'This account is inactive. Contact MDRRMO staff for assistance.';
             } else {
-                session_regenerate_id(true);
-                $_SESSION['user_id'] = $account['id'];
-                $_SESSION['version'] = (int) $account['session_version'];
-                $_SESSION['token'] = bin2hex(random_bytes(32));
-                go('index.php');
+                $_SESSION['password_email'] = $email;
+                $loginError = 'Password is incorrect.';
             }
-        } else {
-            $loginError = $account
-                ? 'Password is incorrect.'
-                : 'No account was found with that email address.';
             $query = $pdo->prepare("INSERT INTO login_attempts(attempt_key,failed_attempts,window_started_at,updated_at)
                 VALUES(?,1,CURRENT_TIMESTAMP,CURRENT_TIMESTAMP)
                 ON DUPLICATE KEY UPDATE

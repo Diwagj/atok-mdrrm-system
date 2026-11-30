@@ -41,6 +41,7 @@ CREATE TABLE households (
 ) ENGINE=InnoDB;
 
 CREATE TABLE household_members (
+    archived_at DATETIME NULL,
     id INT UNSIGNED AUTO_INCREMENT PRIMARY KEY,
     household_id INT UNSIGNED NOT NULL,
     full_name VARCHAR(100) NOT NULL,

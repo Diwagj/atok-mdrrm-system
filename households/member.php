@@ -25,7 +25,7 @@ if ($editing) {
     $query = $pdo->prepare('SELECT m.*,r.member_id AS representative,a.id AS account_id,a.email,a.active AS account_active FROM household_members m
         LEFT JOIN household_representatives r ON r.member_id=m.id
         LEFT JOIN resident_enrollments e ON e.member_id=m.id
-        LEFT JOIN accounts a ON a.id=e.account_id AND a.role=\'resident\' WHERE m.household_id=? AND m.id=?');
+        LEFT JOIN accounts a ON a.id=e.account_id AND a.role=\'resident\' WHERE m.archived_at IS NULL AND m.household_id=? AND m.id=?' . ($saving ? ' FOR UPDATE' : ''));
     $query->execute([$id, filter_input(INPUT_GET, 'member', FILTER_VALIDATE_INT)]);
     $member = $query->fetch();
 
@@ -51,33 +51,8 @@ if ($saving) {
             $pdo->commit();
             $_SESSION['notice'] = $query->rowCount() ? 'Representative cleared. The member remains registered.' : 'This member is no longer the representative.';
             go('households/view.php?id=' . $id);
-        } elseif ($member['representative']) {
-            $error = 'Remove the representative assignment before deleting this member.';
-        } elseif (posted('confirm_delete') !== 'yes') {
-            $error = 'Confirm permanent deletion first.';
-        } elseif ($member['account_id'] && posted('confirmed_account') !== (string)$member['account_id']) {
-            $error = 'Review and confirm deletion of the enrolled account first.';
         } else {
-            try {
-                if ($member['account_id']) {
-                    $query = $pdo->prepare('DELETE FROM resident_enrollments WHERE member_id=? AND account_id=?');
-                    $query->execute([$member['id'], $member['account_id']]);
-                    $query = $pdo->prepare("DELETE FROM accounts WHERE id=? AND role='resident'");
-                    $query->execute([$member['account_id']]);
-                    if ($query->rowCount() !== 1) {
-                        throw new PDOException('Resident account could not be removed.');
-                    }
-                }
-                $query = $pdo->prepare('DELETE FROM household_members WHERE household_id=? AND id=?');
-                $query->execute([$id, $member['id']]);
-                $pdo->commit();
-                $_SESSION['notice'] = $member['account_id'] ? 'Member and resident account deleted.' : 'Household member deleted.';
-                go('households/view.php?id=' . $id);
-            } catch (PDOException $exception) {
-                $error = $exception->getCode() === '23000'
-                    ? 'Deletion blocked by linked operational history, such as an incident report or evacuation stay. The member and any enrolled account were kept.'
-                    : 'The member could not be deleted. Please try again.';
-            }
+            $error = 'Archive the inactive member first. Permanent deletion is available under Archived records.';
         }
     } elseif (in_array($accountAction, ['reset_password', 'activate_account'], true)) {
         if (empty($member['account_id']) || !$member['active']) {
@@ -241,12 +216,10 @@ require __DIR__ . '/../includes/header.php';
         <?php if ($member['representative']): ?>
             <p>Removing the assignment keeps this member in the household.</p>
             <button class="btn btn-outline-secondary" name="action" value="clear_representative">Remove representative</button>
-        <?php else: ?>
-            <label class="d-block mb-2"><input type="checkbox" name="confirm_delete" value="yes" required> Permanently delete <?= h($member['full_name']) ?> from this household.<?php if ($member['account_id']): ?> This also permanently deletes their enrolled account (<?= h($member['email']) ?>) and ends sign-in access.<?php endif; ?></label>
-            <?php if ($member['account_id']): ?>
-                <input type="hidden" name="confirmed_account" value="<?= (int)$member['account_id'] ?>">
-            <?php endif; ?>
-            <button class="btn btn-outline-danger" name="action" value="delete_member">Delete member</button>
+        <?php elseif (!$member['active']): ?>
+            <input type="hidden" name="type" value="household_members">
+            <input type="hidden" name="id" value="<?= (int)$member['id'] ?>">
+            <button class="btn btn-outline-secondary" formaction="../archived.php" name="action" value="archive" data-confirm="Archive this inactive member?">Archive member</button>
         <?php endif; ?>
     </form>
 <?php endif; ?>

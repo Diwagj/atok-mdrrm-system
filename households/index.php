@@ -13,7 +13,7 @@ $args = [];
 if ($search !== '') {
     $term = searchPattern($search);
     $conditions[] = "(h.barangay LIKE ? ESCAPE '!' OR h.address LIKE ? ESCAPE '!' OR EXISTS
-        (SELECT 1 FROM household_members m WHERE m.household_id=h.id AND m.full_name LIKE ? ESCAPE '!'))";
+        (SELECT 1 FROM household_members m WHERE m.archived_at IS NULL AND m.household_id=h.id AND m.full_name LIKE ? ESCAPE '!'))";
     $args = [$term, $term, $term];
 }
 $affected = ($_GET['affected'] ?? '') === '1';

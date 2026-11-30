@@ -9,6 +9,12 @@ $email = is_string($_SESSION['login_email'] ?? null) ? $_SESSION['login_email'] 
 $error = is_string($_SESSION['login_error'] ?? null) ? $_SESSION['login_error'] : '';
 unset($_SESSION['login_email'], $_SESSION['login_error']);
 
+$passwordStep = isset($_SESSION['password_email']) && !isset($_GET['change_email']);
+if ($passwordStep) {
+    $email = $_SESSION['password_email'];
+} else {
+    unset($_SESSION['password_email']);
+}
 $pageTitle = 'Sign in';
 
 require __DIR__ . '/includes/header.php';
@@ -23,9 +29,12 @@ require __DIR__ . '/includes/header.php';
             <?php endif; ?>
         <form method="post" action="login.php">
             <?= csrfField() ?>
-            <label class="d-block mb-3">Email<input class="form-control" name="email" type="email" value="<?= h($email) ?>" required autocomplete="username"></label>
+            <label class="d-block mb-3">Email<input class="form-control" name="email" type="email" value="<?= h($email) ?>" <?= $passwordStep ? 'readonly' : '' ?> required autocomplete="username"></label>
+            <?php if ($passwordStep): ?>
             <label class="d-block mb-3">Password<input class="form-control" name="password" type="password" required autocomplete="current-password"></label>
             <button class="btn btn-primary">Sign in</button>
+            <a class="btn btn-outline-secondary" href="?change_email=1">Use another email</a>
+            <?php else: ?><button class="btn btn-primary" name="step" value="email">Continue</button><?php endif; ?>
         </form>
         <p class="mt-3 mb-0">Forgot your password? Contact MDRRMO staff to verify your identity and request a temporary password.</p>
         <div class="privacy-notice mt-3">
