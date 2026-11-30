@@ -267,14 +267,21 @@ require __DIR__ . '/includes/header.php';
     <span id="selected-count" role="status">0 selected</span>
 </form>
 <?php endif; ?>
-<?php foreach ($records as $row): ?>
-    <section class="content-card archive-entry">
-        <div><label><input form="archive-batch" type="checkbox" name="ids[]" data-enrolled="<?= !empty($row['enrolled']) ? 1 : 0 ?>" value="<?= h($row['record_type']) ?>:<?= (int)$row['id'] ?>"> <?= h($row['name']) ?></label>
-            <div class="small"><?= h($row['type_label']) ?><?php if (!$active): ?> · Archived <?= h($row['archive_date']) ?><?php endif; ?></div>
-        </div>
-        <?php if (!empty($row['enrolled'])): ?><input form="archive-batch" type="hidden" name="accounts[<?= h($row['record_type']) ?>:<?= (int)$row['id'] ?>]" value="<?= (int)$row['enrolled'] ?>"><?php endif; ?>
-    </section>
-<?php endforeach; ?>
+<div class="table-responsive">
+<table class="table log-table archive-table">
+    <thead><tr><th class="archive-select">Select</th><th>Record</th><th>Type</th><?php if (!$active): ?><th>Archived</th><?php endif; ?></tr></thead>
+    <tbody>
+    <?php foreach ($records as $row): ?>
+        <tr>
+            <td class="archive-select"><input form="archive-batch" type="checkbox" name="ids[]" aria-label="Select <?= h($row['name']) ?>" data-enrolled="<?= !empty($row['enrolled']) ? 1 : 0 ?>" value="<?= h($row['record_type']) ?>:<?= (int)$row['id'] ?>"></td>
+            <td class="archive-record"><?= h($row['name']) ?><?= !empty($row['enrolled']) ? ' <span class="status-badge status-neutral">Enrolled resident</span>' : '' ?><?php if (!empty($row['enrolled'])): ?><input form="archive-batch" type="hidden" name="accounts[<?= h($row['record_type']) ?>:<?= (int)$row['id'] ?>]" value="<?= (int)$row['enrolled'] ?>"><?php endif; ?></td>
+            <td><span class="status-badge status-neutral"><?= h($row['type_label']) ?></span></td>
+            <?php if (!$active): ?><td class="archive-date"><?= h($row['archive_date']) ?></td><?php endif; ?>
+        </tr>
+    <?php endforeach; ?>
+    </tbody>
+</table>
+</div>
 <?php if ($records): ?>
 <script>
 const boxes = Array.from(document.querySelectorAll('input[form="archive-batch"]'));
