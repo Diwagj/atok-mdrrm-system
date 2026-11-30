@@ -19,6 +19,20 @@ Use this alongside the speaking script. Study your section and the sections imme
 
 **If asked how a session stays authorized:** The session carries the account identity. On a protected request, PHP checks the current account record, including active status, first-login flag and session version. That is why hiding a staff navigation link alone would be insufficient. The dashboard reads operational records again when loaded; it does not rely on the count from the previous presenter’s screen.
 
+### Code to recognize · Member 1
+
+[Open the source at the excerpt](https://github.com/macJil/atok-mdrrm-system/blob/02a62f0a8a2698f0846adda059e690f3be22e0ea/login.php#L21). This is an excerpt from the page.
+
+```php
+    } elseif (!password_verify(posted('password'), $account['password_hash'])) {
+```
+
+Authentication verifies the supplied password against a one-way hash. The exclamation mark reverses the result, so this branch handles a mismatch. Authorization happens later: the shared guard checks the signed-in account’s role before allowing access to staff pages. A correct password alone does not authorize a resident to manage staff.
+
+**Terms in this workflow:** session = identity carried between requests; hash = stored password verifier; role guard = permission check.
+
+**Defense exercise:** If the teacher asks where the five oldest pending reports come from, explain that MySQL filters pending incidents, orders them by reporting time and ID, then limits the preview to five. Changing the limit affects the preview length, not how many pending reports exist.
+
 **Practice proof:** Sign in, follow a dashboard count to its list, then finish the demo by finding the initial account and logging out.
 
 ## 2 · Household registry and resident enrollment
@@ -37,6 +51,20 @@ Use this alongside the speaking script. Study your section and the sections imme
 3. Open enrollment for Mira, enter the practice email and mobile number, confirm identity and residency, and save. Give Member 3 the temporary password privately. Leave Leo without an account.
 
 **Explain the distinction:** Leo can be included in an evacuation stay and receive relief even though he cannot sign in. Membership identifies a person in a household. Enrollment adds credentials for someone who needs website access. If the household is disabled in the distribution selector later, check its registry reason before adding a duplicate.
+
+### Code to recognize · Member 2
+
+[Open the source at the excerpt](https://github.com/macJil/atok-mdrrm-system/blob/02a62f0a8a2698f0846adda059e690f3be22e0ea/households/enroll.php#L38). This is an excerpt from the page.
+
+```php
+                "INSERT INTO accounts(full_name,email,password_hash,phone,role,must_change) VALUES(?,?,?,?,'resident',1)"
+```
+
+Each question mark is filled by PDO with a separate submitted value. The last two values are fixed by this staff enrollment workflow: the new account receives the resident role and must change its password. The enrollment link ties that login to the existing member. Creating a member alone does not run this account insert.
+
+**Terms in this workflow:** primary key = identity of one row; foreign key = link between records; placeholder = bound SQL value.
+
+**Defense exercise:** Point to Mira’s name as representative, her membership in the household, and her login email. Those are three separate facts. Changing the representative updates a relationship; it does not reassign Mira’s login to Leo.
 
 **Practice proof:** Add Mira and Leo, select Mira as representative, then show the saved household before enrolling her.
 
@@ -57,6 +85,20 @@ Use this alongside the speaking script. Study your section and the sections imme
 
 **Where the different location values come from:** GPS comes from the browser after permission; a clicked point comes from the map. The picker is configured to use Photon for a requested reverse address lookup. Staff or residents can correct the written description. The boundary check uses the project’s Atok GeoJSON file. Neither the address provider nor the map creates an incident: PHP saves the form. The report and optional image inserts are wrapped in one transaction.
 
+### Code to recognize · Member 3
+
+[Open the source at the excerpt](https://github.com/macJil/atok-mdrrm-system/blob/02a62f0a8a2698f0846adda059e690f3be22e0ea/incidents/add.php#L85). This is an excerpt from the page.
+
+```php
+                'INSERT INTO incidents(submitted_by,source,contact_name,contact_phone,incident_type,barangay,location,description,latitude,longitude) VALUES(?,?,?,?,?,?,?,?,?,?)'
+```
+
+Read the first four columns aloud. Submitted_by identifies the authenticated encoder, source distinguishes resident, phone or walk-in intake, and contact_name and contact_phone record who staff should contact for this case. For assisted intake, the staff encoder and the caller can be different people. The same insert stores a written location and optional coordinates.
+
+**Terms in this workflow:** snapshot = copy at submission time; MIME type = content format; transaction = related writes saved together.
+
+**Defense exercise:** Explain why a changed callback number is retained on this report. Then open the photo: the image endpoint checks access before supplying image bytes. Uploading the file does not give the resident a public URL to distribute.
+
 **Practice proof:** Save a report, open it using its reference, and distinguish the callback number, owner and current status.
 
 ## 4 · Emergency response
@@ -75,6 +117,25 @@ Use this alongside the speaking script. Study your section and the sections imme
 3. Record “Road inspected; exercise completed” and complete the assignment. Show the resulting action entry, then refresh Mira’s screen again for Resolved.
 
 **Explain three distinct records:** The team catalog identifies who can be dispatched. The assignment records which team is responsible for this incident. The action entry records what staff did and when. Renaming a team or typing a remark is different from completing the assignment. In rehearsal only, try multiple teams: completing one while another remains assigned should keep the incident Responding.
+
+### Code to recognize · Member 4
+
+[Open the source at the excerpt](https://github.com/macJil/atok-mdrrm-system/blob/02a62f0a8a2698f0846adda059e690f3be22e0ea/incidents/view.php#L135). This is an excerpt from the page.
+
+```php
+            if (in_array('Assigned', $statuses, true)) {
+                $status = 'Responding';
+            } elseif (in_array('Cancelled', $statuses, true)) {
+                $status = 'Verified';
+            } else {
+                $status = 'Resolved';
+```
+
+PHP examines the collection of assignment statuses for the incident. The order of the checks matters: if one team is still assigned, the incident stays Responding even when another has completed. When none is assigned and one was cancelled, staff get a Verified incident to reconsider. The completion branch applies within this assignment-update workflow.
+
+**Terms in this workflow:** array = collection of values; in_array = membership check; status transition = change between workflow states.
+
+**Defense exercise:** Give a two-team example: Teams A and B are assigned, A completes, and B is still assigned. Ask what the resident should see before refreshing. The answer is Responding. The progress belongs to the incident as a whole.
 
 **Practice proof:** Read the same incident reference before assignment and after completion. Show both the latest status and its dated explanation.
 
@@ -95,6 +156,20 @@ Use this alongside the speaking script. Study your section and the sections imme
 
 **If asked where capacity comes from:** Five is the staff-entered center limit. Two and then one are counts of stays with no checkout time. Remaining places is the difference. Household size is never a substitute for actual attendance. To practice a failed group request, create a separate one-place training center and attempt two eligible arrivals; verify that neither person was added.
 
+### Code to recognize · Member 5
+
+[Open the source at the excerpt](https://github.com/macJil/atok-mdrrm-system/blob/02a62f0a8a2698f0846adda059e690f3be22e0ea/evacuation/view.php#L26). This is an excerpt from the page.
+
+```php
+        $query = $pdo->prepare('SELECT capacity,status FROM evacuation_centers WHERE archived_at IS NULL AND id=? FOR UPDATE');
+```
+
+The question mark selects the requested center. The archive condition rejects an archived center from this lookup. FOR UPDATE locks the selected database row inside the transaction while the page checks status, counts occupants and records arrivals. Other check-ins for the same center must wait, so they cannot both rely on the same last space.
+
+**Terms in this workflow:** row lock = temporary exclusive protection; active stay = no checkout time; rollback = undo an incomplete transaction.
+
+**Defense exercise:** Suppose two staff see one place available. The first commits a check-in. The second must use the updated count after obtaining the lock. Refreshing a browser display alone would not prevent overbooking.
+
 **Practice proof:** Five places, two arrivals, one checkout. Point to the two stay entries and explain the resulting one staying and four remaining.
 
 ## 6 · Municipal relief inventory
@@ -114,6 +189,20 @@ Use this alongside the speaking script. Study your section and the sections imme
 
 **Separate threshold rehearsal:** Use a spare practice good with opening stock 4 and minimum 3. Issue one: 3 should show low stock. Issue the other three: zero should show out of stock. Try issuing one more and verify that the balance and movement history do not change. This distinguishes a warning that helps staff plan from a validation rule that stops an impossible issue.
 
+### Code to recognize · Member 6
+
+[Open the source at the excerpt](https://github.com/macJil/atok-mdrrm-system/blob/02a62f0a8a2698f0846adda059e690f3be22e0ea/relief_inventory/index.php#L123). This is an excerpt from the page.
+
+```php
+                    $query = $pdo->prepare('INSERT INTO stock_movements(good_id,direction,quantity,movement_date,reason,recorded_by) VALUES(?,?,?,CURRENT_DATE,?,?)');
+```
+
+The movement identifies a good, direction, quantity, date, reason and staff encoder. CURRENT_DATE is supplied by the database. The good ID links the movement to an item; the operator does not retype its label into every movement. Explain the difference between an event (three bottles arrived) and a balance (how many are available now).
+
+**Terms in this workflow:** ledger = chronological movement records; threshold = minimum used for warnings; unit = what one quantity measures.
+
+**Defense exercise:** Choose one history row and identify who recorded it, what changed, and why. If asked whether changing a minimum creates a delivery, answer no: a warning threshold changes how a balance is flagged, not the physical quantity.
+
 **Practice proof:** Add 18 packs and 18 bottles. Locate each opening movement and leave both balances intact for distribution.
 
 ## 7 · Relief distribution and receipts
@@ -132,6 +221,20 @@ Use this alongside the speaking script. Study your section and the sections imme
 3. Go back to inventory and verify both balances are 16. Show how one receipt explains two stock deductions.
 
 **Separate rollback rehearsal:** Starting at 16 each, request one pack and 17 bottles in a single distribution. After the error, reopen inventory and distribution history. Expect 16 and 16 with no new receipt. This is observable evidence of an atomic transaction: the available first line was not issued before the second line failed.
+
+### Code to recognize · Member 7
+
+[Open the source at the excerpt](https://github.com/macJil/atok-mdrrm-system/blob/02a62f0a8a2698f0846adda059e690f3be22e0ea/relief_distribution.php#L89). This is an excerpt from the page.
+
+```php
+        $stock = $pdo->prepare('SELECT name,balance FROM relief_goods WHERE archived_at IS NULL AND id=? FOR UPDATE');
+```
+
+The distribution page locks each selected good and reads its available balance while processing the issue. The receipt header answers who received goods and when. Its child lines answer which goods and how many. The same transaction records stock-out movements and reduces balances. Saving twice manually in inventory would misstate stock.
+
+**Terms in this workflow:** one-to-many = one receipt with several lines; atomic = all changes succeed together; commit = make the transaction final.
+
+**Defense exercise:** Show that one household receipt for two products produces one receipt count and two item lines. In a shortage, check both the balances and the receipt list; observing just an error message is weaker evidence.
 
 **Practice proof:** Issue two of each to Leo. Read the receiver and both lines from the receipt, then confirm 16 of each remain.
 
@@ -159,6 +262,22 @@ Use this alongside the speaking script. Study your section and the sections imme
 
 **Short oral answer:** “PAGASA issues the bulletin. Our PHP server fetches its public pages using cURL, finds the relevant regional text with DOM and XPath, and displays that text with source links. We do not calculate our own forecast.”
 
+### Code to recognize · Member 8
+
+[Open the source at the excerpt](https://github.com/macJil/atok-mdrrm-system/blob/02a62f0a8a2698f0846adda059e690f3be22e0ea/includes/weather.php#L32). This is an excerpt from the page.
+
+```php
+    $html = curl_exec($curl);
+    $status = (int) curl_getinfo($curl, CURLINFO_RESPONSE_CODE);
+    $curlError = curl_error($curl);
+```
+
+cURL performs the outbound HTTPS request from the PHP server. The return value supplies the page HTML, while the HTTP response code indicates whether the server delivered a successful response. A successful download is only step one: DOMXPath must also find the forecast table or rainfall section. A changed source layout can therefore cause an unavailable message even when PAGASA itself is online.
+
+**Terms in this workflow:** HTML = source page markup; DOM = parsed document tree; XPath = path used to select nodes; cache = temporarily reused response.
+
+**Defense exercise:** Contrast three sources on your screen: a notice is authored by staff in MySQL, a map marker comes from eligible local records with coordinates, and a forecast comes from external PAGASA pages. A weather outage should not be described as a database outage.
+
 **Practice proof:** Compare staff draft, resident notices and login page before and after publishing. Identify a marker by type, then name the weather source.
 
 ## 9 · Disaster reports, PDF and archive
@@ -178,4 +297,44 @@ Use this alongside the speaking script. Study your section and the sections imme
 
 **If the teacher changes the dates:** Identify the event clock first. The report code filters incidents on `reported_at`, arrivals on `arrived_at`, and relief issues on `distributed_at`. Current affected-household and occupancy figures answer a present-state question. For a rehearsal check choose a period before the exercise: the exercise arrivals should disappear from period activity, while Mira can still be staying now. Check the database date and barangay before assuming a count is wrong.
 
+### Code to recognize · Member 9
+
+[Open the source at the excerpt](https://github.com/macJil/atok-mdrrm-system/blob/02a62f0a8a2698f0846adda059e690f3be22e0ea/dashboard/reports.php#L71). This is an excerpt from the page.
+
+```php
+    [$arrivalRange, $arrivalArgs] = reportDateRange('arrived_at', $dates);
+```
+
+The date helper supplies a SQL condition and its bound arguments. For arrivals it filters the check-in timestamp. It uses a different event date for incidents and distributions. The PDF receives rows derived from these queries. It does not infer figures by counting visible rows on the screen.
+
+**Terms in this workflow:** aggregation = grouping records into totals; snapshot = current state; renderer = component that lays out the output.
+
+**Defense exercise:** Change the range to a date before the exercise. Compare period arrivals with people staying now, then generate the PDF under those same filters. Be ready to name which underlying timestamp explains each value.
+
 **Practice proof:** Read one affected household, one flooding report, two arrivals, one currently staying and two units of each good issued. Open the PDF with the same filters and explain each figure by naming the presenter who generated it.
+
+### Member 9 deep dive · How a printable PDF is supplied
+
+**Thirty-second spoken answer:** “The Print link requests a report from PHP. The server checks access and reads the selected records from MySQL. Our report page passes those values to a shared office layout built with FPDF. FPDF generates an A4 PDF and sends it to the browser. The viewer can then save the file or send it to a printer. We do not capture the dashboard as an image.”
+
+| Step | What actually happens | What to point out during the demo |
+|---|---|---|
+| 1. Request and permission | A staff summary uses the selected area and dates. An individual incident uses its reference record and the viewer’s access. The incident page builds its staff-only response section conditionally. | Identify the filters or incident first. The print action should represent the same authorized information as that view. |
+| 2. Supply the content | PHP prepares the summary results and builds labeled fields and table rows. The summary covers households, occupancy and arrivals, incident counts, receipts by area and goods distributed. An individual incident instead supplies its location, classification and narrative. | Compare the evacuation row in the PDF with the center screen. On an incident PDF, distinguish “not collected” for injuries or damage from a measured zero. |
+| 3. Load the library | The repository bundles FPDF 1.86, its license and Helvetica font definitions under vendor/fpdf. The shared report file loads fpdf.php with require_once. The classroom installation needs neither a PDF web service nor a Composer download. | If asked who made what: FPDF is the third-party PDF writer. The project supplies the data queries, office layout and report-specific sections. |
+| 4. Lay out pages | OfficeReport extends FPDF. Header and Footer implement the municipal heading and page numbering. The constructor requests portrait A4 in millimeters. The setup applies 17 mm side margins, automatic page breaks and a Philippine generation timestamp. Shared methods draw labeled fields, wrap table text and reserve space for signatures where requested. | Point to three separately generated elements: page heading, dated content and page number. Signature lines are placeholders for people to sign; they do not prove office approval. |
+| 5. Deliver the file | Output with destination I sends the generated document inline with a suggested filename. A compatible browser opens the PDF viewer; browser preferences can also cause a download. Printing paper is a later viewer action. | Show the PDF filename and compare one quantity with the website. No prefilled PDF file is fetched or edited. The office-style template is expressed in PHP. |
+
+**Three actual lines from different points in the PDF workflow:**
+
+```php
+require_once __DIR__ . '/../vendor/fpdf/fpdf.php';
+$pdf = new OfficeReport('P', 'mm', 'A4');
+$pdf->Output('I', 'atok-disaster-summary.pdf');
+```
+
+**Terminology for follow-up questions.** A *class* defines behavior; an *object* is the particular report being built. *Inheritance* lets OfficeReport reuse FPDF’s page and drawing methods. *Overriding* Header and Footer supplies the project’s own repeated layout. Cell draws a single text cell; MultiCell allows text to wrap. A *history-list export* accepts headers, rows, column widths and scope, prints the matching-entry count, then draws a table. It has a different purpose from printing one incident detail.
+
+**Rehearse two teacher questions.** “If a report is edited after I save the PDF, does my downloaded file change?” No. A newly generated document can reflect updated records; the saved file is a snapshot. “Does a printed signature line mean this is the municipality’s official form?” No. The application implements a proposed layout pending office approval.
+
+[Shared PDF layout](https://github.com/macJil/atok-mdrrm-system/blob/main/includes/report_pdf.php) · [Disaster summary data and output](https://github.com/macJil/atok-mdrrm-system/blob/main/dashboard/reports.php) · [Individual incident output](https://github.com/macJil/atok-mdrrm-system/blob/main/incidents/view.php)
