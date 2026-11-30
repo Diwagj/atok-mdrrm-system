@@ -1,63 +1,87 @@
-# Nine-member live demonstration
+# Nine-member live demonstration · 30 minutes
 
-30 minutes including live actions. Q&A follows. Import database/website.sql into a fresh local MySQL database and sign in using the demo staff credentials in README.md. For resident workflows, enroll one of the synthetic household members and sign in with the issued resident account. Use separate browser profiles and keep a signed-out window available.
+Use the website throughout. Each time slot includes typing, saving, checking the result, and handing over the browser. Q&A follows minute 30. One person keeps time. Leave staff signed in in the normal window and use a private window for the resident. Never project the resident’s temporary password. Use fictional names, contact details and a harmless training image under 2 MiB. Before class, rehearse on a separate database. For the assessed run start again with a fresh import, one staff account and no operational records.
 
-## ATOK MDRRM SYSTEM  /  MEMBER 1 · 00:00–00:35 — Atok MDRRM System for Atok
+## What everyone should know
 
-We visited the Municipal Disaster Risk Reduction and Management Office in Atok on 17 November 2026. Today we will follow one household through a fictional incident, evacuation and relief issue. Open separate staff and resident browser sessions before starting.
+Our client is the MDRRM Office at the Municipality of Atok. Our source for the visit and feedback is the team’s interview on November 17, 2026. The office accepted the eight modules, emphasized the dashboard, and requested weather information and printing. The geographic boundary and report format still need final office validation. Do not call a classroom report an approved municipal form.
 
-## ATOK MDRRM SYSTEM  /  MEMBER 1 · 00:35–01:10 — The stakeholder visit
+This is direct-page PHP. A form sends a request to a PHP page, the page checks the session, role and submitted values, and PDO reads or writes MySQL using prepared statements. A redirect after saving brings the user back to a usable page. Bootstrap styles the interface, Leaflet displays map points, and FPDF produces a separate PDF. A staff login represents the administrative and operational functions. A resident login is linked to an enrolled member. Personal records are restricted. Internal IDs keep links stable when names change. A transaction either saves all parts or rolls them back. Archive hides an entry from active use. Permanent deletion removes the original eligible archived row, while history labels allow earlier records to remain readable.
 
-Our team presented all eight course modules. The staff approved the proposed modules, and the team reports that the head also approved the project. The office kept our contact details for further suggestions. Show a classroom-cleared visit photograph here if available.
+Our example crosses modules: one affected household, two members, one flooding report, one team, one center with five places, and one receipt. Forecasts describe a regional area. A pin shows a reported location. Neither establishes that a particular household is safe or unsafe. If asked for a figure, name its unit, time period and barangay filter before giving the number.
 
-## ATOK MDRRM SYSTEM  /  MEMBER 1 · 01:10–02:00 — What staff asked to see
+## 1 · Stakeholder and staff sign-in · 00:00–03:00
 
-The staff emphasized the dashboard and asked for weather information and printable reports. The staff dashboard shows a concise PAGASA forecast summary and links to a dedicated Weather page with the Cordillera forecast area that includes Atok, Benguet, and the Northern Luzon rainfall advisory. Source links are available for the full bulletins.
+**Do:** Introduce the office in 40 seconds. Sign in, open the staff overview and point out the empty pending queue and occupancy. Keep the window open.
 
-## ATOK MDRRM SYSTEM  /  MEMBER 1 · 02:00–04:00 — Read the fictional database records
+**Say:** “Good day. We built the Atok MDRRM System for our WEBSYS1 project. On our visit to the MDRRM Office in Atok, we walked through the eight proposed modules. The staff emphasized the dashboard because that is where they want to see what needs attention. They also asked for weather information and printable reports. We’ll demonstrate those requests by creating the records that feed them. Right now we have one staff account. There are no households, incidents, or evacuees. A zero here tells us what is in this database today. It makes no claim about actual conditions in Atok. Watch what happens to these same numbers as the next eight presenters work.”
 
-Open database/website.sql at the synthetic household and member inserts. Records are fictional and marked TEST ONLY. In config.php show how PDO opens this local test database. The test import supplies a staff account; enroll a synthetic member to create a resident login.
+**Remember:** session, password hash, staff role, dashboard count. **Teacher Q:** Is that a Gmail sign-in? **A:** The email identifies a local account. PHP verifies its password against a stored hash. **Q:** Who can create a resident login? **A:** Staff enroll a registered member after verifying residency.
 
-## ATOK MDRRM SYSTEM  /  MEMBER 2 · 04:00–07:15 — Plain PHP modules and household registration
+## 2 · Household registry and enrollment · 03:00–07:00
 
-Open Households and search for TEST ONLY. Open a synthetic household and enroll one of its members. In households/form.php follow one address from POST to the prepared statement. In households/enroll.php show the member-to-account link and hand over the generated temporary password privately.
+**Do:** Add a Paoay household at “Practice Lane near Sayangan,” mark it Affected, enter fictional emergency contact Mira Ramos and 09000000001, select the appropriate manual assessment, and save. Add active members Mira Ramos and Leo Ramos. Select Mira as representative. Enroll Mira with mira.ramos@example.org and the fictional mobile number. Privately pass her temporary password to Member 3.
 
-## ATOK MDRRM SYSTEM  /  MEMBER 3 · 07:15–10:45 — Submit an incident as a resident
+**Say:** “A household is our common reference for evacuation and relief. I’ll enter the barangay, landmark, emergency contact and registry reason once. I’m marking this household affected for our exercise. Vulnerability is a staff assessment, so I select only what our scenario supports. Here are the two people registered at this address. Selecting Mira as representative gives staff a familiar name to search. The household still has its own internal identity. If the representative changes, the record of where this family stayed can still be found. I’ve verified our fictional resident and issued her account. She can now report directly.”
 
-In the enrolled resident window open Report an incident. Enter a clearly synthetic training report and submit it. In incidents/add.php point to the signed-in account ID saved beside the editable contact details. Read the new reference aloud for the staff presenter.
+**Remember:** primary key, member-to-household relationship, prepared INSERT, enrollment. **Q:** Is the member count typed in? **A:** It comes from member records. **Q:** Can two people share a name? **A:** Yes. Their member identities are separate.
 
-## ATOK MDRRM SYSTEM  /  MEMBER 4 · 10:45–14:00 — Keep response and incident status in step
+## 3 · Resident reporting · 07:00–10:30
 
-Use Incident reports to find that exact reference; an older pending example is already in the queue. Verify and assign the Municipal Field Team with a short dated remark. Refresh the resident view to show Responding. Complete the assignment and refresh again. Show how incidents/view.php checks remaining assignments before setting Resolved.
+**Do:** Sign in as Mira in the private window, set a personal classroom password, open Report an incident, choose Flooding and Paoay, enter the landmark, select a nearby valid pin, describe “Training exercise: water across the road,” and attach the prepared training image. Save, open My reports and read the reference aloud.
 
-## ATOK MDRRM SYSTEM  /  MEMBER 5 · 14:00–17:15 — Count the people who actually arrive
+**Say:** “This is Mira’s first sign-in, so she chooses her own password. Her dashboard leads directly to reporting. Her contact details are already available; a callback number can be corrected for this incident. I’m entering a written landmark so staff have a usable description even if tiles are unavailable. The photo gives staff additional context. After submitting, I receive a reference and see Pending. That tells me the office has a record to review. I’ll give this reference to our staff presenter and keep this window available so we can check the update.”
 
-Open TEST ONLY - Center 01 in Abiang. A synthetic member is already staying there. Select another active test member and check them in. In evacuation/view.php find the capacity check inside the transaction. Attempt a repeat arrival and show that the person is not counted twice.
+**Remember:** POST, ownership, upload MIME validation, protected image access. **Q:** Could another resident open this image using its URL? **A:** The server checks authorized access to the incident. **Q:** What if GPS fails? **A:** Enter the written location and submit without a point.
 
-## ATOK MDRRM SYSTEM  /  MEMBER 6 · 17:15–20:30 — Distribute several goods in one transaction
+## 4 · Verification and response · 10:30–14:00
 
-Open municipal inventory and review the TEST ONLY goods and their opening balances. Use the synthetic Abiang household and distribution point to issue a small quantity of food packs and drinking water. Open the receipt and verify the corresponding balances. In relief_distribution.php show the commit after all lines.
+**Do:** In the staff window create an active “Practice Response Team.” Return to the pending report and verify and assign the team. Refresh Mira’s report. Record completion with a dated action remark, e.g. “Road inspected; exercise completed.” Refresh again.
 
-## ATOK MDRRM SYSTEM  /  MEMBER 7 · 20:30–23:30 — Publish and withdraw a preparedness notice
+**Say:** “The reference connects us to the exact report Mira submitted. Staff can verify only, reject, or verify and assign. Here we have a team available, so I can verify and dispatch in one action. On Mira’s screen the report now reads Responding. I’ll record what the team actually did before completing its assignment. With this single assignment complete, Mira sees Resolved. The pending queue no longer contains this incident. A resolved report remains part of the incident statistics.”
 
-Create a preparedness reminder as a draft. Locate one of the TEST ONLY published notices. Publish the new reminder for residents, then explicitly enable login-page display. Check the signed-out page. Withdraw and refresh. Show the publication and visibility conditions in index.php.
+**Remember:** assignment, action history, derived status, transaction. **Q:** What if two teams are assigned? **A:** An active assignment keeps the incident responding. All must complete for automatic resolution. **Q:** Does cancellation imply success? **A:** No. With no active assignment, a cancelled assignment leaves the incident verified for staff follow-up.
 
-## ATOK MDRRM SYSTEM  /  MEMBER 8 · 23:30–25:20 — Read the dashboard in people and records
+## 5 · Evacuation · 14:00–17:30
 
-Filter the staff dashboard to Paoay. Follow the flooding count into the incident list. Return and compare the assembly hall’s three occupants against its current stays. Show dashboard/staff.php counting stays with no checkout time. Municipal stock still covers all barangays.
+**Do:** Create an open “Practice Hall” in Paoay with a written address and capacity five. Select the Ramos household, check in both members, then check Leo out individually. Read the occupancy before and after.
 
-## ATOK MDRRM SYSTEM  /  MEMBER 8 · 25:20–27:00 — Print the staff disaster summary
+**Say:** “Knowing that a household is affected does not tell us who arrived at a center. Here staff select the people physically present. Both arrive, so two places are occupied and three remain. Leo is now leaving. I check out Leo alone, and Mira remains checked in. That gives us one staying and four places available. We have recorded two arrivals today. Those figures answer different questions, which you’ll see again in the final report.”
 
-Open Disaster Reports on the staff dashboard, select Paoay and use today for both dates. Choose Print PDF to open the report, then choose an earlier period and show how arrivals change while occupancy remains current. In dashboard/reports.php trace the selected totals into the PDF.
+**Remember:** active stay, capacity, row lock, transaction. **Q:** What if both people cannot fit? **A:** The group submission fails as a whole. **Q:** How about an unregistered person? **A:** Staff search returning walk-ins before creating a new walk-in record.
 
-## ATOK MDRRM SYSTEM  /  MEMBER 9 · 27:00–29:20 — Find the same incident on the shared map
+## 6 · Municipal relief inventory · 17:30–20:30
 
-Open the community map in the resident session. Point out a visible verified TEST ONLY incident and open center. In map/index.php show that household rows are requested only for staff. Open the resident’s incident and its print copy. Compare it to the staff download; response remarks appear only in the staff copy.
+**Do:** Add Food pack, unit pack, opening balance 18, minimum 3. Add Water, unit bottle, opening balance 18, minimum 3. Open relief history to show the opening entries.
 
-## ATOK MDRRM SYSTEM  /  MEMBER 9 · 29:20–30:00 — Documentation and handoff
+**Say:** “This is the municipal stockroom. We count packs and bottles separately so staff can issue the right quantity and unit. An opening quantity also creates a movement entry. That means the next staff member can explain how this stock arrived. The minimum is the point where a positive balance needs attention. A zero balance is shown as out of stock. We have eighteen of each available. I’ll hand these two items to distribution without making a separate stock-out.”
 
-Return to the interview requests. Demonstrate the dashboard weather summary, then open the Weather page to show the PAGASA forecast and advisory. The proposed PDF layout, signatories, seals, municipal boundary and permission to use photographs still need office confirmation. The SQL files let another team rehearse privately with the same starting records. We are ready for questions.
+**Remember:** catalog, unit, stock movement, threshold. **Q:** Why avoid Water and Waters? **A:** Duplicate names can split the apparent supply. The form checks common singular and plural variants. **Q:** Are stocks per barangay? **A:** This inventory is municipal.
 
-## Supporting documents
+## 7 · Relief distribution and receipt · 20:30–23:30
 
-Use the team’s 17 November visit record for client inputs, and the supplied sample for the proposed print layout. Bring a permitted photograph separately. For the weather demonstration use PAGASA’s [national weather forecast](https://bagong.pagasa.dost.gov.ph/weather) and [Northern Luzon regional forecast](https://bagong.pagasa.dost.gov.ph/regional-forecast/nlprsd). Demonstrate counts with the fictional records in database/website.sql.
+**Do:** Select the affected Ramos household. Record Leo as actual receiver. Add two food packs and two bottles to one distribution. Save, open its receipt, and verify both inventory balances.
+
+**Say:** “Mira represents the household, but Leo is collecting the goods. Recording his name separately tells us who actually received them. I’ll submit both items together. The receipt shows the receiving household and the quantities issued. Each inventory balance has fallen from eighteen to sixteen. Staff do not have to repeat the deductions on the inventory page. That connection helps avoid double counting.”
+
+**Remember:** distribution header, line items, commit, rollback. **Q:** If only one item has enough stock, is it issued anyway? **A:** The whole distribution fails and neither balance changes. **Q:** Does a newly created Water item inherit earlier issues? **A:** No. The receipt retains its original item identity and historical label.
+
+## 8 · Announcements, map and weather · 23:30–26:30
+
+**Do:** Create “Practice Hall exercise update,” save as draft, then publish. Refresh the resident Announcements page. Open the community map, find the published-eligible flooding point, and show the weather source on the staff dashboard.
+
+**Say:** “Staff also need a way to communicate beyond one reporter. While this notice is a draft the resident cannot read it. Now I publish it and refresh Mira’s page. She can read the update. On the community map we can see our eligible reported location. A resident does not receive the private household layer or the reporter’s contact number. Weather is another source of context. The weather page identifies PAGASA and the regional area covering Atok. If the feed is unavailable, we can follow the official link and continue working in the local modules.”
+
+**Remember:** publication status, role-specific query, Leaflet marker, external forecast. **Q:** Does the map predict flooding? **A:** It displays recorded points. **Q:** Can an outage stop a staff check-in? **A:** The weather feed is separate from local evacuation records.
+
+## 9 · Disaster reports, PDF and close · 26:30–30:00
+
+**Do:** Return to the staff dashboard and Disaster reports. Select today and Paoay. Show one affected household, one flooding report, two arrivals, one currently staying, and two of each relief item issued. Open the summary PDF in a new tab and compare its filters and figures with the screen. Leave the summary on screen for questions.
+
+**Say:** “At the beginning all these records were empty. We can now explain each figure by pointing to an action you saw. One household was registered as affected. Mira submitted one flooding report, and the team resolved it. Two people arrived at the center during the period. One later checked out, which explains why only one is staying now. Leo received two packs and two bottles on one receipt. The period filter describes activity during the selected dates. Current occupancy and current affected-household figures describe the present state. Here is the generated PDF with the selected area and reporting dates. It gives staff a portable copy of the same summary. This completes our demonstration from enrollment to reporting. We welcome your questions.”
+
+**Remember:** COUNT, SUM, GROUP BY, date filter, current snapshot, FPDF. **Q:** Why does changing the start date leave current occupancy unchanged? **A:** Current occupancy counts open stays now; period arrivals count check-ins inside the selected range. **Q:** Is the PDF an approved office form? **A:** It is the project’s proposed format pending office review.
+
+## Rehearsal check
+
+Assign actual names to slots 1–9. Run a stopwatch with real typing; switch presenters at the listed times. If behind, skip optional browsing and preserve the saves, resident refreshes and final reconciliation. If a total differs, check the barangay, dates, status and saved entries before narrating it. Keep a second browser session, the training image and local server ready. End the timed demonstration before taking questions.

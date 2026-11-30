@@ -1,11 +1,11 @@
 -- Local test installation only. Creates the schema and one local practice staff account.
--- Demo staff login: demo.staff@atok.example.org / AtokDemo-Local!2026
+-- Demo staff login: mdrrmo@gmail.com / 12345678
 -- This shared demo account is unsafe for operational use. Never deploy this dataset.
 -- Import once into a fresh MySQL installation; this script does not upgrade existing databases.
-CREATE DATABASE IF NOT EXISTS atok_mdrrm_rebuild
+CREATE DATABASE IF NOT EXISTS atok_mdrrm_classroom
     CHARACTER SET utf8mb4 COLLATE utf8mb4_unicode_ci;
 
-USE atok_mdrrm_rebuild;
+USE atok_mdrrm_classroom;
 
 CREATE TABLE IF NOT EXISTS removed_archive_entries (
     record_type VARCHAR(40) NOT NULL,
@@ -318,6 +318,6 @@ CREATE TABLE announcements (
 ) ENGINE=InnoDB;
 
 INSERT INTO accounts (full_name,email,password_hash,role,must_change)
-SELECT 'TEST ONLY - Demo Staff','demo.staff@atok.example.org',
-       '$2y$12$gT4GT4WS6KWtv2bggjNVde0UZD81JAcWTCQmL2t9yLhZIp1ohFDtG','staff',0
-WHERE NOT EXISTS (SELECT 1 FROM accounts WHERE email='demo.staff@atok.example.org');
+SELECT 'MDRRMO Staff','mdrrmo@gmail.com',
+       '$2y$10$OWgQaexLhj7fhuAedEC3we7Jk5i7sNvkfTErgEJMiuVIc3lUFNK0u','staff',0
+WHERE NOT EXISTS (SELECT 1 FROM accounts WHERE email='mdrrmo@gmail.com');

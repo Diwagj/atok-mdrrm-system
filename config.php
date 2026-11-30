@@ -3,7 +3,7 @@
 
 $host = '127.0.0.1';
 $port = 3306;
-$database = 'atok_mdrrm_rebuild';
+$database = 'atok_mdrrm_classroom';
 $username = 'root';
 $password = '';
 $baseUrl = '/atok-mdrrm-system';
