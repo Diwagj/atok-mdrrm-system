@@ -44,6 +44,16 @@ $query = $pdo->prepare(
 );
 $query->execute($args);
 
+if ($printAll) {
+    require_once __DIR__ . '/../includes/report_pdf.php';
+    $rows = [];
+    foreach ($query as $row) {
+        $rows[] = [$row['full_name'] ?? 'Representative not selected', $row['barangay'], $row['address'], $row['people'], $row['members_total']];
+    }
+    $scope = 'Barangay: '.($area ?: 'All').' | Search: '.($search ?: 'All').' | '.($affected ? 'Affected households' : 'All households');
+    printHistoryList('Household registry', $scope, ['Representative','Barangay','Address / landmark','Active','Total'], $rows, [45,30,73,14,14]);
+}
+
 $pageTitle = 'Household registry';
 
 require __DIR__ . '/../includes/header.php';
@@ -51,8 +61,7 @@ require __DIR__ . '/../includes/header.php';
 <h1>Household registry</h1>
 <p class="household-intro">Search the household records by member, barangay, or address. Open a record to review household details and manage members.</p>
 <p class="household-page-actions"><a class="btn btn-primary" href="form.php">Add household</a>
-<a class="btn btn-outline-secondary" href="?q=<?= urlencode($search) ?>&amp;affected=<?= (int)$affected ?>&amp;barangay=<?= urlencode($area) ?>&amp;print=1">Print list</a></p>
-<?php if ($printAll): ?><p class="household-print-note" role="status">Print view · all <?= $total ?> matching households · use your browser print dialog to save or print this list</p><?php endif; ?>
+<a class="btn btn-outline-secondary" target="_blank" rel="noopener" href="?q=<?= urlencode($search) ?>&amp;affected=<?= (int)$affected ?>&amp;barangay=<?= urlencode($area) ?>&amp;print=1">Print list</a></p>
 <form method="get" class="household-filter filter-panel">
     <input type="hidden" name="affected" value="<?= (int)$affected ?>">
     <input type="hidden" name="barangay" value="<?= h($area) ?>">
@@ -90,7 +99,4 @@ require __DIR__ . '/../includes/header.php';
     <?php if ($page < $pages): ?><a class="btn btn-outline-secondary" href="?q=<?= urlencode($search) ?>&amp;affected=<?= (int)$affected ?>&amp;barangay=<?= urlencode($area) ?>&amp;page=<?= $page+1 ?>">Next</a><?php endif; ?>
     <?php endif; ?>
 </nav>
-<?php if ($printAll): ?>
-<script>window.addEventListener('load', () => window.print());</script>
-<?php endif; ?>
 <?php require __DIR__ . '/../includes/footer.php'; ?>

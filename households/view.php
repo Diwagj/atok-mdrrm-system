@@ -22,6 +22,25 @@ foreach ($members as $member) {
     }
 }
 
+if (isset($_GET['print'])) {
+    require_once __DIR__ . '/../includes/report_pdf.php';
+    $pdf = startOfficeReport('Household information');
+    $pdf->fields(['Representative'=>$representative,'Barangay'=>$household['barangay']]);
+    $pdf->lineText('Address / landmark: '.$household['address']);
+    $pdf->fields(['Emergency contact'=>$household['emergency_name'],'Phone'=>$household['emergency_phone']]);
+    $pdf->fields(['Registry status'=>$household['registry_reason'],'Assistance assessment'=>$household['vulnerability']]);
+    $pdf->lineText('Hazard notes: '.($household['hazard_notes'] ?: 'None recorded'));
+    $pdf->section('Household members');
+    $pdf->lineText($count.' active / '.count($members).' total');
+    $rows = [];
+    foreach ($members as $member) {
+        $rows[] = [$member['full_name'], $member['active'] ? 'Active' : 'Inactive'];
+    }
+    $pdf->table(['Member','Status'], $rows, [116,60]);
+    $pdf->Output('I','household-information.pdf');
+    exit;
+}
+
 $pageTitle = 'Household details';
 
 require __DIR__ . '/../includes/header.php';
@@ -53,7 +72,7 @@ require __DIR__ . '/../includes/header.php';
     <div class="household-profile-actions">
         <a class="btn btn-outline-primary" href="form.php?id=<?= $id ?>">Edit household</a>
         <a class="btn btn-outline-secondary" href="index.php">Return to registry</a>
-        <button class="btn btn-outline-secondary" type="button" onclick="window.print()">Print household info</button>
+        <a class="btn btn-outline-secondary" target="_blank" rel="noopener" href="?id=<?= (int)$id ?>&amp;print=1">Print household info</a>
     </div>
 </section>
 <section class="household-location" aria-labelledby="household-map-heading">
