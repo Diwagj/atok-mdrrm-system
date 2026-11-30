@@ -51,7 +51,7 @@ if (isset($_GET['print']) && !isset($_GET['id']) && !isset($_GET['action'])) {
     $pdf->lineText('Currently staying: ' . $current . ' · Total stays recorded: ' . count($rows));
 
     if ($rows) {
-        $pdf->table(['Arrived', 'Name', 'Registered as', 'Checked out'], $rows, [35, 55, 40, 46]);
+        $pdf->table(['Arrived', 'Name', 'Registered as', 'Checked out'], $rows, [40, 52, 44, 40]);
     } else {
         $pdf->lineText('No stays recorded for this center.');
     }

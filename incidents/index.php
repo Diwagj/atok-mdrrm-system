@@ -48,6 +48,25 @@ if ($filters['date'] !== '') {
     $args[] = $filters['date'] . ' 23:59:59';
 }
 $where = $conditions ? ' WHERE ' . implode(' AND ', $conditions) : '';
+if (isset($_GET['list_pdf'])) {
+    if ($filterError) {
+        http_response_code(400);
+        exit($filterError);
+    }
+    require_once __DIR__ . '/../includes/report_pdf.php';
+    $query = $pdo->prepare('SELECT id,reported_at,incident_type,status,barangay FROM incidents'.$where.' ORDER BY reported_at DESC,id DESC');
+    $query->execute($args);
+    $rows = [];
+    foreach ($query as $row) {
+        $reference = 'ATOK-IR-'.substr($row['reported_at'],0,4).'-'.str_pad($row['id'],4,'0',STR_PAD_LEFT);
+        $rows[] = [$reference,$row['reported_at'],$row['incident_type'],$row['barangay'] ?? 'Awaiting confirmation',$row['status']];
+    }
+    $scope = [];
+    foreach ($filters as $key=>$value) {
+        if ($value !== '') $scope[] = ucfirst($key).': '.$value;
+    }
+    printHistoryList($staff ? 'Current incident reports' : 'My incident reports', implode(' | ',$scope) ?: 'All current reports', ['Reference','Reported','Type','Barangay','Status'], $rows,[36,37,36,39,28]);
+}
 $query = $pdo->prepare('SELECT COUNT(*) FROM incidents' . $where);
 $query->execute($args);
 $total = (int) $query->fetchColumn();
@@ -66,6 +85,7 @@ require __DIR__ . '/../includes/header.php';
 <h1><?= $pageTitle ?></h1>
 <?php if ($filterError): ?><p role="alert"><?= h($filterError) ?></p><?php endif; ?>
 <a class="btn btn-primary mb-3" href="add.php"><?= $staff ? 'Record an incident' : 'Report an incident' ?></a>
+<a class="btn btn-outline-secondary mb-3" target="_blank" rel="noopener" href="?<?= h(http_build_query($filters + ['list_pdf'=>1])) ?>">Print current reports list</a>
 <form method="get" class="row g-2 mb-3 filter-panel">
     <?php if (!$staff): ?>
         <label class="col-md-4">Search my reports

@@ -75,7 +75,7 @@ if ($nationalHtml !== null) {
 
         if (
             $cells->length === 4 &&
-            str_contains(pagasaText($cells->item(0)), 'rest of Cordillera Administrative Region')
+            preg_match('/\b(Benguet|Cordillera Administrative Region|CAR)\b/i', pagasaText($cells->item(0)))
         ) {
             $forecast = [
                 'condition' => pagasaText($cells->item(1)),

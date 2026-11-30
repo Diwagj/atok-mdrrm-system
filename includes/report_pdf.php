@@ -131,7 +131,10 @@ class OfficeReport extends FPDF
             }
             $this->Rect($left, $top, $width, $height, 'DF');
             $this->SetXY($left + 2, $top + 1);
-            $this->MultiCell($width - 4, 4.5, implode("\n", $wrapped[$index]));
+            foreach ($wrapped[$index] as $line => $text) {
+                $this->SetXY($left + 2, $top + 1 + $line * 4.5);
+                $this->Cell($width - 4, 4.5, $text);
+            }
             $left += $width;
         }
         $this->SetY($top + $height);
