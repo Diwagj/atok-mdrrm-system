@@ -3,7 +3,7 @@ require __DIR__ . '/includes/session.php';
 $user = requireRole('staff');
 
 // Table names are chosen only from this list. The record ID is always bound.
-$types = ['household_members'=>'Household members', 'response_teams'=>'Response teams', 'evacuation_centers'=>'Evacuation centers',
+$types = ['households'=>'Households','household_members'=>'Household members', 'response_teams'=>'Response teams', 'evacuation_centers'=>'Evacuation centers',
     'relief_goods'=>'Relief goods', 'stock_movements'=>'Stock movements', 'relief_distributions'=>'Distributions',
     'evacuation_stays'=>'Completed stays', 'response_actions'=>'Response actions'];
 $type = $_GET['type'] ?? null;
@@ -23,6 +23,9 @@ $historyLabels = [
 $isHistory = isset($historyLabels[$type]);
 $column = $isHistory ? 'history_archived_at' : 'archived_at';
 $name = $isHistory ? $historyLabels[$type] : ($type === 'household_members' ? 'full_name' : 'name');
+if ($type === 'households') {
+    $name = "CONCAT(barangay,' · ',address)";
+}
 $active = ($_GET['view'] ?? '') === 'active';
 $filter = $active ? "$column IS NULL" : "$column IS NOT NULL";
 $error = '';
@@ -31,79 +34,99 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
     $action = posted('action');
     try {
         $pdo->beginTransaction();
-        $query = $pdo->prepare("SELECT *, $name AS display_name FROM $type WHERE id=? FOR UPDATE");
-        $query->execute([$id]);
-        $record = $query->fetch();
-        if (!$record) {
-            throw new DomainException('Record no longer exists.');
+        $ids = $_POST['ids'] ?? [$id];
+        if (!is_array($ids) || !$ids || (count($ids)>1 && $action !== 'archive')) {
+            throw new DomainException('Select one or more records to archive.');
         }
-        if ($type === 'household_members') {
-            $query = $pdo->prepare('SELECT member_id FROM household_representatives WHERE member_id=?');
+        if (isset($_POST['selection_count']) && (int)posted('selection_count') !== count($ids)) {
+            throw new DomainException('The full selection could not be received. Select fewer records.');
+        }
+        sort($ids, SORT_NUMERIC);
+        foreach ($ids as $id) {
+            if (!is_scalar($id) || !filter_var($id, FILTER_VALIDATE_INT)) {
+                throw new DomainException('Invalid record selection.');
+            }
+            $query = $pdo->prepare("SELECT *, $name AS display_name FROM $type WHERE id=? FOR UPDATE");
             $query->execute([$id]);
-            if ($record['active'] || $query->fetchColumn()) {
-                throw new DomainException('Only inactive members who are not representatives can be archived or removed.');
+            $record = $query->fetch();
+            if (!$record) {
+                throw new DomainException('Record no longer exists.');
             }
-            if ($action === 'delete' && $record['archived_at'] && posted('confirm') === 'yes') {
-                $query = $pdo->prepare('SELECT account_id FROM resident_enrollments WHERE member_id=? FOR UPDATE');
-                $query->execute([$id]);
-                $accountId = $query->fetchColumn();
-                if ((string)$accountId !== posted('confirmed_account')) {
-                    throw new DomainException('Refresh and confirm the current enrolled account.');
-                }
-                if ($accountId) {
-                    $pdo->prepare('DELETE FROM resident_enrollments WHERE member_id=?')->execute([$id]);
-                    $pdo->prepare("DELETE FROM accounts WHERE id=? AND role='resident'")->execute([$accountId]);
-                }
-            }
-        }
-        if ($isHistory && $action === 'delete') {
-            throw new DomainException('Operational history can be restored but cannot be permanently deleted.');
-        }
-        if ($type === 'evacuation_stays' && !$record['left_at']) {
-            throw new DomainException('Check out the evacuee before archiving this stay.');
-        }
-        if ($action === 'archive' && !$record[$column]) {
-            if ($type === 'relief_goods' && (int)$record['balance'] !== 0) {
-                throw new DomainException('Goods with remaining stock cannot be archived.');
-            }
-            if ($type === 'evacuation_centers') {
-                $query = $pdo->prepare('SELECT id FROM evacuation_stays WHERE center_id=? AND left_at IS NULL LIMIT 1');
-                $query->execute([$id]);
-                if ($query->fetchColumn()) {
-                    throw new DomainException('This center still has occupants.');
-                }
-                if ($record['status'] === 'Open') {
-                    throw new DomainException('Close the center before archiving it.');
-                }
-            }
-            if ($type === 'response_teams') {
-                if ($record['active']) {
-                    throw new DomainException('Set the team to inactive before archiving it.');
-                }
-                $query = $pdo->prepare("SELECT id FROM incidents WHERE status NOT IN ('Resolved','Rejected') AND id IN
-                    (SELECT incident_id FROM incident_assignments WHERE team_id=?
-                     UNION SELECT incident_id FROM response_actions WHERE team_id=?) LIMIT 1");
+            if ($type === 'households' && $action === 'archive') {
+                $query = $pdo->prepare('SELECT EXISTS(SELECT 1 FROM household_members WHERE household_id=? AND active=1) OR EXISTS(SELECT 1 FROM household_representatives WHERE household_id=?)');
                 $query->execute([$id,$id]);
                 if ($query->fetchColumn()) {
-                    throw new DomainException('This team still has an open incident.');
+                    throw new DomainException('Deactivate active members and clear the household representative first.');
                 }
             }
-            $sql = "UPDATE $type SET $column=NOW() WHERE id=?";
-        } elseif ($action === 'restore' && $record[$column]) {
-            $sql = "UPDATE $type SET $column=NULL WHERE id=?";
-        } elseif ($action === 'delete' && $record[$column] && posted('confirm') === 'yes') {
-            // Foreign keys protect historical assignments, stays, receipt lines and movements.
-            if ($type === 'relief_goods' && (int)$record['balance'] !== 0) {
-                throw new DomainException('Goods with remaining stock cannot be deleted.');
+            if ($type === 'household_members') {
+                $query = $pdo->prepare('SELECT member_id FROM household_representatives WHERE member_id=?');
+                $query->execute([$id]);
+                if ($record['active'] || $query->fetchColumn()) {
+                    throw new DomainException('Only inactive members who are not representatives can be archived or removed.');
+                }
+                if ($action === 'delete' && $record['archived_at'] && posted('confirm') === 'yes') {
+                    $query = $pdo->prepare('SELECT account_id FROM resident_enrollments WHERE member_id=? FOR UPDATE');
+                    $query->execute([$id]);
+                    $accountId = $query->fetchColumn();
+                    if ((string)$accountId !== posted('confirmed_account')) {
+                        throw new DomainException('Refresh and confirm the current enrolled account.');
+                    }
+                    if ($accountId) {
+                        $pdo->prepare('DELETE FROM resident_enrollments WHERE member_id=?')->execute([$id]);
+                        $pdo->prepare("DELETE FROM accounts WHERE id=? AND role='resident'")->execute([$accountId]);
+                    }
+                }
             }
-            $sql = "DELETE FROM $type WHERE id=?";
-        } else {
-            throw new DomainException('Check the current record status and confirm any permanent deletion.');
+            if ($isHistory && $action === 'delete') {
+                throw new DomainException('Operational history can be restored but cannot be permanently deleted.');
+            }
+            if ($type === 'evacuation_stays' && !$record['left_at']) {
+                throw new DomainException('Check out the evacuee before archiving this stay.');
+            }
+            if ($action === 'archive' && !$record[$column]) {
+                if ($type === 'relief_goods' && (int)$record['balance'] !== 0) {
+                    throw new DomainException('Goods with remaining stock cannot be archived.');
+                }
+                if ($type === 'evacuation_centers') {
+                    $query = $pdo->prepare('SELECT id FROM evacuation_stays WHERE center_id=? AND left_at IS NULL LIMIT 1');
+                    $query->execute([$id]);
+                    if ($query->fetchColumn()) {
+                        throw new DomainException('This center still has occupants.');
+                    }
+                    if ($record['status'] === 'Open') {
+                        throw new DomainException('Close the center before archiving it.');
+                    }
+                }
+                if ($type === 'response_teams') {
+                    if ($record['active']) {
+                        throw new DomainException('Set the team to inactive before archiving it.');
+                    }
+                    $query = $pdo->prepare("SELECT id FROM incidents WHERE status NOT IN ('Resolved','Rejected') AND id IN
+                        (SELECT incident_id FROM incident_assignments WHERE team_id=?
+                         UNION SELECT incident_id FROM response_actions WHERE team_id=?) LIMIT 1");
+                    $query->execute([$id,$id]);
+                    if ($query->fetchColumn()) {
+                        throw new DomainException('This team still has an open incident.');
+                    }
+                }
+                $sql = "UPDATE $type SET $column=NOW() WHERE id=?";
+            } elseif ($action === 'restore' && $record[$column]) {
+                $sql = "UPDATE $type SET $column=NULL WHERE id=?";
+            } elseif ($action === 'delete' && $record[$column] && posted('confirm') === 'yes') {
+                // Foreign keys protect historical assignments, stays, receipt lines and movements.
+                if ($type === 'relief_goods' && (int)$record['balance'] !== 0) {
+                    throw new DomainException('Goods with remaining stock cannot be deleted.');
+                }
+                $sql = "DELETE FROM $type WHERE id=?";
+            } else {
+                throw new DomainException('Check the current record status and confirm any permanent deletion.');
+            }
+            $query = $pdo->prepare($sql);
+            $query->execute([$id]);
         }
-        $query = $pdo->prepare($sql);
-        $query->execute([$id]);
         $pdo->commit();
-        $_SESSION['archive_notice'] = $record['display_name'] . ' — ' . ['archive'=>'archived','restore'=>'restored','delete'=>'permanently deleted'][$action] . '.';
+        $_SESSION['archive_notice'] = (count($ids)>1 ? count($ids).' records' : $record['display_name']) . ' — ' . ['archive'=>'archived','restore'=>'restored','delete'=>'permanently deleted'][$action] . '.';
         go('archived.php?' . http_build_query(['type'=>$type,'view'=>$active ? 'active' : 'archived','q'=>posted('q')]));
     } catch (DomainException | PDOException $exception) {
         if ($pdo->inTransaction()) {
@@ -111,6 +134,9 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
         }
         $error = $exception instanceof DomainException ? $exception->getMessage() :
             ($exception->getCode() === '23000' ? 'Operational history uses this record. It must stay archived or be restored.' : 'The change could not be saved. Refresh and try again.');
+        if ($action === 'archive') {
+            $error = ($record['display_name'] ?? 'Selection').' — '.$error.' No selected records were archived.';
+        }
     }
 }
 $search = is_string($_GET['q'] ?? null) ? trim($_GET['q']) : '';
@@ -163,24 +189,50 @@ require __DIR__ . '/includes/header.php';
 </form>
 <h2 class="h4"><?= h($types[$type]) ?> (<?= $total ?>)</h2>
 <?php if (!$records): ?><p class="empty-state"><?= $search !== '' ? 'No matches. Clear the search or choose another record type.' : ($active ? 'No current entries of this type.' : 'No archived entries of this type. Choose Current to find an entry to archive.') ?></p><?php endif; ?>
+<?php if ($active && $records): ?>
+<form id="archive-batch" method="post" class="archive-tabs" data-confirm="Archive the selected records? If any record is ineligible, none will be archived.">
+    <?= csrfField() ?>
+    <input type="hidden" name="q" value="<?= h($search) ?>">
+    <label><input type="checkbox" id="select-page"> Select all displayed</label>
+    <button class="btn btn-primary" name="action" value="archive">Archive selected</button>
+    <input type="hidden" id="selection-count" disabled name="selection_count">
+    <span id="selected-count" role="status">0 selected</span>
+</form>
+<?php endif; ?>
 <?php foreach ($records as $row): ?>
     <section class="content-card archive-entry">
-        <div><strong><?= h($row['name']) ?></strong>
+        <div><?php if ($active): ?><label><input form="archive-batch" type="checkbox" name="ids[]" value="<?= (int)$row['id'] ?>"> <?= h($row['name']) ?></label><?php else: ?><strong><?= h($row['name']) ?></strong><?php endif; ?>
             <?php if (!$active): ?><div class="small">Archived <?= h($row['archive_date']) ?></div><?php endif; ?>
         </div>
-        <form method="post" class="archive-actions"<?= $active ? ' data-confirm="Archive this record? It will move to the archived list."' : '' ?>>
+        <?php if (!$active): ?><form method="post" class="archive-actions">
             <?= csrfField() ?>
             <input type="hidden" name="id" value="<?= (int)$row['id'] ?>">
             <input type="hidden" name="q" value="<?= h($search) ?>">
-            <?php if ($active): ?><button class="btn btn-outline-primary" name="action" value="archive">Archive</button>
-            <?php else: ?><button class="btn btn-outline-primary" name="action" value="restore" formnovalidate>Restore</button>
+            <button class="btn btn-outline-primary" name="action" value="restore" formnovalidate>Restore</button>
                 <?php if (!$isHistory): ?><input type="hidden" name="confirm" value="yes">
-                <?php if (!empty($row['enrolled'])): ?><label><input type="checkbox" required name="confirmed_account" value="<?= (int)$row['enrolled'] ?>"> Also delete this member’s enrolled account</label><?php endif; ?>
-                <button class="btn btn-outline-danger" name="action" value="delete" data-confirm="Permanently delete this record and any confirmed enrolled account? This cannot be undone.">Permanently delete</button><?php endif; ?>
-            <?php endif; ?>
-        </form>
+                <?php if (!empty($row['enrolled'])): ?><input type="hidden" name="confirmed_account" value="<?= (int)$row['enrolled'] ?>"><?php endif; ?>
+                <button class="btn btn-outline-danger" name="action" value="delete" data-confirm="Permanently delete <?= h($row['name']) ?><?= !empty($row['enrolled']) ? ' and their enrolled account' : '' ?>? This cannot be undone.">Permanently delete</button><?php endif; ?>
+        </form><?php endif; ?>
     </section>
 <?php endforeach; ?>
+<?php if ($active && $records): ?>
+<script>
+const boxes = Array.from(document.querySelectorAll('input[form="archive-batch"]'));
+const all = document.querySelector('#select-page');
+function countSelected() {
+    const count = boxes.filter(box => box.checked).length;
+    document.querySelector('#selection-count').disabled = false;
+    document.querySelector('#selection-count').value = count;
+    document.querySelector('#selected-count').textContent = count + ' selected';
+    document.querySelector('#archive-batch button').disabled = count === 0;
+    all.checked = count === boxes.length;
+    all.indeterminate = count > 0 && count < boxes.length;
+}
+all.onchange = () => { boxes.forEach(box => box.checked = all.checked); countSelected(); };
+boxes.forEach(box => box.onchange = countSelected);
+countSelected();
+</script>
+<?php endif; ?>
 <?php if ($total > 10): ?><nav class="archive-tabs" aria-label="Results pages">
     <?php if (!$showAll): ?><span>Page <?= $page ?> of <?= $pages ?></span><?php endif; ?>
     <?php if ($showAll): ?>

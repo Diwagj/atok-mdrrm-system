@@ -52,7 +52,7 @@ require __DIR__ . '/../includes/header.php';
     </dl>
     <div class="household-profile-actions">
         <a class="btn btn-outline-primary" href="form.php?id=<?= $id ?>">Edit household</a>
-        <a class="btn btn-outline-danger" href="delete.php?id=<?= $id ?>">Delete household</a>
+        <a class="btn btn-outline-danger" href="../archived.php?type=households&amp;view=active&amp;q=<?= urlencode($household['address']) ?>">Archive household</a>
         <a class="btn btn-outline-secondary" href="index.php">Return to registry</a>
     </div>
 </section>

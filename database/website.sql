@@ -28,6 +28,7 @@ CREATE TABLE login_attempts (
 ) ENGINE=InnoDB;
 
 CREATE TABLE households (
+    archived_at DATETIME NULL,
     latitude DECIMAL(10,7),
     longitude DECIMAL(10,7),
     id INT UNSIGNED AUTO_INCREMENT PRIMARY KEY,

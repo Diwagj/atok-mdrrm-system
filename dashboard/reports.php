@@ -49,12 +49,12 @@ $periodLabel = ($dates['from'] ?: 'Earliest record') . ' through ' . ($dates['th
 $placeLabel = $area ?: 'All barangays';
 
 if (!$error) {
-    $query = $pdo->prepare("SELECT COUNT(*) FROM households WHERE registry_reason IN ('Affected','Monitored and affected')
+    $query = $pdo->prepare("SELECT COUNT(*) FROM households WHERE archived_at IS NULL AND registry_reason IN ('Affected','Monitored and affected')
         AND (?='' OR barangay=?)");
     $query->execute([$area, $area]);
     $affectedTotal = (int) $query->fetchColumn();
     $query = $pdo->prepare("SELECT registry_reason,vulnerability,COUNT(*) AS total FROM households
-        WHERE registry_reason IN ('Affected','Monitored and affected') AND (?='' OR barangay=?)
+        WHERE archived_at IS NULL AND registry_reason IN ('Affected','Monitored and affected') AND (?='' OR barangay=?)
         GROUP BY registry_reason,vulnerability ORDER BY registry_reason,vulnerability");
     $query->execute([$area, $area]);
     $householdSummary = $query->fetchAll();

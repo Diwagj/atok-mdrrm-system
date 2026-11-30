@@ -38,7 +38,7 @@ $query = $pdo->prepare("SELECT c.id,c.name,c.barangay,c.capacity,COUNT(s.id) AS 
 $query->execute($args);
 $centers = $query->fetchAll(PDO::FETCH_ASSOC);
 $query = $pdo->prepare(
-    "SELECT COUNT(*) FROM households WHERE registry_reason IN ('Affected','Monitored and affected') AND (?='' OR barangay=?)"
+    "SELECT COUNT(*) FROM households WHERE archived_at IS NULL AND registry_reason IN ('Affected','Monitored and affected') AND (?='' OR barangay=?)"
 );
 $query->execute($args);
 $affected = $query->fetchColumn();

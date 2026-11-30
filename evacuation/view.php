@@ -241,7 +241,7 @@ require __DIR__ . '/../includes/header.php';
         <label>Household<select name="household" class="form-select" required>
                 <option value="">Select a household</option>
             <?php
-            $rows = $pdo->query('SELECT h.id,h.address,h.barangay,m.full_name FROM households h LEFT JOIN household_representatives r ON r.household_id=h.id LEFT JOIN household_members m ON m.id=r.member_id ORDER BY h.barangay,m.full_name,h.address,h.id');
+            $rows = $pdo->query('SELECT h.id,h.address,h.barangay,m.full_name FROM households h LEFT JOIN household_representatives r ON r.household_id=h.id LEFT JOIN household_members m ON m.id=r.member_id WHERE h.archived_at IS NULL ORDER BY h.barangay,m.full_name,h.address,h.id');
 
             foreach ($rows as $row): ?>
                 <option value="<?= (int)$row['id'] ?>" <?= $householdId == $row['id'] ? 'selected' : '' ?>><?= h(($row['full_name'] ?? 'Representative not selected').' · '.$row['barangay'].' · '.$row['address']) ?></option>

@@ -71,7 +71,7 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
         }
         ksort($lines, SORT_NUMERIC);
         $pdo->beginTransaction();
-        $query = $pdo->prepare('SELECT registry_reason,barangay FROM households WHERE id=? FOR UPDATE');
+        $query = $pdo->prepare('SELECT registry_reason,barangay FROM households WHERE archived_at IS NULL AND id=? FOR UPDATE');
         $query->execute([$household]);
         $recipient = $query->fetch();
 
@@ -213,7 +213,7 @@ require __DIR__ . '/includes/header.php';
                 <option value="">Choose household</option>
             <?php
             $query = $pdo->query("SELECT h.id,h.barangay,h.address,h.registry_reason,m.full_name FROM households h LEFT JOIN household_representatives r ON r.household_id=h.id
-                LEFT JOIN household_members m ON m.id=r.member_id WHERE h.registry_reason IN ('Affected','Monitored and affected') ORDER BY h.barangay,m.full_name,h.address");
+                LEFT JOIN household_members m ON m.id=r.member_id WHERE h.archived_at IS NULL AND h.registry_reason IN ('Affected','Monitored and affected') ORDER BY h.barangay,m.full_name,h.address");
 
             foreach ($query as $row): ?>
                 <option value="<?= (int)$row['id'] ?>" <?= $household === (string)$row['id'] ? 'selected' : '' ?>><?= h(($row['full_name'] ?? 'Representative not selected').' · '.$row['barangay'].' · '.$row['address']) ?></option>

@@ -21,7 +21,7 @@ function householdId(): int
 function findHousehold(int $id, bool $lock = false): array
 {
     global $pdo;
-    $sql = 'SELECT * FROM households WHERE id=?';
+    $sql = 'SELECT * FROM households WHERE archived_at IS NULL AND id=?';
     $query = $pdo->prepare($lock ? $sql . ' FOR UPDATE' : $sql);
     $query->execute([$id]);
     $household = $query->fetch();

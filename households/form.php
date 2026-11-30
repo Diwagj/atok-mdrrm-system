@@ -72,7 +72,7 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
 
         if ($editing) {
             $query = $pdo->prepare(
-                'UPDATE households SET barangay=?,address=?,emergency_name=?,emergency_phone=?,registry_reason=?,vulnerability=?,hazard_notes=?,latitude=?,longitude=? WHERE id=?'
+                'UPDATE households SET barangay=?,address=?,emergency_name=?,emergency_phone=?,registry_reason=?,vulnerability=?,hazard_notes=?,latitude=?,longitude=? WHERE archived_at IS NULL AND id=?'
             );
             $values[] = $id;
         } else {

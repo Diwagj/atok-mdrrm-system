@@ -24,7 +24,7 @@ if ($user['role'] === 'staff') {
     $queries[
         'households'
     ] = "SELECT registry_reason AS label,'Household' AS status,barangay,latitude,longitude FROM households
-        WHERE latitude IS NOT NULL AND longitude IS NOT NULL";
+        WHERE archived_at IS NULL AND latitude IS NOT NULL AND longitude IS NOT NULL";
 }
 foreach ($queries as $kind => $sql) {
     if ($area !== '') {

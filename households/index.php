@@ -7,7 +7,7 @@ $search = is_string($_GET['q'] ?? null) ? trim($_GET['q']) : '';
 $requestedPage = (int) filter_input(INPUT_GET, 'page', FILTER_VALIDATE_INT);
 $from = ' FROM households h LEFT JOIN household_representatives r ON r.household_id=h.id
           LEFT JOIN household_members rep ON rep.id=r.member_id';
-$conditions = [];
+$conditions = ['h.archived_at IS NULL'];
 $args = [];
 
 if ($search !== '') {

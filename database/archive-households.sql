@@ -1,0 +1,1 @@
+ALTER TABLE households ADD COLUMN archived_at DATETIME NULL;
