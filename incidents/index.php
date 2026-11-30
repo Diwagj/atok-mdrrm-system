@@ -87,11 +87,17 @@ require __DIR__ . '/../includes/header.php';
 </form>
 <p class="results-summary"><?= $total ?> matching reports · Page <?= $page ?> of <?= $pages ?></p>
 <?php if (!$total): ?><p class="empty-state">No reports match these filters. Try changing or clearing the filters.</p><?php else: ?>
+    <?php if ($staff): ?>
+        <?php $archiveType = 'incidents';
+        $archiveConfirm = 'Archive the selected reports? Only resolved reports can be archived, and archiving removes their response history logs and clears their map markers.';
+        require __DIR__ . '/../includes/archive_selection.php'; ?>
+    <?php endif; ?>
     <div class="table-responsive"><table class="table">
-            <thead><tr><th>Reference</th><th>Type</th><th>Barangay</th><th>Status</th><th>Reported</th><th>Actions</th></tr></thead>
+            <thead><tr><?php if ($staff): ?><th>Select</th><?php endif; ?><th>Reference</th><th>Type</th><th>Barangay</th><th>Status</th><th>Reported</th><th>Actions</th></tr></thead>
             <tbody>
                 <?php foreach ($query as $row): ?>
                     <tr>
+                        <?php if ($staff): ?><td><input type="checkbox" form="record-selection" name="ids[]" aria-label="Select report ATOK-IR-<?= substr($row['reported_at'],0,4) ?>-<?= str_pad($row['id'],4,'0',STR_PAD_LEFT) ?>" value="<?= (int)$row['id'] ?>"></td><?php endif; ?>
                         <td><a href="view.php?id=<?= (int)$row['id'] ?>">ATOK-IR-<?= substr($row['reported_at'],0,4) ?>-<?= str_pad($row['id'],4,'0',STR_PAD_LEFT) ?></a></td>
                         <td><?= h($row['incident_type']) ?></td><td><?= h($row['barangay'] ?? 'Awaiting confirmation') ?></td>
                         <td><span class="status-badge status-<?= strtolower(h($row['status'])) ?>"><?= h($row['status']) ?></span></td><td><?= h($row['reported_at']) ?></td>

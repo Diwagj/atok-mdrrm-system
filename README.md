@@ -70,7 +70,7 @@ The optional image is validated using PHP fileinfo and image metadata. One JPEG,
 
 ## Emergency response
 
-Staff open Response teams on the dashboard to register a team, then review a pending incident on its detail page. Verify and assign dispatches the selected team immediately. Progress, cancellation, resumption and completion appear in dated staff history. Residents see the overall status when they refresh. Previously assigned teams can be deactivated after outstanding work ends; a team linked to an incident that is not yet resolved or rejected must stay available, and only an inactive team can be archived. Staff print or download an incident report from the detail page or from the Print action in the reports list; the PDF includes the report's response history.
+Staff open Response teams on the dashboard to register a team, then review a pending incident on its detail page. Verify and assign dispatches the selected team immediately. Progress, cancellation, resumption and completion appear in dated staff history. Residents see the overall status when they refresh. Previously assigned teams can be deactivated after outstanding work ends; a team linked to an incident that is not yet resolved or rejected must stay available, and only an inactive team can be archived. Staff print or download an incident report from the Print action in the reports list; the PDF includes the report's response history. Reports can be ticked and archived in one batch. The incident detail page shows a small map beside the location details with a pin at the reported coordinates.
 
 ## Evacuation management
 

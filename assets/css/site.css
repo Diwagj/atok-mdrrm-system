@@ -1519,6 +1519,12 @@ select:focus-visible {
     height: min(60vh, 540px);
 }
 
+#incident-map {
+    height: 260px;
+    max-width: 380px;
+    background: #e6eef2;
+}
+
 .record-marker {
     display: grid;
     place-items: center;

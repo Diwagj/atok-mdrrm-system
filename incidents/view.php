@@ -167,20 +167,9 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
     }
 }
 
-if (isset($_GET['history_pdf'])) {
-    requireRole('staff');
-}
 if ($user['role'] === 'staff') {
     $history = $pdo->prepare('SELECT a.*,t.name,s.full_name FROM response_actions a LEFT JOIN response_teams t ON t.id=a.team_id JOIN accounts s ON s.id=a.staff_id WHERE incident_id=? AND a.history_archived_at IS NULL ORDER BY a.id DESC');
     $history->execute([$id]);
-    if (isset($_GET['history_pdf'])) {
-        require_once __DIR__ . '/../includes/report_pdf.php';
-        $rows = [];
-        foreach ($history as $entry) {
-            $rows[] = [$entry['recorded_at'],$entry['name'] ?? 'Unassigned',$entry['action_taken'],$entry['incident_status'],$entry['remarks'],$entry['full_name']];
-        }
-        printHistoryList('Response history', $reference, ['Date','Team','Action','Status','Remarks','Staff'], $rows, [25,27,27,22,47,28]);
-    }
 }
 $pageTitle = $reference;
 
@@ -193,26 +182,27 @@ require __DIR__ . '/../includes/header.php';
     <div><span class="metric-label">Reported</span><br><strong><?= h($report['reported_at']) ?></strong></div>
 </div>
 <section class="content-card p-3 p-md-4 mb-3">
-    <h2 class="h5">Location</h2>
-    <p><?= h($report['barangay'] ?? 'Awaiting confirmation') ?> · <?= h($report['location']) ?></p>
-    <h2 class="h5">Description</h2>
-    <p><?= nl2br(h($report['description'])) ?></p>
-    <h2 class="h5">Reporter</h2>
-    <p class="mb-0"><?= h($report['contact_name']) ?> · <?= h($report['contact_phone']) ?> · <?= h($report['source']) ?></p>
+    <div class="row g-3">
+        <div class="col-md-6">
+            <h2 class="h5">Location</h2>
+            <p><?= h($report['barangay'] ?? 'Awaiting confirmation') ?> · <?= h($report['location']) ?></p>
+            <h2 class="h5">Description</h2>
+            <p><?= nl2br(h($report['description'])) ?></p>
+            <h2 class="h5">Reporter</h2>
+            <p class="mb-0"><?= h($report['contact_name']) ?> · <?= h($report['contact_phone']) ?> · <?= h($report['source']) ?></p>
+        </div>
+        <div class="col-md-6">
+            <h2 class="h5">Reported location on map</h2>
+            <?php if ($report['latitude'] === null): ?>
+                <p class="mb-0">No location pin was recorded for this report.</p>
+            <?php else: ?>
+                <div id="incident-map" aria-label="Map showing where this incident was reported"></div>
+            <?php endif; ?>
+        </div>
+    </div>
 </section>
 <?php if ($report['has_image']): ?><p><a class="btn btn-outline-secondary" href="image.php?id=<?= $id ?>">View attached image</a></p><?php endif; ?>
-<a class="btn btn-primary" target="_blank" rel="noopener" href="?id=<?= $id ?>&amp;copy=1">Print or download incident PDF</a>
 <a class="btn btn-outline-secondary" href="index.php">Return to reports</a>
-<?php if ($staff && $report['status'] === 'Resolved'): ?>
-    <form method="post" action="../archived.php" class="d-inline" data-confirm="Archive this report? Its response history logs will be removed and its map marker cleared.">
-        <?= csrfField() ?>
-        <input type="hidden" name="type" value="incidents">
-        <input type="hidden" name="id" value="<?= (int)$id ?>">
-        <input type="hidden" name="return_list" value="1">
-        <input type="hidden" name="return_query" value="">
-        <button class="btn btn-outline-danger" name="action" value="archive">Archive report</button>
-    </form>
-<?php endif; ?>
 <?php if ($staff): ?>
     <?php
     $query = $pdo->prepare('SELECT a.team_id,a.status,t.name FROM incident_assignments a JOIN response_teams t ON t.id=a.team_id WHERE incident_id=? ORDER BY t.name');
@@ -269,12 +259,11 @@ require __DIR__ . '/../includes/header.php';
         </form>
     <?php endif; ?>
 <?php endforeach; ?>
-<h2 class="h4">Response history</h2><a class="btn btn-outline-secondary btn-sm" href="?<?= h(http_build_query(['history_pdf'=>1,'id'=>$id])) ?>">Print history PDF</a>
-<?php $archiveType = 'response_actions'; require __DIR__ . '/../includes/archive_selection.php'; ?>
+<h2 class="h4">Response history</h2>
 <ul class="response-history">
         <?php
         foreach ($history as $entry): ?>
-    <li><input type="checkbox" form="record-selection" name="ids[]" aria-label="Select record <?= (int)$entry['id'] ?>" value="<?= (int)$entry['id'] ?>">
+    <li>
         <strong><?= h($entry['action_taken']) ?></strong>
         <?php if ($entry['name']): ?> · <?= h($entry['name']) ?><?php endif; ?>
         · <span class="status-badge status-<?= strtolower(h($entry['incident_status'])) ?>"><?= h($entry['incident_status']) ?></span>
@@ -283,5 +272,23 @@ require __DIR__ . '/../includes/header.php';
     </li>
 <?php endforeach; ?>
 </ul>
+<?php endif; ?>
+<?php if ($report['latitude'] !== null): ?>
+<link rel="stylesheet" href="../assets/vendor/leaflet/leaflet.css">
+<script src="../assets/vendor/leaflet/leaflet.js"></script>
+<script src="../assets/js/map.js?v=4"></script>
+<script>
+if (window.L) {
+    const incident = [<?= (float)$report['latitude'] ?>, <?= (float)$report['longitude'] ?>];
+    const map = L.map('incident-map', {scrollWheelZoom: false}).setView(incident, 15);
+    L.tileLayer('https://tile.openstreetmap.org/{z}/{x}/{y}.png', {
+        maxZoom: 19,
+        attribution: '&copy; <a href="https://www.openstreetmap.org/copyright">OpenStreetMap contributors</a>'
+    }).addTo(map);
+    L.marker(incident, {
+        icon: recordPin('incidents', <?= json_encode($report['incident_type'], JSON_HEX_TAG) ?>, 1)
+    }).addTo(map).bindPopup(<?= json_encode($reference . ' · ' . ($report['barangay'] ?? 'Awaiting confirmation'), JSON_HEX_TAG) ?>);
+}
+</script>
 <?php endif; ?>
 <?php require __DIR__ . '/../includes/footer.php'; ?>
