@@ -1520,7 +1520,7 @@ select:focus-visible {
 }
 
 #incident-map {
-    height: min(50vh, 420px);
+    height: min(60vh, 480px);
     background: #e6eef2;
 }
 
