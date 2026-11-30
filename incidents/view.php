@@ -182,8 +182,8 @@ require __DIR__ . '/../includes/header.php';
     <div><span class="metric-label">Reported</span><br><strong><?= h($report['reported_at']) ?></strong></div>
 </div>
 <section class="content-card p-3 p-md-4 mb-3">
-    <div class="row g-3">
-        <div class="col-md-6">
+    <div class="incident-location-row">
+        <div class="incident-location-details">
             <h2 class="h5">Location</h2>
             <p><?= h($report['barangay'] ?? 'Awaiting confirmation') ?> · <?= h($report['location']) ?></p>
             <h2 class="h5">Description</h2>
@@ -191,7 +191,7 @@ require __DIR__ . '/../includes/header.php';
             <h2 class="h5">Reporter</h2>
             <p class="mb-0"><?= h($report['contact_name']) ?> · <?= h($report['contact_phone']) ?> · <?= h($report['source']) ?></p>
         </div>
-        <div class="col-md-6">
+        <div class="incident-location-map">
             <h2 class="h5">Reported location on map</h2>
             <?php if ($report['latitude'] === null): ?>
                 <p class="mb-0">No location pin was recorded for this report.</p>
