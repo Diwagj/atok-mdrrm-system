@@ -10,7 +10,7 @@ This is direct-page PHP. A form sends a request to a PHP page, the page checks t
 
 Our example crosses modules: one affected household, two members, one flooding report, one team, one center with five places, and one receipt. Forecasts describe a regional area. A pin shows a reported location. Neither establishes that a particular household is safe or unsafe. If asked for a figure, name its unit, time period and barangay filter before giving the number.
 
-## 1 · Stakeholder and staff sign-in · 00:00–03:00
+## 1 · Stakeholder and staff sign-in · 00:00–02:00
 
 **Do:** Introduce the office in 40 seconds. Sign in, open the staff overview and point out the empty pending queue and occupancy. Keep the window open.
 
@@ -18,7 +18,7 @@ Our example crosses modules: one affected household, two members, one flooding r
 
 **Remember:** session, password hash, staff role, dashboard count. **Teacher Q:** Is that a Gmail sign-in? **A:** The email identifies a local account. PHP verifies its password against a stored hash. **Q:** Who can create a resident login? **A:** Staff enroll a registered member after verifying residency.
 
-## 2 · Household registry and enrollment · 03:00–07:00
+## 2 · Household registry and enrollment · 02:00–07:00
 
 **Do:** Add a Paoay household at “Practice Lane near Sayangan,” mark it Affected, enter fictional emergency contact Mira Ramos and 09000000001, select the appropriate manual assessment, and save. Add active members Mira Ramos and Leo Ramos. Select Mira as representative. Enroll Mira with mira.ramos@example.org and the fictional mobile number. Privately pass her temporary password to Member 3.
 
@@ -74,13 +74,23 @@ Our example crosses modules: one affected household, two members, one flooding r
 
 **Remember:** publication status, role-specific query, Leaflet marker, external forecast. **Q:** Does the map predict flooding? **A:** It displays recorded points. **Q:** Can an outage stop a staff check-in? **A:** The weather feed is separate from local evacuation records.
 
-## 9 · Disaster reports, PDF and close · 26:30–30:00
+## 9 · Disaster reports, PDF and close · 26:30–29:00
 
-**Do:** Return to the staff dashboard and Disaster reports. Select today and Paoay. Show one affected household, one flooding report, two arrivals, one currently staying, and two of each relief item issued. Open the summary PDF in a new tab and compare its filters and figures with the screen. Leave the summary on screen for questions.
+**Do:** Return to the staff dashboard and Disaster reports. Select today and Paoay. Show one affected household, one flooding report, two arrivals, one currently staying, and two of each relief item issued. Open the summary PDF in a new tab and compare its filters and figures with the screen. Hand the staff browser back to Member 1.
 
-**Say:** “At the beginning all these records were empty. We can now explain each figure by pointing to an action you saw. One household was registered as affected. Mira submitted one flooding report, and the team resolved it. Two people arrived at the center during the period. One later checked out, which explains why only one is staying now. Leo received two packs and two bottles on one receipt. The period filter describes activity during the selected dates. Current occupancy and current affected-household figures describe the present state. Here is the generated PDF with the selected area and reporting dates. It gives staff a portable copy of the same summary. This completes our demonstration from enrollment to reporting. We welcome your questions.”
+**Say:** “At the beginning all these records were empty. We can now explain each figure by pointing to an action you saw. One household was registered as affected. Mira submitted one flooding report, and the team resolved it. Two people arrived at the center during the period. One later checked out, which explains why only one is staying now. Leo received two packs and two bottles on one receipt. The period filter describes activity during the selected dates. Current occupancy and current affected-household figures describe the present state. Here is the generated PDF with the selected area and reporting dates. It gives staff a portable copy of the same summary. The dashboard now reflects the work of all eight modules. I’ll hand back to our first presenter to show who can operate this system.”
 
 **Remember:** COUNT, SUM, GROUP BY, date filter, current snapshot, FPDF. **Q:** Why does changing the start date leave current occupancy unchanged? **A:** Current occupancy counts open stays now; period arrivals count check-ins inside the selected range. **Q:** Is the PDF an approved office form? **A:** It is the project’s proposed format pending office review.
+
+## 1 returns · Staff accounts and logout · 29:00–30:00
+
+1. From the staff dashboard open **Staff accounts**.
+2. Search for the initial staff email. Point out the account status and the option to add staff. Leave the single classroom login available.
+3. Log out, show the sign-in page, then invite questions.
+
+**Say:** “We began with an empty dashboard and one authorized staff account. You have now seen what that account can do across eight modules. This final page is where the office manages staff access. I can find a staff account, edit it or issue a temporary password. Resident enrollment belongs to the household workflow you saw earlier. I’ll sign out to close this staff session. That concludes our demonstration. What would you like us to revisit?”
+
+**Teacher Q:** Why have separate staff accounts? **A:** Actions such as stock movements can record which signed-in staff member entered them. An office can issue individual credentials and deactivate access when someone leaves.
 
 ## Rehearsal check
 

@@ -2,6 +2,23 @@
 
 Read [the timed speaking script](SPEAKING-SCRIPT.md) for the shared system explanation, individual speeches, handoffs and teacher questions. Use the practice cards below at the keyboard. The [website and setup instructions are on main](https://github.com/macJil/atok-mdrrm-system/tree/main). Use a fresh classroom database for the group rehearsal and separate staff and resident browser windows.
 
+## Live route · one owner per required module
+
+Member 1 owns shared access and dashboard navigation and returns for the last minute. Members 2–9 each own one of the eight required modules. Follow these steps in order using the same fictional records.
+
+1. **Member 1 · Dashboard.** Sign in → open staff overview → show the empty queue and counts → open Households.
+2. **Member 2 · Household registry.** Add the affected household → add two members → choose Mira as representative → enroll Mira → pass her login privately.
+3. **Member 3 · Incident reporting.** Open the resident window → change the temporary password → submit a flooding report with a pin and photo → read its reference from My reports.
+4. **Member 4 · Emergency response.** Create a team → find the pending reference → verify and assign → check Responding in the resident window → complete the assignment → check Resolved.
+5. **Member 5 · Evacuation.** Create a five-place center → check in both registered members → check Leo out → show one staying and four places remaining.
+6. **Member 6 · Relief inventory.** Add food packs and water → enter opening quantities of 18 each → show the two stock movements.
+7. **Member 7 · Relief distribution.** Choose the household → record Leo as receiver → issue two of each good → open the receipt → verify balances of 16.
+8. **Member 8 · Announcements.** Save a draft → publish → refresh resident notices. Use the community map and weather page as supporting screens.
+9. **Member 9 · Disaster reports.** Return to the dashboard → filter the report to today and Paoay → reconcile arrivals, current occupants and issued goods → open the PDF.
+10. **Member 1 · Staff accounts.** Return to the staff window → open Staff accounts → search for the initial account → explain activation and password reset → log out. Take questions after minute 30.
+
+## Practice by assignment
+
 | Member | Website area and purpose | Practice task | What to check before handing over |
 |---|---|---|---|
 | 1 | Login and staff dashboard. Staff see the municipal workload and pending review queue. | Sign in with the classroom staff account from the main README. Locate households, reports and evacuation from navigation. Explain the client’s dashboard, weather and printing requests. | The queue is empty on a fresh installation. Leave the staff window signed in for Member 2. |
