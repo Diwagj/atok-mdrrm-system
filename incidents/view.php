@@ -9,12 +9,13 @@ $reference =
     'ATOK-IR-' . substr($report['reported_at'], 0, 4) . '-' . str_pad($report['id'], 4, '0', STR_PAD_LEFT);
 
 if ($_SERVER['REQUEST_METHOD'] === 'GET' && isset($_GET['copy'])) {
+    requireRole('staff');
     require_once __DIR__ . '/../includes/report_pdf.php';
     $pdf = startOfficeReport('Community emergency and incident report');
     $pdf->fields([
         'Control number' => $reference,
         'Reported' => $report['reported_at'],
-        'Copy' => $user['role'] === 'staff' ? 'Staff copy' : 'Resident copy'
+        'Copy' => 'Staff copy'
     ]);
     $pdf->fields([
         'Reporting source' => $report['source'],
@@ -31,9 +32,7 @@ if ($_SERVER['REQUEST_METHOD'] === 'GET' && isset($_GET['copy'])) {
     $pdf->lineText('Address or landmark: ' . $report['location']);
     $pdf->section('II. Nature and classification of incident');
     $pdf->fields(['Incident type' => $report['incident_type'], 'Current status' => $report['status']]);
-    $pdf->section('III. Affected persons and damages');
-    $pdf->lineText('Injury, casualty and damage totals: not collected on this report.');
-    $pdf->section('IV. Incident narrative');
+    $pdf->section('III. Incident narrative');
     $pdf->lineText($report['description']);
 
     if ($user['role'] === 'staff') {

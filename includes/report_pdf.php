@@ -10,13 +10,12 @@ class OfficeReport extends FPDF
     {
         $this->SetTextColor(0, 0, 0);
         $this->SetFont('Helvetica', '', 9);
-        $this->Cell(0, 5, 'Republic of the Philippines  /  Province of Benguet', 0, 1, 'C');
+        $this->Cell(0, 5, 'Republic of the Philippines  /  Province of Benguet', 'LTR', 1, 'C');
         $this->SetFont('Helvetica', 'B', 15);
-        $this->Cell(0, 8, 'Municipality of Atok', 0, 1, 'C');
+        $this->Cell(0, 8, 'Municipality of Atok', 'LR', 1, 'C');
         $this->SetFont('Helvetica', '', 11);
-        $this->Cell(0, 7, 'Municipal Disaster Risk Reduction and Management Office', 0, 1, 'C');
+        $this->Cell(0, 7, 'Municipal Disaster Risk Reduction and Management Office', 'LBR', 1, 'C');
         $this->SetDrawColor(0, 0, 0);
-        $this->Line(17, $this->GetY() + 1, 193, $this->GetY() + 1);
         $this->Ln(4);
     }
 
@@ -25,7 +24,7 @@ class OfficeReport extends FPDF
         $this->SetY(-16);
         $this->SetTextColor(0, 0, 0);
         $this->SetFont('Helvetica', '', 9);
-        $this->Cell(0, 7, 'Page ' . $this->PageNo() . ' of {nb}', 'T', 0, 'R');
+        $this->Cell(0, 7, 'Page ' . $this->PageNo() . ' of {nb}', 1, 0, 'R');
     }
 
     public function section($heading)
@@ -81,7 +80,7 @@ class OfficeReport extends FPDF
         $this->SetTextColor(0, 0, 0);
         $this->SetFont('Helvetica', '', 10);
         $encoded = iconv('UTF-8', 'Windows-1252//TRANSLIT', $text);
-        $this->MultiCell(0, 5, $encoded, 0, 'L');
+        $this->MultiCell(0, 6, $encoded, 1, 'L');
     }
 
     public function table(array $headers, array $rows, array $widths)

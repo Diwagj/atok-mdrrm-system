@@ -49,6 +49,7 @@ if ($filters['date'] !== '') {
 }
 $where = $conditions ? ' WHERE ' . implode(' AND ', $conditions) : '';
 if (isset($_GET['list_pdf'])) {
+    requireRole('staff');
     if ($filterError) {
         http_response_code(400);
         exit($filterError);
@@ -65,7 +66,7 @@ if (isset($_GET['list_pdf'])) {
     foreach ($filters as $key=>$value) {
         if ($value !== '') $scope[] = ucfirst($key).': '.$value;
     }
-    printHistoryList($staff ? 'Current incident reports' : 'My incident reports', implode(' | ',$scope) ?: 'All current reports', ['Reference','Reported','Type','Barangay','Status'], $rows,[36,37,36,39,28]);
+    printHistoryList('Current incident reports', implode(' | ',$scope) ?: 'All current reports', ['Reference','Reported','Type','Barangay','Status'], $rows,[36,37,36,39,28]);
 }
 $query = $pdo->prepare('SELECT COUNT(*) FROM incidents' . $where);
 $query->execute($args);
@@ -85,7 +86,7 @@ require __DIR__ . '/../includes/header.php';
 <h1><?= $pageTitle ?></h1>
 <?php if ($filterError): ?><p role="alert"><?= h($filterError) ?></p><?php endif; ?>
 <a class="btn btn-primary mb-3" href="add.php"><?= $staff ? 'Record an incident' : 'Report an incident' ?></a>
-<a class="btn btn-outline-secondary mb-3" target="_blank" rel="noopener" href="?<?= h(http_build_query($filters + ['list_pdf'=>1])) ?>">Print current reports list</a>
+<?php if ($staff): ?><a class="btn btn-outline-secondary mb-3" target="_blank" rel="noopener" href="?<?= h(http_build_query($filters + ['list_pdf'=>1])) ?>">Print current reports list</a><?php endif; ?>
 <form method="get" class="row g-2 mb-3 filter-panel">
     <?php if (!$staff): ?>
         <label class="col-md-4">Search my reports
@@ -113,7 +114,7 @@ require __DIR__ . '/../includes/header.php';
         require __DIR__ . '/../includes/archive_selection.php'; ?>
     <?php endif; ?>
     <div class="table-responsive"><table class="table">
-            <thead><tr><?php if ($staff): ?><th>Select</th><?php endif; ?><th>Reference</th><th>Type</th><th>Barangay</th><th>Status</th><th>Reported</th><th>Actions</th></tr></thead>
+            <thead><tr><?php if ($staff): ?><th>Select</th><?php endif; ?><th>Reference</th><th>Type</th><th>Barangay</th><th>Status</th><th>Reported</th><?php if ($staff): ?><th>Actions</th><?php endif; ?></tr></thead>
             <tbody>
                 <?php foreach ($query as $row): ?>
                     <tr>
@@ -121,7 +122,7 @@ require __DIR__ . '/../includes/header.php';
                         <td><a href="view.php?id=<?= (int)$row['id'] ?>">ATOK-IR-<?= substr($row['reported_at'],0,4) ?>-<?= str_pad($row['id'],4,'0',STR_PAD_LEFT) ?></a></td>
                         <td><?= h($row['incident_type']) ?></td><td><?= h($row['barangay'] ?? 'Awaiting confirmation') ?></td>
                         <td><span class="status-badge status-<?= strtolower(h($row['status'])) ?>"><?= h($row['status']) ?></span></td><td><?= h($row['reported_at']) ?></td>
-                        <td><a class="btn btn-outline-secondary btn-sm" target="_blank" rel="noopener" href="view.php?id=<?= (int)$row['id'] ?>&amp;copy=1">Print</a></td>
+<?php if ($staff): ?>                        <td><a class="btn btn-outline-secondary btn-sm" target="_blank" rel="noopener" href="view.php?id=<?= (int)$row['id'] ?>&amp;copy=1">Print</a></td><?php endif; ?>
                     </tr>
                 <?php endforeach; ?>
             </tbody>
