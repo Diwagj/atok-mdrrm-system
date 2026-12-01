@@ -182,12 +182,12 @@ if (!$managing) {
                 $status = 'Low stock';
                 $low++;
             }
-            $rows[] = [$good['name'], $good['unit'], $good['balance'], $good['minimum_stock'], $status];
+            $rows[] = [$good['name'], $good['unit'], $status === 'In stock' ? $good['balance'] : $status, $good['minimum_stock']];
         }
         $pdf = startOfficeReport('Municipal relief inventory');
         $pdf->lineText(($attention ? 'Goods needing attention' : 'All stock levels') . ' | Search: ' . ($search !== '' ? $search : 'All'));
         $pdf->fields(['Matching goods' => count($rows), 'Low stock' => $low, 'Out of stock' => $empty]);
-        $pdf->table(['Good','Unit','Balance','Minimum','Stock status'], $rows, [59,28,26,26,37]);
+        $pdf->table(['Good','Unit','Available','Minimum'], $rows, [70,32,42,32]);
         $pdf->Output('I', 'municipal-relief-inventory.pdf');
         exit;
     }
@@ -218,9 +218,10 @@ require __DIR__ . '/../includes/header.php';
                         <td>
                             <?php if ((int)$row['balance'] === 0): ?>
                                 <span class="status-badge status-out">Out of stock</span>
+                            <?php elseif ($row['balance'] <= $row['minimum_stock']): ?>
+                                <span class="status-badge status-low stock-badge">Low stock</span>
                             <?php else: ?>
                                 <?= (int)$row['balance'] ?>
-                                <?php if ($row['balance'] <= $row['minimum_stock']): ?><span class="status-badge status-low stock-badge">Low stock</span><?php endif; ?>
                             <?php endif; ?>
                         </td>
                         <td><?= (int)$row['minimum_stock'] ?></td>
