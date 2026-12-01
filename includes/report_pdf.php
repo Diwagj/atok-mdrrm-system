@@ -10,11 +10,11 @@ class OfficeReport extends FPDF
     {
         $this->SetTextColor(0, 0, 0);
         $this->SetFont('Helvetica', '', 9);
-        $this->Cell(0, 5, 'Republic of the Philippines  /  Province of Benguet', 'LTR', 1, 'C');
+        $this->Cell(0, 5, 'Republic of the Philippines  /  Province of Benguet', 0, 1, 'C');
         $this->SetFont('Helvetica', 'B', 15);
-        $this->Cell(0, 8, 'Municipality of Atok', 'LR', 1, 'C');
+        $this->Cell(0, 8, 'Municipality of Atok', 0, 1, 'C');
         $this->SetFont('Helvetica', '', 11);
-        $this->Cell(0, 7, 'Municipal Disaster Risk Reduction and Management Office', 'LBR', 1, 'C');
+        $this->Cell(0, 7, 'Municipal Disaster Risk Reduction and Management Office', 0, 1, 'C');
         $this->SetDrawColor(0, 0, 0);
         $this->Ln(4);
     }
