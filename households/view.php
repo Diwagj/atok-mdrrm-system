@@ -98,6 +98,10 @@ require __DIR__ . '/../includes/header.php';
                         <span class="status-badge status-<?= $member['active'] ? 'available' : 'neutral' ?>"><?= $member['active'] ? 'Active member' : 'Inactive member' ?></span>
                         <?php if ($member['representative']): ?><span class="household-representative-badge">Household representative</span><?php endif; ?>
                     </span>
+                    <span class="household-member-account">
+                        Age when recorded: <?= $member['age_at_registration'] === null ? 'Not recorded' : (int) $member['age_at_registration'] . ' on ' . h($member['age_recorded_on']) ?>
+                        · Sex: <?= h($member['sex'] ?? 'Not recorded') ?>
+                    </span>
                     <?php if ($member['account_id']): ?>
                         <span class="household-member-account"><?= h($member['email']) ?> · <?= $member['account_active'] ? 'Sign-in active' : 'Sign-in inactive' ?></span>
                     <?php else: ?>

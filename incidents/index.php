@@ -90,6 +90,7 @@ require __DIR__ . '/../includes/header.php';
 <h1><?= $pageTitle ?></h1>
 <?php if ($filterError): ?><p role="alert"><?= h($filterError) ?></p><?php endif; ?>
 <a class="btn btn-primary mb-3" href="add.php"><?= $staff ? 'Record an incident' : 'Report an incident' ?></a>
+<?php if ($staff): ?><a class="btn btn-outline-secondary mb-3" target="_blank" rel="noopener" href="intake-sheet.php">Print paper intake worksheet</a><?php endif; ?>
 <?php if ($staff): ?><a class="btn btn-outline-secondary mb-3" target="_blank" rel="noopener" href="?<?= h(http_build_query($filters + ['list_pdf'=>1])) ?>">Print current reports list</a><?php endif; ?>
 <form method="get" class="row g-2 mb-3 filter-panel">
     <?php if (!$staff): ?>

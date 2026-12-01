@@ -46,6 +46,13 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
     if ($occurred !== '' && (!$date || $date->format('Y-m-d\TH:i') !== $occurred || $date->getTimestamp() > time())) {
         $error = 'Enter a valid occurrence time in the past (Philippine time).';
     }
+    $received = $staff ? posted('received_at') : '';
+    $receivedDate = $received === ''
+        ? null
+        : DateTimeImmutable::createFromFormat('!Y-m-d\TH:i', $received, new DateTimeZone('Asia/Manila'));
+    if ($received !== '' && (!$receivedDate || $receivedDate->format('Y-m-d\TH:i') !== $received || $receivedDate->getTimestamp() > time())) {
+        $error = 'Enter a valid office-received time in the past (Philippine time).';
+    }
     $severity = $staff ? trim(posted('severity')) : '';
     $counts = [];
     foreach (['affected_count','injured_count'] as $field) {
@@ -95,11 +102,12 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
         try {
             $pdo->beginTransaction();
             $query = $pdo->prepare(
-                'INSERT INTO incidents(submitted_by,source,contact_name,contact_phone,incident_type,barangay,location,description,latitude,longitude,occurred_at,severity,affected_count,injured_count) VALUES(?,?,?,?,?,?,?,?,?,?,?,?,?,?)'
+                'INSERT INTO incidents(submitted_by,source,received_at,contact_name,contact_phone,incident_type,barangay,location,description,latitude,longitude,occurred_at,severity,affected_count,injured_count) VALUES(?,?,?,?,?,?,?,?,?,?,?,?,?,?,?)'
             );
             $query->execute([
                 $user['id'],
                 $source,
+                $receivedDate ? $receivedDate->format('Y-m-d H:i:s') : null,
                 $name,
                 $phone,
                 $type,
@@ -149,6 +157,9 @@ require __DIR__ . '/../includes/header.php';
             <?php foreach (['affected_count'=>'Affected people','injured_count'=>'Injured people'] as $key=>$label): ?>
                 <label><?= $label ?> (blank if unknown)<input type="number" min="0" class="form-control" name="<?= $key ?>" value="<?= h(posted($key)) ?>"></label>
             <?php endforeach; ?>
+            <label>Time received by the office (optional; Philippine time)
+                <input type="datetime-local" class="form-control" name="received_at" value="<?= h(posted('received_at')) ?>">
+            </label>
         <?php endif; ?>
         <label>Time incident occurred (optional, Philippine time)<input type="datetime-local" class="form-control" name="occurred_at" value="<?= h(posted('occurred_at')) ?>"></label>
         <label class="d-block mb-2">Contact name<input class="form-control" required maxlength="100" name="name" value="<?= h($name) ?>"></label>

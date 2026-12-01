@@ -63,7 +63,12 @@ CREATE TABLE household_members (
     id INT UNSIGNED AUTO_INCREMENT PRIMARY KEY,
     household_id INT UNSIGNED NOT NULL,
     full_name VARCHAR(100) NOT NULL,
+    age_at_registration TINYINT UNSIGNED NULL,
+    age_recorded_on DATE NULL,
+    sex ENUM('Female','Male','Prefer not to say') NULL,
     active BOOLEAN NOT NULL DEFAULT TRUE,
+    CHECK (age_at_registration IS NULL OR age_at_registration <= 120),
+    CHECK ((age_at_registration IS NULL) = (age_recorded_on IS NULL)),
     UNIQUE (household_id, id),
     FOREIGN KEY (household_id) REFERENCES households_history_labels(id)
 ) ENGINE=InnoDB;
@@ -97,11 +102,16 @@ CREATE TABLE incidents (
     id INT UNSIGNED AUTO_INCREMENT PRIMARY KEY,
     submitted_by INT UNSIGNED NOT NULL,
     source ENUM('Resident','Phone','Walk-in','SMS','Messenger','Radio') NOT NULL,
+    received_at DATETIME NULL,
     occurred_at DATETIME NULL,
     severity VARCHAR(80) NULL,
     affected_count INT UNSIGNED NULL,
     injured_count INT UNSIGNED NULL,
     confirmed_by VARCHAR(100) NULL,
+    hazard_contained BOOLEAN NULL,
+    victims_assisted BOOLEAN NULL,
+    area_confirmed_safe BOOLEAN NULL,
+    post_incident_report_ref VARCHAR(255) NULL,
     contact_name VARCHAR(100) NOT NULL,
     contact_phone VARCHAR(13) NOT NULL,
     incident_type VARCHAR(30) NOT NULL,
@@ -194,8 +204,13 @@ CREATE TABLE evacuation_walkins (
     name VARCHAR(100) NOT NULL,
     address VARCHAR(255) NOT NULL,
     phone VARCHAR(13) NOT NULL,
+    age_at_registration TINYINT UNSIGNED NULL,
+    age_recorded_on DATE NULL,
+    sex ENUM('Female','Male','Prefer not to say') NULL,
     latitude DECIMAL(10,7) NULL,
     longitude DECIMAL(10,7) NULL,
+    CHECK (age_at_registration IS NULL OR age_at_registration <= 120),
+    CHECK ((age_at_registration IS NULL) = (age_recorded_on IS NULL)),
     UNIQUE (name,address,phone)
 ) ENGINE=InnoDB;
 
@@ -205,6 +220,7 @@ CREATE TABLE evacuation_stays (
     center_id INT UNSIGNED NOT NULL,
     member_id INT UNSIGNED NULL,
     walkin_id INT UNSIGNED NULL,
+    category ENUM('Transient','Visitor','Unregistered') NULL,
     arrived_at TIMESTAMP NOT NULL DEFAULT CURRENT_TIMESTAMP,
     arrived_by INT UNSIGNED NOT NULL,
     left_at TIMESTAMP NULL,
@@ -344,6 +360,7 @@ ALTER TABLE relief_distributions_history_labels
     ADD address_at_issue VARCHAR(255) NULL,
     ADD family_size_at_issue INT UNSIGNED NULL,
     ADD issue_location VARCHAR(255) NULL,
+    ADD eligibility_basis VARCHAR(120) NULL,
     ADD issuer_at_issue VARCHAR(100) NULL;
 ALTER TABLE distribution_items ADD name_at_issue VARCHAR(100) NULL, ADD unit_at_issue VARCHAR(40) NULL;
 ALTER TABLE relief_goods ADD classification ENUM('Food','Non-food') NULL, ADD track_expiry BOOLEAN NOT NULL DEFAULT FALSE;

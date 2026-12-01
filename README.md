@@ -18,7 +18,16 @@ Do not import `database/website.sql` over an existing database; it is only for a
 1. `database/upgrade-incident-intake.sql`
 2. `database/upgrade-sitreps-receipts.sql`
 3. `database/upgrade-batches.sql`
+4. `database/upgrade-operations-review.sql`
 
 These upgrades assume the existing schema from the stakeholder implementation branch. Apply them in order; do not skip a script or rerun one that has already succeeded. New installations already include these changes in `database/website.sql`. Use a disposable copy of the database to rehearse upgrades before changing a live installation.
+
+The operations-review upgrade adds optional member/evacuee age and sex fields, arrival categories on walk-in evacuation stays, office-received time, incident closure confirmations and a post-incident report reference, and the staff-recorded basis on relief receipts. Existing values remain unknown; the upgrade does not fill them with guesses.
+
+## Weak-connectivity fallback
+
+The application does not work offline or queue changes for later synchronization. When staff cannot reach the application server, use the pre-printed radio/phone intake worksheet from **Incident reports → Print paper intake worksheet** (print copies while connected). Log the time received by the office separately from when the incident occurred. Keep the paper record secure; an authorized staff member enters it when the application is reachable, preserving the original received time. Verify the saved entry against the paper record. Never treat a paper worksheet as if it were already saved in the system.
+
+The worksheet and application are operational aids, not an approved municipal privacy notice or retention policy. The privacy notice draft in `submission/privacy-notice-draft.md` requires review and completion by the municipality before operational deployment.
 
 [Thirty-minute live demo and nine presenter assignments](submission/presentation.md)

@@ -22,6 +22,10 @@ if ($_SERVER['REQUEST_METHOD'] === 'GET' && isset($_GET['copy'])) {
         'Reporter' => $report['contact_name'],
         'Contact number' => $report['contact_phone']
     ]);
+    $pdf->fields([
+        'Received by office' => $report['received_at'] ?? 'Not recorded',
+        'Entered in system' => $report['reported_at']
+    ]);
     $pdf->fields(['Occurred (Philippine time)' => $report['occurred_at'] ?? 'Unknown']);
     $pdf->section('I. Incident location');
     $coordinates =
@@ -40,6 +44,12 @@ if ($_SERVER['REQUEST_METHOD'] === 'GET' && isset($_GET['copy'])) {
         $pdf->section('Response history');
         if ($report['confirmed_by']) {
             $pdf->fields(['Containment confirmed by' => $report['confirmed_by']]);
+            $pdf->fields([
+                'Hazard contained' => $report['hazard_contained'] ? 'Yes' : 'Not recorded',
+                'People assisted / transported' => $report['victims_assisted'] ? 'Yes' : 'Not recorded',
+                'Area confirmed safe' => $report['area_confirmed_safe'] ? 'Yes' : 'Not recorded'
+            ]);
+            $pdf->lineText('Post-incident report: ' . ($report['post_incident_report_ref'] ?? 'Not recorded'));
         }
         $query = $pdo->prepare('SELECT a.recorded_at,a.action_taken,a.remarks,t.name,s.full_name FROM response_actions a
             LEFT JOIN response_teams_history_labels t ON t.id=a.team_id JOIN accounts_history_labels s ON s.id=a.staff_id WHERE a.incident_id=? ORDER BY a.recorded_at,a.id');
@@ -144,7 +154,19 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
                 if ($leader === '' || mb_strlen($leader) > 100) {
                     throw new DomainException('Name the team leader who confirmed containment before final completion.');
                 }
-                $pdo->prepare('UPDATE incidents SET confirmed_by=? WHERE id=?')->execute([$leader,$id]);
+                $reportReference = trim(posted('post_incident_report_ref'));
+                if (
+                    posted('hazard_contained') !== 'yes' ||
+                    posted('victims_assisted') !== 'yes' ||
+                    posted('area_confirmed_safe') !== 'yes'
+                ) {
+                    throw new DomainException('Confirm that the hazard is contained, affected people are assisted or transported, and the area is safe before resolving.');
+                }
+                if ($reportReference === '' || mb_strlen($reportReference) > 255) {
+                    throw new DomainException('Enter the submitted post-incident report reference or title.');
+                }
+                $pdo->prepare('UPDATE incidents SET confirmed_by=?,hazard_contained=1,victims_assisted=1,area_confirmed_safe=1,post_incident_report_ref=? WHERE id=?')
+                    ->execute([$leader, $reportReference, $id]);
                 $status = 'Resolved';
             }
         } else {
@@ -207,8 +229,12 @@ require __DIR__ . '/../includes/header.php';
 <a class="btn btn-outline-secondary" href="index.php">Return to reports</a>
 <p>Occurred (Philippine time): <?= h($report['occurred_at'] ?? 'Unknown') ?></p>
 <?php if ($staff): ?>
+    <p>Received by office: <?= h($report['received_at'] ?? 'Not recorded') ?> · Entered in system: <?= h($report['reported_at']) ?></p>
     <p>Reported severity: <?= h($report['severity'] ?? 'Unknown') ?> · Affected: <?= h($report['affected_count'] ?? 'Unknown') ?> · Injured: <?= h($report['injured_count'] ?? 'Unknown') ?></p>
-    <?php if ($report['confirmed_by']): ?><p>Containment confirmed by <?= h($report['confirmed_by']) ?></p><?php endif; ?>
+    <?php if ($report['confirmed_by']): ?>
+        <p>Final confirmation by <?= h($report['confirmed_by']) ?> · Hazard contained: Yes · People assisted/transported: Yes · Area confirmed safe: Yes</p>
+        <p>Post-incident report: <?= h($report['post_incident_report_ref'] ?? 'Not recorded') ?></p>
+    <?php endif; ?>
 <?php endif; ?>
 <?php if ($staff): ?>
     <?php
@@ -258,7 +284,17 @@ require __DIR__ . '/../includes/header.php';
                 <p>Resume this assignment when work can continue. Every assignment must complete before resolution.</p>
                 <button class="btn btn-outline-primary" name="action" value="Resume">Resume assignment</button>
             <?php else: ?>
-                <label>Leader confirming containment (final completion)<input class="form-control" name="confirmed_by" maxlength="100"></label>
+                <label>Team leader confirming final closure<input class="form-control" name="confirmed_by" maxlength="100"></label>
+                <fieldset class="border rounded p-3 my-2">
+                    <legend class="float-none w-auto px-1 fs-6">Final closure confirmations</legend>
+                    <p class="form-text">Required only when this completion closes the last active team assignment.</p>
+                    <label class="d-block"><input type="checkbox" name="hazard_contained" value="yes"> Hazard is contained</label>
+                    <label class="d-block"><input type="checkbox" name="victims_assisted" value="yes"> Affected people have been assisted or transported</label>
+                    <label class="d-block"><input type="checkbox" name="area_confirmed_safe" value="yes"> Area has been confirmed safe</label>
+                    <label class="d-block mt-2">Submitted post-incident report reference or title
+                        <input class="form-control" name="post_incident_report_ref" maxlength="255">
+                    </label>
+                </fieldset>
                 <button class="btn btn-primary" name="action" value="Complete">Complete assignment</button>
                 <button class="btn btn-outline-secondary" name="action" value="Record progress">Record progress</button>
                 <button class="btn btn-outline-danger" name="action" value="Cancel">Cancel assignment</button>

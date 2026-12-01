@@ -60,7 +60,7 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
                     throw new DomainException('Insufficient capacity for this group. Nobody was checked in.');
                 }
                 $member = $pdo->prepare(
-                    'SELECT id FROM household_members WHERE id=? AND household_id=? AND active=1 FOR UPDATE'
+                    'SELECT id,age_at_registration,age_recorded_on,sex FROM household_members WHERE id=? AND household_id=? AND active=1 FOR UPDATE'
                 );
                 $insert = $pdo->prepare(
                     'INSERT INTO evacuation_stays(center_id,member_id,arrived_by) VALUES(?,?,?)'
@@ -88,14 +88,21 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
                     $query = $pdo->prepare('SELECT id FROM evacuation_walkins WHERE id=?');
                     $query->execute([posted('walkin')]);
                     $person = $query->fetchColumn();
+                    $category = posted('category');
 
-                    if (!$person) {
-                        throw new DomainException('Select a returning person.');
+                    if (!$person || !in_array($category, ['Transient', 'Visitor', 'Unregistered'], true)) {
+                        throw new DomainException('Select a returning person and arrival category.');
                     }
                 } else {
                     $name = trim(posted('name'));
                     $address = trim(posted('address'));
                     $phone = trim(posted('phone'));
+                    $category = posted('category');
+                    $ageInput = posted('age_at_registration');
+                    $age = $ageInput === ''
+                        ? null
+                        : filter_var($ageInput, FILTER_VALIDATE_INT, ['options' => ['min_range' => 0, 'max_range' => 120]]);
+                    $sex = posted('sex');
                     $latitude = posted('latitude');
                     $longitude = posted('longitude');
                     $locationProblems = locationErrors($address, $latitude, $longitude);
@@ -108,22 +115,35 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
                         mb_strlen($name) > 100 ||
                         $address === '' ||
                         mb_strlen($address) > 255 ||
-                        !validMobileNumber($phone)
+                        !validMobileNumber($phone) ||
+                        !in_array($category, ['Transient', 'Visitor', 'Unregistered'], true) ||
+                        ($ageInput !== '' && !is_int($age)) ||
+                        !in_array($sex, ['', 'Female', 'Male', 'Prefer not to say'], true)
                     ) {
                         throw new DomainException(
-                            'Enter a name, address and valid mobile number (personal or guardian).'
+                            'Enter a name, address, valid mobile number, walk-in category and valid optional demographic values.'
                         );
                     }
                     if (str_starts_with($phone, '+63')) {
                         $phone = '0' . substr($phone, 3);
                     }
-                    $query = $pdo->prepare('INSERT INTO evacuation_walkins(name,address,phone,latitude,longitude)
-                        VALUES(?,?,?,?,?) ON DUPLICATE KEY UPDATE id=LAST_INSERT_ID(id),
+                    $ageRecordedOn = $age === null
+                        ? null
+                        : (new DateTimeImmutable('now', new DateTimeZone('Asia/Manila')))->format('Y-m-d');
+                    $query = $pdo->prepare('INSERT INTO evacuation_walkins(name,address,phone,age_at_registration,age_recorded_on,sex,latitude,longitude)
+                        VALUES(?,?,?,?,?,?,?,?) ON DUPLICATE KEY UPDATE id=LAST_INSERT_ID(id),
+                        age_recorded_on=IF(VALUES(age_at_registration) IS NULL,age_recorded_on,
+                            IF(age_at_registration <=> VALUES(age_at_registration),age_recorded_on,VALUES(age_recorded_on))),
+                        age_at_registration=COALESCE(VALUES(age_at_registration),age_at_registration),
+                        sex=COALESCE(VALUES(sex),sex),
                         latitude=COALESCE(VALUES(latitude),latitude),longitude=COALESCE(VALUES(longitude),longitude)');
                     $query->execute([
                         $name,
                         $address,
                         $phone,
+                        $age,
+                        $ageRecordedOn,
+                        $sex === '' ? null : $sex,
                         $latitude === '' ? null : $latitude,
                         $longitude === '' ? null : $longitude
                     ]);
@@ -142,9 +162,9 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
                     }
                 }
                 $query = $pdo->prepare(
-                    'INSERT INTO evacuation_stays(center_id,walkin_id,arrived_by) VALUES(?,?,?)'
+                    'INSERT INTO evacuation_stays(center_id,walkin_id,category,arrived_by) VALUES(?,?,?,?)'
                 );
-                $query->execute([$id, $person, $user['id']]);
+                $query->execute([$id, $person, $category, $user['id']]);
             } else {
                 throw new DomainException('Choose an arrival or checkout action.');
             }
@@ -240,7 +260,7 @@ require __DIR__ . '/../includes/header.php';
         <?php endif; ?>
         <p>Uncheck anyone who has not arrived.</p>
             <?php
-            $query = $pdo->prepare('SELECT m.id,m.full_name,s.id AS stay FROM household_members m LEFT JOIN evacuation_stays s ON s.member_id=m.id AND s.left_at IS NULL WHERE household_id=? AND active=1 ORDER BY m.full_name,m.id');
+            $query = $pdo->prepare('SELECT m.id,m.full_name,m.age_at_registration,m.age_recorded_on,m.sex,s.id AS stay FROM household_members m LEFT JOIN evacuation_stays s ON s.member_id=m.id AND s.left_at IS NULL WHERE household_id=? AND active=1 ORDER BY m.full_name,m.id');
             $query->execute([$householdId]);
             $available = 0;
 
@@ -251,7 +271,10 @@ require __DIR__ . '/../includes/header.php';
                 $checked = !$member['stay'] && (!$error || in_array((string)$member['id'], (array)($_POST['members'] ?? []),true));
             ?>
         <label class="d-block"><input type="checkbox" name="members[]" value="<?= (int)$member['id'] ?>" <?= $member['stay'] ? 'disabled' : '' ?> <?= $checked ? 'checked' : '' ?>>
-            <?= h($member['full_name']) ?> <?= $member['stay'] ? '· Already staying' : '' ?>
+            <?= h($member['full_name']) ?>
+            · Age <?= $member['age_at_registration'] === null ? 'not recorded' : (int) $member['age_at_registration'] . ' (as of ' . h($member['age_recorded_on']) . ')' ?>
+            · Sex <?= h($member['sex'] ?? 'not recorded') ?>
+            <?= $member['stay'] ? '· Already staying' : '' ?>
         </label>
     <?php endforeach; ?>
     <?php if ($available): ?>
@@ -268,6 +291,28 @@ require __DIR__ . '/../includes/header.php';
         <label class="col-md-6">Full name<input class="form-control" name="name" maxlength="100" required value="<?= h(posted('name')) ?>"></label>
         <label class="col-md-6">Mobile number (personal or guardian)<input class="form-control" type="tel" name="phone" maxlength="13" required value="<?= h(posted('phone')) ?>"></label>
     </div>
+    <div class="row g-2 my-2">
+        <label class="col-md-6">Arrival category
+            <select class="form-select" name="category" required>
+                <option value="">Choose category</option>
+                <?php foreach (['Transient', 'Visitor', 'Unregistered'] as $categoryOption): ?>
+                    <option value="<?= h($categoryOption) ?>" <?= posted('category') === $categoryOption ? 'selected' : '' ?>><?= h($categoryOption) ?></option>
+                <?php endforeach; ?>
+            </select>
+        </label>
+        <label class="col-md-3">Age when recorded (optional)
+            <input class="form-control" type="number" name="age_at_registration" min="0" max="120" value="<?= h(posted('age_at_registration')) ?>">
+        </label>
+        <label class="col-md-3">Sex (optional)
+            <select class="form-select" name="sex">
+                <option value="">Not recorded</option>
+                <?php foreach (['Female', 'Male', 'Prefer not to say'] as $sexOption): ?>
+                    <option value="<?= h($sexOption) ?>" <?= posted('sex') === $sexOption ? 'selected' : '' ?>><?= h($sexOption) ?></option>
+                <?php endforeach; ?>
+            </select>
+        </label>
+    </div>
+    <p class="form-text">Leave age or sex blank if unknown or not provided. Age is stored with its recorded date, not treated as a birth date.</p>
     <?php require __DIR__ . '/../map/picker.php'; ?>
     <p class="mb-3">A selected point is saved with the private walk-in record for staff use. It is not shown on the community map.</p>
     <button class="btn btn-primary" name="action" value="new">Register and check in</button>
@@ -280,7 +325,7 @@ require __DIR__ . '/../includes/header.php';
     <a class="btn btn-primary" href="?id=<?= (int)$id ?>&amp;tab=walkin&amp;action=add">Add walk-in</a>
 </form>
     <?php
-        $query = $pdo->prepare("SELECT w.*,s.id AS stay,c.name AS active_center FROM evacuation_walkins w
+        $query = $pdo->prepare("SELECT w.*,s.id AS stay,s.category,c.name AS active_center FROM evacuation_walkins w
             LEFT JOIN evacuation_stays s ON s.walkin_id=w.id AND s.left_at IS NULL
             LEFT JOIN evacuation_centers_history_labels c ON c.id=s.center_id
             WHERE (?='' OR w.name LIKE ? ESCAPE '!')
@@ -294,11 +339,13 @@ require __DIR__ . '/../includes/header.php';
     <p class="empty-state"><?= $search === '' ? 'No walk-in records have been added yet.' : 'No walk-ins match this name.' ?> Use Add walk-in to register a person.</p>
 <?php else: ?>
     <div class="table-responsive"><table class="table record-list-table">
-            <thead><tr><th>Name</th><th>Address</th><th>Mobile</th><th>Current stay</th><th>Action</th></tr></thead>
+            <thead><tr><th>Name</th><th>Active arrival category</th><th>Age / sex</th><th>Address</th><th>Mobile</th><th>Current stay</th><th>Action</th></tr></thead>
             <tbody>
                 <?php foreach (array_slice($matches,0,20) as $row): ?>
                     <tr>
                         <td><?= h($row['name']) ?></td>
+                        <td><?= $row['stay'] ? h($row['category'] ?? 'Not recorded') : '—' ?></td>
+                        <td><?= $row['age_at_registration'] === null ? 'Not recorded' : (int) $row['age_at_registration'] . ' on ' . h($row['age_recorded_on']) ?> · <?= h($row['sex'] ?? 'Not recorded') ?></td>
                         <td><?= h($row['address']) ?></td>
                         <td><?= h($row['phone']) ?></td>
                         <td><?= $row['stay'] ? h($row['active_center']) : 'Not staying' ?></td>
@@ -306,6 +353,16 @@ require __DIR__ . '/../includes/header.php';
                             <form method="post" class="m-0">
                                 <?= csrfField() ?>
                                 <input type="hidden" name="walkin" value="<?= (int)$row['id'] ?>">
+                                <?php if (!$row['stay']): ?>
+                                    <label class="d-block mb-1">Arrival category
+                                        <select class="form-select form-select-sm" name="category" required>
+                                            <option value="">Choose</option>
+                                            <?php foreach (['Transient', 'Visitor', 'Unregistered'] as $categoryOption): ?>
+                                                <option value="<?= h($categoryOption) ?>" <?= posted('category') === $categoryOption ? 'selected' : '' ?>><?= h($categoryOption) ?></option>
+                                            <?php endforeach; ?>
+                                        </select>
+                                    </label>
+                                <?php endif; ?>
                                 <button class="btn btn-outline-primary btn-sm" name="action" value="returning" <?= $row['stay'] ? 'disabled' : '' ?>><?= $row['stay'] ? 'Already staying' : 'Check in' ?></button>
                             </form>
                         </td>
@@ -332,10 +389,11 @@ require __DIR__ . '/../includes/header.php';
 <?php if (!$stays): ?><p>No stays to show.</p><?php endif; ?>
 <?php if ($stays): ?>
 <div class="table-responsive"><table class="table log-table">
-            <thead><tr><th>Person</th><th>Arrived</th><th>Left</th><th>Action</th></tr></thead>
+            <thead><tr><th>Person</th><th>Arrival category</th><th>Arrived</th><th>Left</th><th>Action</th></tr></thead>
             <tbody><?php foreach ($stays as $stay): ?>
                     <tr>
                         <td><strong><?= h($stay['person']) ?></strong></td>
+                        <td><?= h($stay['category'] ?? 'Household member / not applicable') ?></td>
                         <td class="log-time"><?= h($stay['arrived_at']) ?></td>
                         <td class="log-time"><?= h($stay['left_at'] ?? 'Currently staying') ?></td>
                         <td><?php if (!$stay['left_at']): ?>

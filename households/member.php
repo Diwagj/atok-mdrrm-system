@@ -15,6 +15,9 @@ $editing = isset($_GET['member']);
 $member = [
     'full_name' => '',
     'active' => 1,
+    'age_at_registration' => null,
+    'age_recorded_on' => null,
+    'sex' => null,
     'representative' => null,
     'account_id' => null,
     'account_active' => null,
@@ -108,9 +111,19 @@ if ($saving) {
         $email = trim(posted('email'));
         $active = posted('active') === 'yes';
         $represent = posted('represent') === 'yes';
+        $ageInput = posted('age_at_registration');
+        $age = $ageInput === ''
+            ? null
+            : filter_var($ageInput, FILTER_VALIDATE_INT, ['options' => ['min_range' => 0, 'max_range' => 120]]);
+        $sex = posted('sex');
+        $today = new DateTimeImmutable('now', new DateTimeZone('Asia/Manila'));
 
         if ($name === '' || mb_strlen($name) > 100) {
             $error = 'Enter a member name of up to 100 characters.';
+        } elseif ($ageInput !== '' && !is_int($age)) {
+            $error = 'Enter an age from 0 to 120, or leave it unknown.';
+        } elseif (!in_array($sex, ['', 'Female', 'Male', 'Prefer not to say'], true)) {
+            $error = 'Choose a listed sex value or leave it unknown.';
         } elseif (
             $member['account_id'] &&
             (strlen($email) > 254 || !filter_var($email, FILTER_VALIDATE_EMAIL))
@@ -122,10 +135,15 @@ if ($saving) {
             try {
                 if ($editing) {
                     $memberId = $member['id'];
+                    $ageRecordedOn = $age === null
+                        ? null
+                        : ($age === ($member['age_at_registration'] === null ? null : (int) $member['age_at_registration'])
+                            ? $member['age_recorded_on']
+                            : $today->format('Y-m-d'));
                     $query = $pdo->prepare(
-                        'UPDATE household_members SET full_name=?,active=? WHERE id=? AND household_id=?'
+                        'UPDATE household_members SET full_name=?,age_at_registration=?,age_recorded_on=?,sex=?,active=? WHERE id=? AND household_id=?'
                     );
-                    $query->execute([$name, (int) $active, $memberId, $id]);
+                    $query->execute([$name, $age, $ageRecordedOn, $sex === '' ? null : $sex, (int) $active, $memberId, $id]);
 
                     if ($member['account_id']) {
                         if ($active) {
@@ -142,9 +160,16 @@ if ($saving) {
                     }
                 } else {
                     $query = $pdo->prepare(
-                        'INSERT INTO household_members(household_id,full_name,active) VALUES(?,?,?)'
+                        'INSERT INTO household_members(household_id,full_name,age_at_registration,age_recorded_on,sex,active) VALUES(?,?,?,?,?,?)'
                     );
-                    $query->execute([$id, $name, (int) $active]);
+                    $query->execute([
+                        $id,
+                        $name,
+                        $age,
+                        $age === null ? null : $today->format('Y-m-d'),
+                        $sex === '' ? null : $sex,
+                        (int) $active
+                    ]);
                     $memberId = $pdo->lastInsertId();
                 }
                 if ($represent) {
@@ -178,6 +203,8 @@ if ($saving) {
         $member['full_name'] = $name;
         $member['email'] = $email;
         $member['active'] = $active;
+        $member['age_at_registration'] = $ageInput === '' ? null : $ageInput;
+        $member['sex'] = $sex;
     }
 }
 
@@ -196,6 +223,20 @@ require __DIR__ . '/../includes/header.php';
 <form method="post" class="household-member-form form-panel workflow-form">
     <?= csrfField() ?>
     <label class="d-block mb-2">Full name<input class="form-control" name="name" maxlength="100" required value="<?= h($member['full_name']) ?>"></label>
+    <div class="row g-2">
+        <label class="col-md-6">Age when recorded (optional)
+            <input class="form-control" type="number" name="age_at_registration" min="0" max="120" value="<?= h($member['age_at_registration'] ?? '') ?>">
+            <span class="form-text"><?= $member['age_recorded_on'] ? 'Recorded on ' . h($member['age_recorded_on']) . '. Update only when verified.' : 'Leave blank if unknown.' ?></span>
+        </label>
+        <label class="col-md-6">Sex (optional)
+            <select class="form-select" name="sex">
+                <option value="">Not recorded</option>
+                <?php foreach (['Female', 'Male', 'Prefer not to say'] as $option): ?>
+                    <option value="<?= h($option) ?>" <?= ($member['sex'] ?? '') === $option ? 'selected' : '' ?>><?= h($option) ?></option>
+                <?php endforeach; ?>
+            </select>
+        </label>
+    </div>
     <?php if (!empty($member['account_id'])): ?>
         <label class="household-login-email d-block mb-2">Resident login email
             <input class="form-control" type="email" name="email" maxlength="254" required autocomplete="email" value="<?= h($member['email']) ?>">

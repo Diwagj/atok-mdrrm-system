@@ -17,6 +17,8 @@ $error = '';
 $household = posted('household');
 $receiver = trim(posted('receiver'));
 $issueLocation = trim(posted('issue_location'));
+$eligibilityBasis = trim(posted('eligibility_basis'));
+$eligibilityBasisDetail = trim(posted('eligibility_basis_detail'));
 $quantities = $_POST['quantities'] ?? [];
 $distributing = ($_GET['action'] ?? '') === 'distribute';
 $key = bin2hex(random_bytes(16));
@@ -41,6 +43,16 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
         }
         if ($issueLocation === '' || mb_strlen($issueLocation) > 255) {
             throw new DomainException('Enter the distribution location (up to 255 characters).');
+        }
+        if (!in_array($eligibilityBasis, ['', 'RDANA', 'Evacuation center registration', 'Barangay assessment', 'Other'], true)) {
+            throw new DomainException('Choose a listed staff-recorded eligibility basis.');
+        }
+        if (
+            mb_strlen($eligibilityBasisDetail) > 90 ||
+            ($eligibilityBasisDetail !== '' && $eligibilityBasis !== 'Other') ||
+            ($eligibilityBasis === 'Other' && $eligibilityBasisDetail === '')
+        ) {
+            throw new DomainException('For Other, enter a short basis detail (up to 90 characters); leave it blank for the listed options.');
         }
         if (isset($_POST['goods'])) {
             $quantities = [];
@@ -91,9 +103,12 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
         );
         $query->execute([$household, $receiver, $user['id'], $key, $recipient['barangay']]);
         $distribution = $pdo->lastInsertId();
-        $snapshot = $pdo->prepare('UPDATE relief_distributions_history_labels SET address_at_issue=?, issue_location=?, issuer_at_issue=?,
+        $snapshot = $pdo->prepare('UPDATE relief_distributions_history_labels SET address_at_issue=?, issue_location=?, eligibility_basis=?, issuer_at_issue=?,
             family_size_at_issue=(SELECT COUNT(*) FROM household_members WHERE household_id=? AND active=1 AND archived_at IS NULL) WHERE id=?');
-        $snapshot->execute([$recipient['address'], $issueLocation, $user['full_name'], $household, $distribution]);
+        $basisSnapshot = $eligibilityBasis === ''
+            ? null
+            : ($eligibilityBasis === 'Other' ? 'Other: ' . $eligibilityBasisDetail : $eligibilityBasis);
+        $snapshot->execute([$recipient['address'], $issueLocation, $basisSnapshot, $user['full_name'], $household, $distribution]);
         $stock = $pdo->prepare('SELECT name,unit,balance FROM relief_goods WHERE archived_at IS NULL AND id=? FOR UPDATE');
         $deduct = $pdo->prepare('UPDATE relief_goods SET balance=balance-? WHERE id=?');
         $movement = $pdo->prepare(
@@ -132,7 +147,7 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
                 : 'Could not save. Check the selected records and history for a duplicate.';
     }
 }
-$historySql = 'SELECT d.address_at_issue,d.family_size_at_issue,d.issue_location,d.issuer_at_issue,d.id,d.distributed_at,d.receiver,d.barangay_at_issue,h.barangay,h.address,m.full_name AS representative,a.full_name AS encoder
+$historySql = 'SELECT d.address_at_issue,d.family_size_at_issue,d.issue_location,d.eligibility_basis,d.issuer_at_issue,d.id,d.distributed_at,d.receiver,d.barangay_at_issue,h.barangay,h.address,m.full_name AS representative,a.full_name AS encoder
     FROM relief_distributions_history_labels d JOIN households_history_labels h ON h.id=d.household_id
     LEFT JOIN household_representatives r ON r.household_id=h.id LEFT JOIN household_members m ON m.id=r.member_id
     JOIN accounts_history_labels a ON a.id=d.staff_id';
@@ -154,6 +169,7 @@ if (isset($_GET['receipt'])) {
         'Address / sitio at issue' => $receipt['address_at_issue'] ?? 'Not recorded at issue',
         'Family size (registered active members)' => $receipt['family_size_at_issue'] ?? 'Not recorded at issue',
         'Distribution location' => $receipt['issue_location'] ?? 'Not recorded at issue',
+        'Staff-recorded eligibility basis' => $receipt['eligibility_basis'] ?? 'Not recorded at issue',
         'Issuing staff' => $receipt['issuer_at_issue'] ?? 'Not recorded at issue'
     ];
     $legacy = in_array(1, array_column($items, 'legacy'));
@@ -245,6 +261,18 @@ require __DIR__ . '/includes/header.php';
     <label class="d-block mb-2">Household member<select class="form-select" id="receiver-names"><option value="">Other receiver / enter name below</option></select></label>
     <label class="d-block mb-2">Distribution location<input class="form-control" name="issue_location" maxlength="255" required value="<?= h($issueLocation) ?>"></label>
     <label class="d-block mb-2">Received by<input class="form-control" name="receiver" required maxlength="100" value="<?= h($receiver) ?>"></label>
+    <label class="d-block mb-2">Staff-recorded eligibility basis (optional)
+        <select class="form-select" name="eligibility_basis">
+            <option value="">Not recorded</option>
+            <?php foreach (['RDANA', 'Evacuation center registration', 'Barangay assessment', 'Other'] as $basis): ?>
+                <option value="<?= h($basis) ?>" <?= $eligibilityBasis === $basis ? 'selected' : '' ?>><?= h($basis) ?></option>
+            <?php endforeach; ?>
+        </select>
+    </label>
+    <label class="d-block mb-2">Other basis detail (required only for Other)
+        <input class="form-control" name="eligibility_basis_detail" maxlength="90" value="<?= h($eligibilityBasisDetail) ?>">
+    </label>
+    <p class="form-text">This records the basis staff considered; it does not determine eligibility or automatically prioritize a household. Keep the signed acknowledgement on paper; do not upload signature or proof photos.</p>
 
     <script>
         const householdSelect = document.querySelector('select[name="household"]');
