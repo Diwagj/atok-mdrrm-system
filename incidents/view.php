@@ -22,6 +22,7 @@ if ($_SERVER['REQUEST_METHOD'] === 'GET' && isset($_GET['copy'])) {
         'Reporter' => $report['contact_name'],
         'Contact number' => $report['contact_phone']
     ]);
+    $pdf->fields(['Occurred (Philippine time)' => $report['occurred_at'] ?? 'Unknown']);
     $pdf->section('I. Incident location');
     $coordinates =
         $report['latitude'] === null ? 'Not recorded' : $report['latitude'] . ', ' . $report['longitude'];
@@ -37,6 +38,9 @@ if ($_SERVER['REQUEST_METHOD'] === 'GET' && isset($_GET['copy'])) {
 
     if ($user['role'] === 'staff') {
         $pdf->section('Response history');
+        if ($report['confirmed_by']) {
+            $pdf->fields(['Containment confirmed by' => $report['confirmed_by']]);
+        }
         $query = $pdo->prepare('SELECT a.recorded_at,a.action_taken,a.remarks,t.name,s.full_name FROM response_actions a
             LEFT JOIN response_teams_history_labels t ON t.id=a.team_id JOIN accounts_history_labels s ON s.id=a.staff_id WHERE a.incident_id=? ORDER BY a.recorded_at,a.id');
         $query->execute([$id]);
@@ -136,6 +140,11 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
             } elseif (in_array('Cancelled', $statuses, true)) {
                 $status = 'Verified';
             } else {
+                $leader = trim(posted('confirmed_by'));
+                if ($leader === '' || mb_strlen($leader) > 100) {
+                    throw new DomainException('Name the team leader who confirmed containment before final completion.');
+                }
+                $pdo->prepare('UPDATE incidents SET confirmed_by=? WHERE id=?')->execute([$leader,$id]);
                 $status = 'Resolved';
             }
         } else {
@@ -196,15 +205,19 @@ require __DIR__ . '/../includes/header.php';
 </section>
 <?php if ($report['has_image']): ?><p><a class="btn btn-outline-secondary" href="image.php?id=<?= $id ?>">View attached image</a></p><?php endif; ?>
 <a class="btn btn-outline-secondary" href="index.php">Return to reports</a>
+<p>Occurred (Philippine time): <?= h($report['occurred_at'] ?? 'Unknown') ?></p>
+<?php if ($staff): ?>
+    <p>Reported severity: <?= h($report['severity'] ?? 'Unknown') ?> · Affected: <?= h($report['affected_count'] ?? 'Unknown') ?> · Injured: <?= h($report['injured_count'] ?? 'Unknown') ?></p>
+    <?php if ($report['confirmed_by']): ?><p>Containment confirmed by <?= h($report['confirmed_by']) ?></p><?php endif; ?>
+<?php endif; ?>
 <?php if ($staff): ?>
     <?php
     $query = $pdo->prepare('SELECT a.team_id,a.status,t.name FROM incident_assignments a JOIN response_teams_history_labels t ON t.id=a.team_id WHERE incident_id=? ORDER BY t.name');
     $query->execute([$id]);
     $assignments = $query->fetchAll();
-    $hasActiveAssignment = in_array('Assigned', array_column($assignments, 'status'), true);
     ?>
     <?php if ($error): ?><p role="alert"><?= h($error) ?></p><?php endif; ?>
-    <?php if (!$hasActiveAssignment && in_array($report['status'], ['Pending','Verified','Responding'], true)): ?>
+    <?php if (in_array($report['status'], ['Pending','Verified','Responding'], true)): ?>
         <section aria-labelledby="incident-response">
             <h2 class="h4 mt-4" id="incident-response">Incident response</h2>
             <form method="post" class="w-100 mb-3 form-panel workflow-form">
@@ -245,6 +258,7 @@ require __DIR__ . '/../includes/header.php';
                 <p>Resume this assignment when work can continue. Every assignment must complete before resolution.</p>
                 <button class="btn btn-outline-primary" name="action" value="Resume">Resume assignment</button>
             <?php else: ?>
+                <label>Leader confirming containment (final completion)<input class="form-control" name="confirmed_by" maxlength="100"></label>
                 <button class="btn btn-primary" name="action" value="Complete">Complete assignment</button>
                 <button class="btn btn-outline-secondary" name="action" value="Record progress">Record progress</button>
                 <button class="btn btn-outline-danger" name="action" value="Cancel">Cancel assignment</button>

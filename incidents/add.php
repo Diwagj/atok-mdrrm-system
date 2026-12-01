@@ -27,8 +27,8 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
     if ($staff) {
         $source = posted('source');
     }
-    if ($staff && !in_array($source, ['Phone', 'Walk-in'], true)) {
-        $error = 'Choose phone or walk-in intake.';
+    if ($staff && !in_array($source, ['Phone', 'Walk-in', 'SMS', 'Messenger', 'Radio'], true)) {
+        $error = 'Choose a listed intake source.';
     } elseif (!in_array($type, $types, true) || ($area !== '' && !in_array($area, BARANGAYS, true))) {
         $error = 'Choose a listed incident type and barangay.';
     } elseif ($name === '' || mb_strlen($name) > 100 || !validMobileNumber($phone)) {
@@ -41,6 +41,19 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
     ) {
         $error = 'Enter a written location (up to 255 characters) and description (up to 4,000).';
     }
+    $occurred = posted('occurred_at');
+    $date = DateTimeImmutable::createFromFormat('!Y-m-d\TH:i', $occurred, new DateTimeZone('Asia/Manila'));
+    if ($occurred !== '' && (!$date || $date->format('Y-m-d\TH:i') !== $occurred || $date->getTimestamp() > time())) {
+        $error = 'Enter a valid occurrence time in the past (Philippine time).';
+    }
+    $severity = $staff ? trim(posted('severity')) : '';
+    $counts = [];
+    foreach (['affected_count','injured_count'] as $field) {
+        $value = $staff ? posted($field) : '';
+        $counts[$field] = $value === '' ? null : filter_var($value, FILTER_VALIDATE_INT, ['options'=>['min_range'=>0,'max_range'=>2147483647]]);
+        if ($counts[$field] === false) $error = 'Enter whole, nonnegative counts or leave unknown counts blank.';
+    }
+    if (mb_strlen($severity) > 80) $error = 'Limit severity to 80 characters.';
     $lat = trim(posted('latitude'));
     $lng = trim(posted('longitude'));
     $problems = locationErrors($location, $lat, $lng);
@@ -82,7 +95,7 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
         try {
             $pdo->beginTransaction();
             $query = $pdo->prepare(
-                'INSERT INTO incidents(submitted_by,source,contact_name,contact_phone,incident_type,barangay,location,description,latitude,longitude) VALUES(?,?,?,?,?,?,?,?,?,?)'
+                'INSERT INTO incidents(submitted_by,source,contact_name,contact_phone,incident_type,barangay,location,description,latitude,longitude,occurred_at,severity,affected_count,injured_count) VALUES(?,?,?,?,?,?,?,?,?,?,?,?,?,?)'
             );
             $query->execute([
                 $user['id'],
@@ -94,7 +107,8 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
                 $location,
                 $description,
                 $lat,
-                $lng
+                $lng, $date ? $date->format('Y-m-d H:i:s') : null, $severity === '' ? null : $severity,
+                $counts['affected_count'], $counts['injured_count']
             ]);
             $id = $pdo->lastInsertId();
 
@@ -127,9 +141,16 @@ require __DIR__ . '/../includes/header.php';
         <h2>Reporter and incident</h2>
         <?php if ($staff): ?>
             <label class="d-block mb-2">Received through
-                <select class="form-select" name="source"><option>Walk-in</option><option <?= $source === 'Phone' ? 'selected' : '' ?>>Phone</option></select>
+                <select class="form-select" name="source"><?php foreach (['Walk-in','Phone','SMS','Messenger','Radio'] as $channel): ?>
+                    <option <?= $source === $channel ? 'selected' : '' ?>><?= $channel ?></option>
+                <?php endforeach; ?></select>
             </label>
+            <label>Reported severity (optional)<input class="form-control" name="severity" maxlength="80" value="<?= h(posted('severity')) ?>"></label>
+            <?php foreach (['affected_count'=>'Affected people','injured_count'=>'Injured people'] as $key=>$label): ?>
+                <label><?= $label ?> (blank if unknown)<input type="number" min="0" class="form-control" name="<?= $key ?>" value="<?= h(posted($key)) ?>"></label>
+            <?php endforeach; ?>
         <?php endif; ?>
+        <label>Time incident occurred (optional, Philippine time)<input type="datetime-local" class="form-control" name="occurred_at" value="<?= h(posted('occurred_at')) ?>"></label>
         <label class="d-block mb-2">Contact name<input class="form-control" required maxlength="100" name="name" value="<?= h($name) ?>"></label>
         <label class="d-block mb-2">Mobile number<input class="form-control" required maxlength="13" type="tel" name="phone" value="<?= h($phone) ?>"></label>
         <label class="d-block mb-2">Incident type<select name="type" class="form-select" required>
