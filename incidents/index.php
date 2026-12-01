@@ -24,7 +24,11 @@ if ($filters['date'] !== '' && !validDate($filters['date'])) {
     $filters['date'] = '';
     $filterError = 'Enter a valid reported date.';
 }
-if (!$staff && $filters['q'] !== '') {
+if (mb_strlen($filters['q']) > 120) {
+    $filters['q'] = '';
+    $filterError = 'Limit report search to 120 characters.';
+}
+if ($filters['q'] !== '') {
     $pattern = searchPattern($filters['q']);
     $conditions[] = "(CONCAT('ATOK-IR-',YEAR(reported_at),'-',LPAD(id,GREATEST(4,CHAR_LENGTH(id)),'0')) LIKE ? ESCAPE '!'
         OR incident_type LIKE ? ESCAPE '!' OR location LIKE ? ESCAPE '!' OR description LIKE ? ESCAPE '!')";
@@ -90,10 +94,13 @@ require __DIR__ . '/../includes/header.php';
 <form method="get" class="row g-2 mb-3 filter-panel">
     <?php if (!$staff): ?>
         <label class="col-md-4">Search my reports
-            <input class="form-control" name="q" placeholder="Reference, type, location or description" value="<?= h($filters['q']) ?>">
+            <input class="form-control" name="q" maxlength="120" placeholder="Reference, type, location or description" value="<?= h($filters['q']) ?>">
         </label>
     <?php else: ?>
-        <label class="col-md-3">Reference<input class="form-control" name="reference" value="<?= h($filters['reference']) ?>"></label>
+        <label class="col-md-3">Search reports
+            <input class="form-control" name="q" maxlength="120" placeholder="Reference, type, location or description" value="<?= h($filters['q']) ?>">
+        </label>
+        <label class="col-md-2">Exact reference<input class="form-control" name="reference" value="<?= h($filters['reference']) ?>"></label>
     <?php endif; ?>
     <label class="col-md-2">Reported date<input class="form-control" type="date" name="date" value="<?= h($filters['date']) ?>"></label>
     <?php foreach (['type'=>$types,'status'=>['Pending','Verified','Responding','Resolved','Rejected'],'barangay'=>array_merge(BARANGAYS, ['Awaiting confirmation'])] as $field=>$options): ?>
