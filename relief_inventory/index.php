@@ -4,6 +4,7 @@
 require __DIR__ . '/../includes/session.php';
 
 $user = requireRole('staff');
+require_once __DIR__.'/batches.php';
 $editing = isset($_GET['id']);
 $adding = ($_GET['action'] ?? '') === 'add';
 $managing = $editing || $adding;
@@ -79,6 +80,9 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
     } else {
         try {
             $pdo->beginTransaction();
+            $category = posted('classification') ?: null;
+            if ($category !== null && !in_array($category,['Food','Non-food'],true)) throw new DomainException('Choose a listed classification.');
+            $track = posted('track_expiry') === 'yes';
             $key = goodName($good['name']);
             $rows = $pdo->query('SELECT id,name,unit,archived_at,catalog_slot FROM relief_goods ORDER BY id FOR UPDATE');
             foreach ($rows as $row) {
@@ -90,11 +94,22 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
                 }
             }
             if ($editing) {
-                $query = $pdo->prepare('SELECT unit,balance FROM relief_goods WHERE archived_at IS NULL AND id=? FOR UPDATE');
+                $query = $pdo->prepare('SELECT unit,balance,track_expiry FROM relief_goods WHERE archived_at IS NULL AND id=? FOR UPDATE');
                 $query->execute([$id]);
                 $locked = $query->fetch();
 
                 if (!$locked) { throw new DomainException('Restore this good before editing.'); }
+                if (posted('action') === 'reconcile') {
+                    $qty = filter_var(posted('verified_quantity'), FILTER_VALIDATE_INT);
+                    $date = posted('verified_expiry');
+                    if (!$qty || $qty < 1 || !validDate($date) || $date < '1000-01-01') throw new DomainException('Enter a verified quantity and expiry date.');
+                    $move = $pdo->prepare('UPDATE inventory_batches SET remaining=remaining-? WHERE good_id=? AND id=? AND remaining>=? AND expires_on IS NULL');
+                    $move->execute([$qty,$id,posted('unknown_batch'),$qty]);
+                    if ($move->rowCount() !== 1) throw new DomainException('Check the remaining unknown-date batch quantity.');
+                    $pdo->prepare('INSERT INTO inventory_batches(good_id,remaining,expires_on) VALUES(?,?,?)')->execute([$id,$qty,$date]);
+                    $pdo->commit();
+                    go('relief_inventory/index.php?id='.$id);
+                }
                 if ($locked['unit'] !== $good['unit']) {
                     $query = $pdo->prepare('SELECT id FROM stock_movements WHERE good_id=? LIMIT 1');
                     $query->execute([$id]);
@@ -105,8 +120,12 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
                         );
                     }
                 }
-                $query = $pdo->prepare('UPDATE relief_goods SET name=?,unit=?,minimum_stock=? WHERE id=?');
-                $query->execute([$good['name'], $good['unit'], $minimum, $id]);
+                if ($locked['track_expiry'] && !$track) throw new DomainException('Keep expiry tracking enabled for this good.');
+                if (!$locked['track_expiry'] && $track && $locked['balance'] > 0) {
+                    $pdo->prepare('INSERT INTO inventory_batches(good_id,remaining) VALUES(?,?)')->execute([$id,$locked['balance']]);
+                }
+                $query = $pdo->prepare('UPDATE relief_goods SET name=?,unit=?,minimum_stock=?,classification=?,track_expiry=? WHERE id=?');
+                $query->execute([$good['name'], $good['unit'], $minimum,$category,(int)$track, $id]);
                 $direction = posted('direction');
                 if ($direction !== '' || posted('quantity') !== '' || trim(posted('reason')) !== '') {
                     $quantity = filter_var(posted('quantity'), FILTER_VALIDATE_INT);
@@ -122,18 +141,21 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
                     $query->execute([$balance,$id]);
                     $query = $pdo->prepare('INSERT INTO stock_movements(good_id,direction,quantity,movement_date,reason,recorded_by) VALUES(?,?,?,CURRENT_DATE,?,?)');
                     $query->execute([$id,$direction,$quantity,$reason,$user['id']]);
+                    recordBatchMovement($pdo,$id,$pdo->lastInsertId(),$direction,$quantity,posted('expires_on'),(int)posted('batch'));
                 }
                 $pdo->commit();
             } else {
                 $query = $pdo->prepare(
-                    'INSERT INTO relief_goods(name,unit,minimum_stock,balance) VALUES(?,?,?,?)'
+                    'INSERT INTO relief_goods(name,unit,minimum_stock,balance,classification,track_expiry) VALUES(?,?,?,?,?,?)'
                 );
-                $query->execute([$good['name'], $good['unit'], $minimum, $opening]);
+                $query->execute([$good['name'], $good['unit'], $minimum, $opening,$category,(int)$track]);
 
+                $newId = $pdo->lastInsertId();
                 if ($opening > 0) {
                     $query = $pdo->prepare("INSERT INTO stock_movements(good_id,direction,quantity,movement_date,reason,recorded_by)
                         VALUES(?,'Stock-in',?,CURRENT_DATE,'Opening stock',?)");
-                    $query->execute([$pdo->lastInsertId(), $opening, $user['id']]);
+                    $query->execute([$newId, $opening, $user['id']]);
+                    recordBatchMovement($pdo,$newId,$pdo->lastInsertId(),'Stock-in',$opening,posted('expires_on'));
                 }
                 $pdo->commit();
             }
@@ -195,6 +217,13 @@ if (!$managing) {
 require __DIR__ . '/../includes/header.php';
 ?>
 <h1>Municipal relief inventory</h1>
+<?php if (!$managing):
+    $alerts = $pdo->query("SELECT g.id,g.name,b.id AS batch,b.expires_on,b.remaining FROM inventory_batches b JOIN relief_goods g ON g.id=b.good_id WHERE g.archived_at IS NULL AND b.remaining>0 AND (b.expires_on IS NULL OR b.expires_on<=DATE_ADD(CURRENT_DATE,INTERVAL 30 DAY)) ORDER BY b.expires_on,b.id LIMIT 10")->fetchAll();
+    if ($alerts): ?>
+    <details><summary>Expiry attention · first 10 batches</summary><ul>
+    <?php foreach ($alerts as $alert): ?><li><a href="?id=<?= (int)$alert['id'] ?>"><?= h($alert['name']) ?></a> · batch <?= (int)$alert['batch'] ?> · <?= h($alert['expires_on'] ?? 'Unknown expiry — reconcile') ?> · <?= (int)$alert['remaining'] ?> remaining</li><?php endforeach; ?>
+    </ul></details>
+<?php endif; endif; ?>
 <p class="d-flex flex-wrap gap-2">
     <a class="btn btn-primary" href="?action=add">Add good</a>
     <a class="btn btn-outline-secondary" href="movements.php">Relief history</a>
@@ -242,6 +271,23 @@ require __DIR__ . '/../includes/header.php';
     <?php if ($error): ?><p role="alert"><?= h($error) ?></p><?php endif; ?>
     <form method="post" class="w-100 form-panel workflow-form">
         <?= csrfField() ?>
+        <label>Classification<select class="form-select" name="classification"><option value="">Unclassified</option><?php foreach (['Food','Non-food'] as $choice): ?><option <?= ($good['classification'] ?? posted('classification')) === $choice ? 'selected' : '' ?>><?= $choice ?></option><?php endforeach; ?></select></label>
+        <label><input type="checkbox" name="track_expiry" value="yes" <?= !empty($good['track_expiry']) || posted('track_expiry') === 'yes' ? 'checked' : '' ?>> Track expiration by delivery batch</label>
+        <label>Delivery expiry (tracked stock-in)<input type="date" class="form-control" name="expires_on"></label>
+        <?php if ($editing && !empty($good['track_expiry'])):
+            $batchList = $pdo->prepare("SELECT *, CASE WHEN expires_on IS NULL THEN 'Unknown expiry' WHEN expires_on<CURRENT_DATE THEN 'Expired' WHEN expires_on<=DATE_ADD(CURRENT_DATE,INTERVAL 30 DAY) THEN 'Due within 30 days' ELSE 'Within date' END AS warning FROM inventory_batches WHERE good_id=? AND remaining>0 ORDER BY expires_on,id");
+            $batchList->execute([$id]); ?>
+            <?php $batches = $batchList->fetchAll();
+            foreach ($batches as $unknown): if ($unknown['expires_on'] === null): ?>
+                <fieldset><legend>Reconcile physically checked stock</legend>
+                <input type="hidden" name="unknown_batch" value="<?= (int)$unknown['id'] ?>">
+                <label>Verified quantity (<?= (int)$unknown['remaining'] ?> unknown)<input class="form-control" name="verified_quantity" type="number" min="1"></label>
+                <label>Verified expiry<input class="form-control" name="verified_expiry" type="date"></label>
+                <button name="action" value="reconcile" class="btn btn-outline-secondary">Assign verified expiry</button></fieldset>
+            <?php endif; endforeach; ?>
+            <label>Stock-out batch for correction or disposal<select class="form-select" name="batch"><option value="">Earliest eligible expiry first</option>
+            <?php foreach ($batches as $batch): ?><option value="<?= (int)$batch['id'] ?>"><?= h('#'.$batch['id'].' · '.$batch['expires_on'].' · '.$batch['warning'].' · '.$batch['remaining'].' remaining') ?></option><?php endforeach; ?></select></label>
+        <?php endif; ?>
         <label class="d-block mb-2">Good name<input class="form-control" name="name" required maxlength="100" value="<?= h($good['name']) ?>"></label>
         <label class="d-block mb-2">Unit<select class="form-select" name="unit" required id="unit-select">
             <option value="">Choose a unit</option>

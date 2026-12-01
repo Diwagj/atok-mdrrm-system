@@ -77,3 +77,31 @@ Isolated MySQL fresh import and upgrade succeeded. Staff encoded a delayed radio
 For an existing installation that has the incident-intake upgrade, back up first and import database/upgrade-sitreps-receipts.sql once. Fresh installations use website.sql alone. Open Staff dashboard → Barangay SitReps for dated local observations. The supplied headings are retained as free text pending office agreement on terminology and units. Relief distribution requires a written issue location. Family size is the count of active, non-archived registered members at issue. Issuing staff, address, item names and units are copied at issue inside the same transaction. Older receipts label missing snapshots. The PDF provides space for a paper signature or thumbmark. Eligibility rules remain unchanged pending office review of assessment evidence and retention requirements.
 
 MAMP acceptance used two different observations in Paoay, date-filtered retrieval, extracted PDF text, and resident denials. A fictional two-item issue with one short line rolled back both balances, the receipt and movements. A successful issue reduced both balances, and its reprinted receipt retained the original household address and size after the registry changed. Resident receipt export was denied.
+
+### Phase 5 pilot and Phase 6 field review
+
+Upgrade existing installations with database/upgrade-batches.sql once after backing up. New installs use website.sql. Existing goods remain unclassified with tracking off until staff review each one. Enabling expiry tracking moves the existing balance into an unknown-date batch, which is unavailable for distribution. Staff physically count and date each lot on Edit good and use Assign verified expiry until all unknown quantities are accounted for. Reconciliation changes neither the total balance nor past movements. Tracking remains enabled thereafter.
+
+Provisional classroom settings pending MSWDO confirmation: 30-day warnings, earliest eligible expiry first (ID breaks ties), usable through the printed expiry date. Unknown and expired batches cannot be distributed. Staff can select a specific batch and record a reasoned stock-out adjustment for a disposal/correction. A mistaken delivery date with actual stock can be corrected with an explained stock-out of the specific lot and a corresponding stock-in using the correct expiry. Reconcile both entries against the physical count. These are proposed pilot procedures, not office approval to dispose of goods.
+
+MAMP checks: received two deliveries with different expiry dates, checked due versus within-date labels, issued across both batches, rejected an excessive issue, recorded a stock correction and reconciled part of an unknown batch. Staff could consult existing household details while selecting arrivals. Partial arrival, capacity block, checkout, returning walk-in and resident access checks passed.
+
+#### Office decision worksheet before collecting new resident details
+
+Proposed uses and access below require office review. Retention periods and print permissions are **undecided for each row**. Ask the office records custodian to specify a period, disposal procedure and authorized recipients before enabling collection or export. Keep these fields out of map search and resident responses.
+
+| Field | Proposed operator and purpose | Decision |
+|---|---|---|
+| Sitio/purok | Registry and evacuation staff locating households | Confirm optional terminology and whether address alone suffices |
+| Head of household | Registry staff identifying the head separately from the contact representative | Confirm selection rules |
+| Age | Registration and evacuation staff identifying assistance needs | Choose age recorded with date or date of birth |
+| Sex | Registration staff for approved demographic summaries | Confirm necessity and choices |
+| Assistance needs | Registry/evacuation staff arranging practical assistance | Agree minimum categories and visibility |
+| Transient, visitor, unregistered | Center staff recording circumstances of an arrival | Confirm wording and whether category varies by stay |
+| Civil status | Registry staff only if an identified eligibility decision uses it | Identify decision first |
+| Medical details | Authorized care personnel coordinating specific assistance | Confirm whether an assistance flag suffices |
+| Housing construction | Assessment staff evaluating damage | Confirm assessment form and timing |
+| Hazard exposure | Staff recording a manual assessment | Confirm categories and source |
+| Livelihood | Recovery staff planning aid | Confirm recovery workflow |
+| Animals | Evacuation staff arranging transport or shelter | Confirm need and minimum detail |
+| Vehicles | Logistics staff planning transport support | Confirm necessity and access |

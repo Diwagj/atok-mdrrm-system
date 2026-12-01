@@ -12,6 +12,7 @@ if (isset($_GET['members'])) {
     echo json_encode($query->fetchAll(PDO::FETCH_COLUMN));
     exit;
 }
+require_once __DIR__.'/relief_inventory/batches.php';
 $error = '';
 $household = posted('household');
 $receiver = trim(posted('receiver'));
@@ -115,7 +116,9 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
             }
             $deduct->execute([$quantity, $good]);
             $movement->execute([$good, $quantity, $user['id']]);
-            $item->execute([$distribution, $good, $quantity, $pdo->lastInsertId(), $row['name'], $row['unit']]);
+            $movementId = $pdo->lastInsertId();
+            recordBatchMovement($pdo,$good,$movementId,'Stock-out',$quantity,'');
+            $item->execute([$distribution, $good, $quantity, $movementId, $row['name'], $row['unit']]);
         }
         $pdo->commit();
         go('relief_distribution.php?receipt=' . $distribution);

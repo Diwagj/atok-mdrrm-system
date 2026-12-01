@@ -4,6 +4,7 @@
 require __DIR__ . '/../includes/session.php';
 
 $user = requireRole('staff');
+require_once __DIR__.'/batches.php';
 $today = $pdo->query('SELECT CURRENT_DATE')->fetchColumn();
 $adding = ($_GET['action'] ?? '') === 'add';
 $correcting = ($_GET['action'] ?? '') === 'correct';
@@ -78,6 +79,7 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
                 'INSERT INTO stock_movements(good_id,direction,quantity,movement_date,reason,recorded_by) VALUES(?,?,?,?,?,?)'
             );
             $query->execute([$goodId, $direction, $quantity, $date, $reason, $user['id']]);
+            recordBatchMovement($pdo,$goodId,$pdo->lastInsertId(),$direction,$quantity,posted('expires_on'));
             $pdo->commit();
             $_SESSION['inventory_notice'] = 'Movement recorded. Available stock: ' . $balance . '.';
             go('relief_inventory/movements.php');
@@ -126,6 +128,7 @@ require __DIR__ . '/../includes/header.php';
                     <option value="">Choose type</option><option <?= $direction === 'Stock-in' ? 'selected' : '' ?>>Stock-in</option><option <?= $direction === 'Stock-out' ? 'selected' : '' ?>>Stock-out</option>
             </select></label>
             <label class="d-block mb-2">Quantity<input class="form-control" type="number" min="1" max="1000000000" required name="quantity" value="<?= h(posted('quantity')) ?>"></label>
+            <label>Delivery expiry (tracked stock-in)<input class="form-control" type="date" name="expires_on"></label>
             <label class="d-block mb-2">Movement date<input class="form-control" type="date" required name="movement_date" max="<?= $today ?>" value="<?= h($date) ?>"></label>
             <label class="d-block mb-3">Reason<input class="form-control" name="reason" maxlength="255" required value="<?= h($reason) ?>"></label>
             <button class="btn btn-primary">Record movement</button>

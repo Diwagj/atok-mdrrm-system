@@ -226,6 +226,18 @@ require __DIR__ . '/../includes/header.php';
 <?php if ($householdId): ?>
     <form method="post">
         <?= csrfField() ?>
+        <?php
+        $details = $pdo->prepare('SELECT barangay,address,emergency_name,emergency_phone,vulnerability FROM households WHERE id=? AND archived_at IS NULL');
+        $details->execute([$householdId]);
+        $registered = $details->fetch();
+        ?>
+        <?php if ($registered): ?>
+            <details><summary>Registered household details</summary>
+                <p><?= h($registered['barangay'].' · '.$registered['address']) ?></p>
+                <p>Emergency contact: <?= h($registered['emergency_name'].' · '.$registered['emergency_phone']) ?></p>
+                <p>Recorded household assessment: <?= h($registered['vulnerability']) ?></p>
+            </details>
+        <?php endif; ?>
         <p>Uncheck anyone who has not arrived.</p>
             <?php
             $query = $pdo->prepare('SELECT m.id,m.full_name,s.id AS stay FROM household_members m LEFT JOIN evacuation_stays s ON s.member_id=m.id AND s.left_at IS NULL WHERE household_id=? AND active=1 ORDER BY m.full_name,m.id');
