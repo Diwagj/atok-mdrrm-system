@@ -210,17 +210,12 @@ require __DIR__ . '/../includes/header.php';
     <button class="btn btn-primary">Save member</button>
     <a class="btn btn-outline-secondary" href="view.php?id=<?= $id ?>">Return to household</a>
 </form>
-<?php if ($editing): ?>
+<?php if ($editing && !$member['representative'] && !$member['active']): ?>
     <form method="post" class="form-panel mt-3">
         <?= csrfField() ?>
-        <?php if ($member['representative']): ?>
-            <p>Removing the assignment keeps this member in the household.</p>
-            <button class="btn btn-outline-secondary" name="action" value="clear_representative">Remove representative</button>
-        <?php elseif (!$member['active']): ?>
-            <input type="hidden" name="type" value="household_members"><input type="hidden" name="return_list" value="1"><input type="hidden" name="return_query" value="id=<?= (int)$id ?>">
-            <input type="hidden" name="id" value="<?= (int)$member['id'] ?>">
-            <button class="btn btn-outline-secondary" formaction="../archived.php" name="action" value="archive" data-confirm="Archive this inactive member?">Archive member</button>
-        <?php endif; ?>
+        <input type="hidden" name="type" value="household_members"><input type="hidden" name="return_list" value="1"><input type="hidden" name="return_query" value="id=<?= (int)$id ?>">
+        <input type="hidden" name="id" value="<?= (int)$member['id'] ?>">
+        <button class="btn btn-outline-secondary" formaction="../archived.php" name="action" value="archive" data-confirm="Archive this inactive member?">Archive member</button>
     </form>
 <?php endif; ?>
 <?php if ($editing && !empty($member['account_id'])): ?>
@@ -245,6 +240,13 @@ require __DIR__ . '/../includes/header.php';
             <p>This household member is inactive. Mark the member active before managing resident sign-in access.</p>
         <?php endif; ?>
     </section>
+<?php endif; ?>
+<?php if ($editing && $member['representative']): ?>
+    <form method="post" class="form-panel mt-3">
+        <?= csrfField() ?>
+        <p>Removing the assignment keeps this member in the household.</p>
+        <button class="btn btn-outline-secondary" name="action" value="clear_representative">Remove representative</button>
+    </form>
 <?php endif; ?>
 </div></div>
 <?php require __DIR__ . '/../includes/footer.php'; ?>
