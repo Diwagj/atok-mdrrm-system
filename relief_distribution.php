@@ -15,6 +15,7 @@ if (isset($_GET['members'])) {
 $error = '';
 $household = posted('household');
 $receiver = trim(posted('receiver'));
+$issueLocation = trim(posted('issue_location'));
 $quantities = $_POST['quantities'] ?? [];
 $distributing = ($_GET['action'] ?? '') === 'distribute';
 $key = bin2hex(random_bytes(16));
@@ -36,6 +37,9 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
             mb_strlen($receiver) > 100
         ) {
             throw new DomainException('Choose a household and enter the actual receiver.');
+        }
+        if ($issueLocation === '' || mb_strlen($issueLocation) > 255) {
+            throw new DomainException('Enter the distribution location (up to 255 characters).');
         }
         if (isset($_POST['goods'])) {
             $quantities = [];
@@ -71,7 +75,7 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
         }
         ksort($lines, SORT_NUMERIC);
         $pdo->beginTransaction();
-        $query = $pdo->prepare('SELECT registry_reason,barangay FROM households WHERE archived_at IS NULL AND id=? FOR UPDATE');
+        $query = $pdo->prepare('SELECT registry_reason,barangay,address FROM households WHERE archived_at IS NULL AND id=? FOR UPDATE');
         $query->execute([$household]);
         $recipient = $query->fetch();
 
@@ -86,13 +90,16 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
         );
         $query->execute([$household, $receiver, $user['id'], $key, $recipient['barangay']]);
         $distribution = $pdo->lastInsertId();
-        $stock = $pdo->prepare('SELECT name,balance FROM relief_goods WHERE archived_at IS NULL AND id=? FOR UPDATE');
+        $snapshot = $pdo->prepare('UPDATE relief_distributions_history_labels SET address_at_issue=?, issue_location=?, issuer_at_issue=?,
+            family_size_at_issue=(SELECT COUNT(*) FROM household_members WHERE household_id=? AND active=1 AND archived_at IS NULL) WHERE id=?');
+        $snapshot->execute([$recipient['address'], $issueLocation, $user['full_name'], $household, $distribution]);
+        $stock = $pdo->prepare('SELECT name,unit,balance FROM relief_goods WHERE archived_at IS NULL AND id=? FOR UPDATE');
         $deduct = $pdo->prepare('UPDATE relief_goods SET balance=balance-? WHERE id=?');
         $movement = $pdo->prepare(
             "INSERT INTO stock_movements(good_id,direction,quantity,movement_date,reason,recorded_by) VALUES(?,'Stock-out',?,CURRENT_DATE,'Household relief distribution',?)"
         );
         $item = $pdo->prepare(
-            'INSERT INTO distribution_items(distribution_id,good_id,quantity,movement_id) VALUES(?,?,?,?)'
+            'INSERT INTO distribution_items(distribution_id,good_id,quantity,movement_id,name_at_issue,unit_at_issue) VALUES(?,?,?,?,?,?)'
         );
 
         foreach ($lines as $good => $quantity) {
@@ -108,7 +115,7 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
             }
             $deduct->execute([$quantity, $good]);
             $movement->execute([$good, $quantity, $user['id']]);
-            $item->execute([$distribution, $good, $quantity, $pdo->lastInsertId()]);
+            $item->execute([$distribution, $good, $quantity, $pdo->lastInsertId(), $row['name'], $row['unit']]);
         }
         $pdo->commit();
         go('relief_distribution.php?receipt=' . $distribution);
@@ -122,7 +129,7 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
                 : 'Could not save. Check the selected records and history for a duplicate.';
     }
 }
-$historySql = 'SELECT d.id,d.distributed_at,d.receiver,d.barangay_at_issue,h.barangay,h.address,m.full_name AS representative,a.full_name AS encoder
+$historySql = 'SELECT d.address_at_issue,d.family_size_at_issue,d.issue_location,d.issuer_at_issue,d.id,d.distributed_at,d.receiver,d.barangay_at_issue,h.barangay,h.address,m.full_name AS representative,a.full_name AS encoder
     FROM relief_distributions_history_labels d JOIN households_history_labels h ON h.id=d.household_id
     LEFT JOIN household_representatives r ON r.household_id=h.id LEFT JOIN household_members m ON m.id=r.member_id
     JOIN accounts_history_labels a ON a.id=d.staff_id';
@@ -137,22 +144,32 @@ if (isset($_GET['receipt'])) {
         http_response_code(404);
         exit('Distribution not found.');
     }
-    $query = $pdo->prepare('SELECT g.name,g.unit,i.quantity FROM distribution_items i JOIN relief_good_labels g ON g.id=i.good_id WHERE i.distribution_id=? ORDER BY g.name,g.unit');
+    $query = $pdo->prepare('SELECT COALESCE(i.name_at_issue,g.name) AS name,COALESCE(i.unit_at_issue,g.unit) AS unit,i.quantity,i.name_at_issue IS NULL AS legacy FROM distribution_items i JOIN relief_good_labels g ON g.id=i.good_id WHERE i.distribution_id=? ORDER BY g.name,g.unit');
     $query->execute([$receipt['id']]);
     $items = $query->fetchAll();
+    $snapshotFields = [
+        'Address / sitio at issue' => $receipt['address_at_issue'] ?? 'Not recorded at issue',
+        'Family size (registered active members)' => $receipt['family_size_at_issue'] ?? 'Not recorded at issue',
+        'Distribution location' => $receipt['issue_location'] ?? 'Not recorded at issue',
+        'Issuing staff' => $receipt['issuer_at_issue'] ?? 'Not recorded at issue'
+    ];
+    $legacy = in_array(1, array_column($items, 'legacy'));
     if (isset($_GET['pdf'])) {
         require_once __DIR__ . '/includes/report_pdf.php';
-        $pdf = startOfficeReport('Relief distribution receipt');
+        $pdf = startOfficeReport('Relief acknowledgment receipt');
         $pdf->fields(['Receipt'=>'ATOK-RD-' . $receipt['id'], 'Issued'=>$receipt['distributed_at']]);
         $pdf->fields([
             'Barangay at issue'=>$receipt['barangay_at_issue'] ?? 'Unconfirmed',
             'Received by'=>$receipt['receiver'],
-            'Recorded by'=>$receipt['encoder']]);
+            'Recorded by'=>$receipt['issuer_at_issue'] ?? $receipt['encoder']]);
+        foreach ($snapshotFields as $label => $value) $pdf->fields([$label => $value]);
         $rows = [];
         foreach ($items as $item) {
             $rows[] = [$item['name'], $item['quantity'], $item['unit']];
         }
         $pdf->table(['Relief good','Quantity','Unit'], $rows, [96,35,45]);
+        if ($legacy) $pdf->lineText('Older item labels are from inventory history; issue-time labels were not recorded.');
+        $pdf->signatureBlock(['Recipient signature / thumbmark']);
         $pdf->Output('I','relief-receipt-' . (int)$receipt['id'] . '.pdf');
         exit;
     }
@@ -190,9 +207,10 @@ require __DIR__ . '/includes/header.php';
 <?php if ($receipt): ?>
     <section class="content-card p-3 mb-3"><h2 class="h4">Distribution receipt ATOK-RD-<?= (int)$receipt['id'] ?></h2>
     <p>Barangay at issue: <?= h($receipt['barangay_at_issue'] ?? 'Unconfirmed (older record)') ?></p>
-    <p>Current household: <?= h(($receipt['representative'] ?? 'Representative not selected').' · '.$receipt['barangay'].' · '.$receipt['address']) ?></p>
+    <?php foreach ($snapshotFields as $label => $value): ?><p><?= h($label) ?>: <?= h($value) ?></p><?php endforeach; ?>
+    <?php if ($legacy): ?><p>Older item labels come from inventory history.</p><?php endif; ?>
     <p>Received by <?= h($receipt['receiver']) ?>.</p>
-    <p>Recorded <?= h($receipt['distributed_at'].' · '.$receipt['encoder']) ?></p>
+    <p>Recorded <?= h($receipt['distributed_at'].' · '.($receipt['issuer_at_issue'] ?? $receipt['encoder'])) ?></p>
     <table class="table"><thead><tr><th>Relief good</th><th>Quantity issued</th></tr></thead><tbody>
         <?php foreach ($items as $line): ?>
         <tr><td><?= h($line['name']) ?></td><td><?= h($line['quantity'].' '.$line['unit']) ?></td></tr>
@@ -222,6 +240,7 @@ require __DIR__ . '/includes/header.php';
     </select></label>
     <p class="form-text">New households appear here. Relief can be recorded only for households classified as Affected or Monitored and affected in the <a href="households/index.php">household registry</a>.</p>
     <label class="d-block mb-2">Household member<select class="form-select" id="receiver-names"><option value="">Other receiver / enter name below</option></select></label>
+    <label class="d-block mb-2">Distribution location<input class="form-control" name="issue_location" maxlength="255" required value="<?= h($issueLocation) ?>"></label>
     <label class="d-block mb-2">Received by<input class="form-control" name="receiver" required maxlength="100" value="<?= h($receiver) ?>"></label>
 
     <script>
