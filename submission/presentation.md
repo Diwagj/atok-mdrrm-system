@@ -85,3 +85,15 @@ Our example crosses modules: one affected household, two members, one flooding r
 ## Rehearsal check
 
 Assign actual names to slots 1–9. Run a stopwatch with real typing; switch presenters at the listed times. If behind, skip optional browsing and preserve the saves, resident refreshes and final reconciliation. If a total differs, check the barangay, dates, status and saved entries before narrating it. Keep a second browser session, the training image and local server ready. End the timed demonstration before taking questions.
+
+## Stakeholder follow-up acceptance rehearsal
+
+Use this as a separate office review on a disposable database, not as an unapproved claim in the timed classroom presentation.
+
+1. Record a fictional Radio incident with a written landmark and no coordinates. Search for the landmark on the community map, then retrieve the report by its reference. Repeat with map tiles and the PAGASA pages blocked; local incident recording must remain usable.
+2. Save two SitReps for the same barangay at different times. Retrieve each by date and compare its printed contents with what was entered.
+3. Receive two fictional batches of a perishable good with different expiry dates. Verify the warning is separate from the low-stock indicator, then exercise the documented distribution and stock consistency checks.
+4. Record a relief acknowledgment with an actual receiver and issue location. Reprint it after changing the household record and confirm the receipt still shows the original issue-time snapshot.
+5. Demonstrate a partial household arrival and an individual check-out. Confirm occupancy and history reflect the people who actually arrived.
+
+Before any public or operational release, have office staff review the weather-source coverage, units and priorities; report labels and print layout; privacy, access and retention; and staff training. Do not describe the regional PAGASA forecast as a local measurement or treat a missing value as zero. Keep unapproved demographic fields and weather measurements out of the system until those decisions are recorded.

@@ -11,4 +11,14 @@ A PHP and MySQL website for municipal disaster operations in Atok, Benguet. Staf
 
 The shared login is for a local classroom demonstration. Replace it before operational use. Map tiles, address suggestions and PAGASA information need internet access.
 
+## Upgrade an existing installation
+
+Do not import `database/website.sql` over an existing database; it is only for a fresh installation. Back up the database and verify that the backup can be restored before upgrading. In phpMyAdmin or another MySQL client, select the existing application database and run each applicable script once, in this order:
+
+1. `database/upgrade-incident-intake.sql`
+2. `database/upgrade-sitreps-receipts.sql`
+3. `database/upgrade-batches.sql`
+
+These upgrades assume the existing schema from the stakeholder implementation branch. Apply them in order; do not skip a script or rerun one that has already succeeded. New installations already include these changes in `database/website.sql`. Use a disposable copy of the database to rehearse upgrades before changing a live installation.
+
 [Thirty-minute live demo and nine presenter assignments](submission/presentation.md)

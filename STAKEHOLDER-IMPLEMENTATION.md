@@ -105,3 +105,13 @@ Proposed uses and access below require office review. Retention periods and prin
 | Livelihood | Recovery staff planning aid | Confirm recovery workflow |
 | Animals | Evacuation staff arranging transport or shelter | Confirm need and minimum detail |
 | Vehicles | Logistics staff planning transport support | Confirm necessity and access |
+
+### Phase 7–8 handoff status
+
+**Phase 7 — implemented at the accepted baseline; additional measurements remain gated.** The staff weather page continues to identify its forecast as the Cordillera Administrative Region and its rainfall advisory as Northern Luzon, links to PAGASA, and reports when either feed is unavailable. Local operations do not depend on either feed. Staff can record Phone, SMS, Messenger or Radio reports with a required written location and no coordinates; reports can be retrieved by reference and filters. Website announcements remain an additional channel. This preserves current behavior without treating a regional bulletin as a local measurement.
+
+Temperature, precipitation amounts/probabilities, wind, humidity, and expanded cyclone or flood measurements are **not implemented**. Before adding them, staff must rank the requested values and review each source's Atok coverage, observation/forecast time, units, outage behavior and permitted use. Do not interpret a missing reading as zero. The questionnaire says the office has stable internet; access to an office-hosted application during an internet outage remains unconfirmed.
+
+**Phase 8 — implementation handoff documented; live acceptance and office sign-off remain outstanding.** Fresh installs use `database/website.sql`. Existing installations must be backed up and upgraded once, in order, using `database/upgrade-incident-intake.sql`, `database/upgrade-sitreps-receipts.sql`, and `database/upgrade-batches.sql`. The intended rehearsal and expected outcomes are in `TEST-WALKTHROUGH.md`; prior phase-specific MAMP checks are recorded above. Do not re-import the fresh-install schema over populated data.
+
+The staff scenario (Radio report → landmark → response → evacuation → relief receipt → SitRep) can be rehearsed with fictional records. Training, unfamiliar-staff observation, office approval of labels and print layouts, privacy/access and retention decisions, and release sign-off have not been completed. Keep sensitive household field expansion and weather measurements pending; no real records should be entered until the office has reviewed the relevant collection, access, retention and training arrangements.
