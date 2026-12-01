@@ -152,14 +152,7 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
 
 $pageTitle = 'Municipal relief inventory';
 
-require __DIR__ . '/../includes/header.php';
-?>
-<h1>Municipal relief inventory</h1>
-<p class="d-flex flex-wrap gap-2">
-    <a class="btn btn-primary" href="?action=add">Add good</a>
-    <a class="btn btn-outline-secondary" href="movements.php">Relief history</a>
-</p>
-<?php if (!$managing):
+if (!$managing) {
     $search = is_string($_GET['q'] ?? null) ? trim($_GET['q']) : '';
     $term = searchPattern($search);
     $where = " WHERE archived_at IS NULL AND (name LIKE ? ESCAPE '!' OR unit LIKE ? ESCAPE '!')";
@@ -172,13 +165,46 @@ require __DIR__ . '/../includes/header.php';
     $query->execute([$term,$term]);
     $total = (int)$query->fetchColumn();
     [$page, $offset, $pages] = pageWindow($total, (int)filter_input(INPUT_GET, 'page', FILTER_VALIDATE_INT));
-    $query = $pdo->prepare('SELECT * FROM relief_goods' . $where . " ORDER BY name,unit,id LIMIT 10 OFFSET $offset");
+    $printList = isset($_GET['list_pdf']);
+    $query = $pdo->prepare('SELECT * FROM relief_goods' . $where . ' ORDER BY name,unit,id' . ($printList ? '' : " LIMIT 10 OFFSET $offset"));
     $query->execute([$term,$term]);
+    if ($printList) {
+        require_once __DIR__ . '/../includes/report_pdf.php';
+        $rows = [];
+        $low = 0;
+        $empty = 0;
+        foreach ($query as $good) {
+            $status = 'In stock';
+            if ((int)$good['balance'] === 0) {
+                $status = 'Out of stock';
+                $empty++;
+            } elseif ($good['balance'] <= $good['minimum_stock']) {
+                $status = 'Low stock';
+                $low++;
+            }
+            $rows[] = [$good['name'], $good['unit'], $good['balance'], $good['minimum_stock'], $status];
+        }
+        $pdf = startOfficeReport('Municipal relief inventory');
+        $pdf->lineText(($attention ? 'Goods needing attention' : 'All stock levels') . ' | Search: ' . ($search !== '' ? $search : 'All'));
+        $pdf->fields(['Matching goods' => count($rows), 'Low stock' => $low, 'Out of stock' => $empty]);
+        $pdf->table(['Good','Unit','Balance','Minimum','Stock status'], $rows, [59,28,26,26,37]);
+        $pdf->Output('I', 'municipal-relief-inventory.pdf');
+        exit;
+    }
+}
+require __DIR__ . '/../includes/header.php';
 ?>
+<h1>Municipal relief inventory</h1>
+<p class="d-flex flex-wrap gap-2">
+    <a class="btn btn-primary" href="?action=add">Add good</a>
+    <a class="btn btn-outline-secondary" href="movements.php">Relief history</a>
+</p>
+<?php if (!$managing): ?>
 <form method="get" class="my-3 filter-panel">
     <?php if ($attention): ?><input type="hidden" name="attention" value="1"><p>Out of stock or at minimum stock. <a href="index.php">Show all goods</a></p><?php endif; ?>
     <label>Search name or unit<input class="form-control" name="q" value="<?= h($search) ?>"></label>
     <button class="btn btn-outline-secondary">Search</button>
+    <button class="btn btn-outline-secondary" name="list_pdf" value="1" formtarget="_blank">Print filtered list (PDF)</button>
 </form>
 <?php if ($attention): ?><p class="results-summary"><?= $total ?> goods needing attention</p><?php else: ?><p class="results-summary"><?= $total ?> goods in inventory</p><?php endif; ?>
 <?php if (!$total): ?><p class="empty-state">No goods match this search and stock filter.</p><?php else: ?>

@@ -185,12 +185,36 @@ $query = $pdo->prepare('SELECT COUNT(*) FROM evacuation_centers' . $where);
 $query->execute($args);
 $total = (int) $query->fetchColumn();
 [$page, $offset, $pages] = pageWindow($total, (int) filter_input(INPUT_GET, 'page', FILTER_VALIDATE_INT));
+$printList = !$managing && isset($_GET['list_pdf']);
 $query = $pdo->prepare(
     'SELECT c.*, (SELECT COUNT(*) FROM evacuation_stays s WHERE s.center_id=c.id AND left_at IS NULL) AS staying FROM evacuation_centers c' .
         $where .
-        " ORDER BY name,id LIMIT 10 OFFSET $offset"
+        ' ORDER BY name,id' . ($printList ? '' : " LIMIT 10 OFFSET $offset")
 );
 $query->execute($args);
+
+if ($printList) {
+    require_once __DIR__ . '/../includes/report_pdf.php';
+    $rows = [];
+    $occupants = 0;
+    $places = 0;
+    foreach ($query as $center) {
+        $staying = (int)$center['staying'];
+        $occupants += $staying;
+        $remaining = 'Closed';
+        if ($center['status'] === 'Open') {
+            $remaining = (int)$center['capacity'] - $staying;
+            $places += $remaining;
+        }
+        $rows[] = [$center['name'], $center['barangay'], $center['status'], $center['capacity'], $staying, $remaining];
+    }
+    $pdf = startOfficeReport('Evacuation centers');
+    $pdf->lineText(($area ?: 'All barangays') . ' | ' . ($open ? 'Open only' : 'All statuses') . ' | Search: ' . ($search !== '' ? $search : 'All'));
+    $pdf->fields(['Matching centers' => count($rows), 'Staying now' => $occupants, 'Remaining at open centers' => $places]);
+    $pdf->table(['Center','Barangay','Status','Capacity','Staying','Remaining'], $rows, [49,34,24,23,22,24]);
+    $pdf->Output('I', 'evacuation-centers.pdf');
+    exit;
+}
 
 $pageTitle = 'Evacuation centers';
 
@@ -205,6 +229,7 @@ require __DIR__ . '/../includes/header.php';
         <?php if ($open || $area): ?><p><?= $open ? 'Open centers' : 'Centers' ?> · <?= h($area ?: 'All barangays') ?> <a href="index.php">Clear filters</a></p><?php endif; ?>
         <label>Search name, address or barangay<input class="form-control" name="q" value="<?= h($search) ?>"></label>
         <button class="btn btn-outline-secondary">Search</button>
+        <button class="btn btn-outline-secondary" name="list_pdf" value="1" formtarget="_blank">Print filtered list (PDF)</button>
     </form>
     <?php if ($total === 0): ?><p class="empty-state">No evacuation centers match this search.</p><?php else: ?>
         <?php $archiveType = 'evacuation_centers'; require __DIR__ . '/../includes/archive_selection.php'; ?>
