@@ -1,8 +1,8 @@
 // Search only on submit. This pin is independent of the saved operational markers.
-function setupPlaceSearch(map, boundary) {
-    const form = document.querySelector('#place-search');
-    const results = document.querySelector('#place-results');
-    const status = document.querySelector('#place-status');
+function setupPlaceSearch(map, boundary, root, selectPlace) {
+    const input = root.querySelector('[data-place-input]');
+    const results = root.querySelector('[data-place-results]');
+    const status = root.querySelector('[data-place-status]');
     const bounds = L.geoJSON(boundary).getBounds();
     let request, pin;
     function clear() {
@@ -12,11 +12,13 @@ function setupPlaceSearch(map, boundary) {
         results.replaceChildren();
         status.textContent = '';
     }
-    form.addEventListener('reset', clear);
-    form.addEventListener('submit', async event => {
-        event.preventDefault();
+    root.querySelector('[data-reset]').onclick = () => { input.value = ''; clear(); };
+    input.onkeydown = event => {
+        if (event.key === 'Enter') { event.preventDefault(); root.querySelector('[data-search]').click(); }
+    };
+    root.querySelector('[data-search]').onclick = async () => {
         clear();
-        const term = form.elements.place.value.trim();
+        const term = input.value.trim();
         if (!term) return;
         const current = new AbortController();
         request = current;
@@ -38,8 +40,13 @@ function setupPlaceSearch(map, boundary) {
                 const button = document.createElement('button');
                 button.type = 'button';
                 button.className = 'btn btn-outline-secondary';
-                button.textContent = label + ' · ' + lat.toFixed(4) + ', ' + lng.toFixed(4);
+                button.textContent = (selectPlace ? 'Use this location: ' : '') + label + ' · ' + lat.toFixed(4) + ', ' + lng.toFixed(4);
                 button.onclick = () => {
+                    if (selectPlace) {
+                        selectPlace(lat, lng, label);
+                        clear();
+                        return;
+                    }
                     if (pin) pin.remove();
                     map.setView([lat,lng],16);
                     pin = L.marker([lat,lng], {title:label}).addTo(map);
@@ -56,5 +63,5 @@ function setupPlaceSearch(map, boundary) {
         } finally {
             clearTimeout(timer);
         }
-    });
+    };
 }

@@ -157,6 +157,14 @@ document.querySelectorAll('.location-picker').forEach((root) => {
         const details = root.closest('details');
 
         if (details) details.addEventListener('toggle', () => map.invalidateSize());
+        setupPlaceSearch(map, boundary, root.querySelector('[data-place-search]'), (a, b, label) => {
+            request++;
+            cancelAddress();
+            if (setPoint(a, b)) {
+                address.value = label.slice(0, address.maxLength > 0 ? address.maxLength : 255);
+                addressStatus.textContent = 'Confirm the selected address before saving.';
+            }
+        });
         drawAtok(map, boundary, root.querySelector('[data-show-atok]'));
         L.tileLayer('https://tile.openstreetmap.org/{z}/{x}/{y}.png', {
             maxZoom: 19,
@@ -250,6 +258,7 @@ document.querySelectorAll('.location-picker').forEach((root) => {
         if (addressStatus)
             addressStatus.textContent =
                 root.dataset.kind !== 'incidents' ? 'Pin selected.' : 'Pin selected. Address lookup is optional; choose Suggest address only if you want to send these coordinates to Photon.';
+        return true;
     }
     [lat, lng].forEach((input) =>
         input.addEventListener('input', () => {

@@ -55,14 +55,7 @@ require __DIR__ . '/../includes/header.php';
     </label>
     <button class="btn btn-primary">Apply filter</button>
 </form>
-<form id="place-search" class="filter-panel mb-2">
-    <label>Search a place or landmark in Atok<input class="form-control" name="place" required maxlength="120" type="search"></label>
-    <button class="btn btn-primary">Search</button>
-    <button type="reset" class="btn btn-outline-secondary">Clear search</button>
-</form>
-<small>Place search by Photon · <a href="https://www.openstreetmap.org/copyright">© OpenStreetMap contributors</a></small>
-<p id="place-status" role="status"></p>
-<div id="place-results" class="d-flex flex-wrap gap-2 mb-3"></div>
+<?php require __DIR__ . '/search-controls.php'; ?>
 <ul class="map-legend" aria-label="Map legend">
     <li><span class="map-legend-symbol"><?= mapIcon('flood') ?></span> Flooding</li>
     <li><span class="map-legend-symbol"><?= mapIcon('fire') ?></span> Fire</li>
@@ -82,12 +75,12 @@ require __DIR__ . '/../includes/header.php';
 <link rel="stylesheet" href="../assets/vendor/leaflet/leaflet.css">
 <script src="../assets/vendor/leaflet/leaflet.js"></script>
 <script src="../assets/js/map.js?v=4"></script>
-<script src="../assets/js/place-search.js"></script>
+<script src="../assets/js/place-search.js?v=2"></script>
 <script>
 if (window.L) {
     const boundary = <?= json_encode(atokBoundary(), JSON_HEX_TAG) ?>;
     const map = L.map('community-map').setView(boundary.properties.opening_view, 14);
-    setupPlaceSearch(map, boundary);
+    setupPlaceSearch(map, boundary, document.querySelector("[data-place-search]"));
     drawAtok(map, boundary, document.querySelector('#show-atok'));
     const markers = L.featureGroup().addTo(map);
     const showLocations = document.querySelector('#show-locations');

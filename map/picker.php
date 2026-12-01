@@ -31,6 +31,7 @@ $addressField = $pickerKind === 'incidents' ? 'location' : 'address';
 
         </div>
         <div class="col-md-7">
+            <?php require __DIR__ . '/search-controls.php'; ?>
             <div class="picker-location-actions mb-2">
                 <button type="button" class="btn btn-sm btn-outline-secondary" data-locate>Use my current location</button>
                 <button type="button" class="btn btn-sm btn-outline-secondary" data-show-atok disabled>Show all Atok</button>
@@ -46,4 +47,5 @@ $addressField = $pickerKind === 'incidents' ? 'location' : 'address';
 <link rel="stylesheet" href="<?= $assetBase ?>/assets/vendor/leaflet/leaflet.css">
 <script src="<?= $assetBase ?>/assets/vendor/leaflet/leaflet.js"></script>
 <script src="<?= $assetBase ?>/assets/js/map.js?v=4"></script>
-<script src="<?= $assetBase ?>/assets/js/location-picker.js?v=6" defer></script>
+<script src="<?= $assetBase ?>/assets/js/place-search.js?v=2"></script>
+<script src="<?= $assetBase ?>/assets/js/location-picker.js?v=7" defer></script>
