@@ -67,6 +67,13 @@ require __DIR__ . '/../includes/header.php';
         <div><dt>Contact number</dt><dd><?= h($household['emergency_phone']) ?></dd></div>
         <div><dt>Registry status</dt><dd><?= h($household['registry_reason']) ?></dd></div>
         <div><dt>Assistance assessment</dt><dd><?= h($household['vulnerability']) ?></dd></div>
+        <div><dt>Sitio or purok</dt><dd><?= h($household['sitio'] ?? 'Not recorded') ?></dd></div>
+        <div><dt>Housing construction</dt><dd><?= h($household['housing'] ?? 'Not recorded') ?></dd></div>
+        <div><dt>Livelihood</dt><dd><?= h($household['livelihood'] ?? 'Not recorded') ?></dd></div>
+        <div><dt>Animal evacuation needs</dt><dd><?= h($household['animal_support'] ?? 'Not recorded') ?></dd></div>
+        <div><dt>Transport or vehicle support</dt><dd><?= h($household['vehicle_support'] ?? 'Not recorded') ?></dd></div>
+        <div><dt>Assessment source</dt><dd><?= h($household['assessment_source'] ?? 'Not recorded') ?></dd></div>
+        <div><dt>Assessment date</dt><dd><?= h($household['reviewed_on'] ?? 'Not recorded') ?></dd></div>
         <div class="household-profile-wide"><dt>Hazard notes</dt><dd><?= h($household['hazard_notes'] ?: 'None recorded') ?></dd></div>
     </dl>
     <div class="household-profile-actions">
@@ -100,6 +107,9 @@ require __DIR__ . '/../includes/header.php';
                     </span>
                     <span class="household-member-account">
                         Age when recorded: <?= $member['age_at_registration'] === null ? 'Not recorded' : (int) $member['age_at_registration'] . ' on ' . h($member['age_recorded_on']) ?>
+                        · Civil status: <?= h($member['civil_status'] ?? 'Not recorded') ?>
+                        · Assistance needed (record practical support only): <?= h($member['assistance_needs'] ?? 'Not recorded') ?>
+                        <?= $member['is_head'] ? ' · Household head' : '' ?>
                         · Sex: <?= h($member['sex'] ?? 'Not recorded') ?>
                     </span>
                     <?php if ($member['account_id']): ?>

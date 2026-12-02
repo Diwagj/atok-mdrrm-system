@@ -12,9 +12,9 @@ $args = [];
 
 if ($search !== '') {
     $term = searchPattern($search);
-    $conditions[] = "(h.barangay LIKE ? ESCAPE '!' OR h.address LIKE ? ESCAPE '!' OR EXISTS
+    $conditions[] = "(h.barangay LIKE ? ESCAPE '!' OR h.sitio LIKE ? ESCAPE '!' OR h.address LIKE ? ESCAPE '!' OR EXISTS
         (SELECT 1 FROM household_members m WHERE m.archived_at IS NULL AND m.household_id=h.id AND m.full_name LIKE ? ESCAPE '!'))";
-    $args = [$term, $term, $term];
+    $args = [$term, $term, $term, $term];
 }
 $affected = ($_GET['affected'] ?? '') === '1';
 $requestedArea = $_GET['barangay'] ?? '';

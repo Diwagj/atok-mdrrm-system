@@ -88,7 +88,7 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
         }
         ksort($lines, SORT_NUMERIC);
         $pdo->beginTransaction();
-        $query = $pdo->prepare('SELECT registry_reason,barangay,address FROM households WHERE archived_at IS NULL AND id=? FOR UPDATE');
+        $query = $pdo->prepare('SELECT registry_reason,barangay,address,sitio FROM households WHERE archived_at IS NULL AND id=? FOR UPDATE');
         $query->execute([$household]);
         $recipient = $query->fetch();
 
@@ -108,7 +108,11 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
         $basisSnapshot = $eligibilityBasis === ''
             ? null
             : ($eligibilityBasis === 'Other' ? 'Other: ' . $eligibilityBasisDetail : $eligibilityBasis);
-        $snapshot->execute([$recipient['address'], $issueLocation, $basisSnapshot, $user['full_name'], $household, $distribution]);
+        $receiptAddress = $recipient['address'];
+        if (!empty($recipient['sitio'])) {
+            $receiptAddress .= ' · ' . $recipient['sitio'];
+        }
+        $snapshot->execute([$receiptAddress, $issueLocation, $basisSnapshot, $user['full_name'], $household, $distribution]);
         $stock = $pdo->prepare('SELECT name,unit,balance FROM relief_goods WHERE archived_at IS NULL AND id=? FOR UPDATE');
         $deduct = $pdo->prepare('UPDATE relief_goods SET balance=balance-? WHERE id=?');
         $movement = $pdo->prepare(

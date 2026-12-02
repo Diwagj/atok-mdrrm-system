@@ -48,6 +48,13 @@ CREATE TABLE households (
     emergency_phone VARCHAR(13) NOT NULL,
     registry_reason VARCHAR(24) NOT NULL,
     vulnerability VARCHAR(40) NOT NULL,
+    sitio VARCHAR(160) NULL,
+    housing VARCHAR(160) NULL,
+    livelihood VARCHAR(160) NULL,
+    animal_support VARCHAR(160) NULL,
+    vehicle_support VARCHAR(160) NULL,
+    assessment_source VARCHAR(160) NULL,
+    reviewed_on DATE NULL,
     hazard_notes VARCHAR(500) NOT NULL DEFAULT ''
 ) ENGINE=InnoDB;
 CREATE TRIGGER label_households_insert AFTER INSERT ON households FOR EACH ROW INSERT INTO households_history_labels (id,barangay,address) VALUES (NEW.id,NEW.barangay,NEW.address);
@@ -63,6 +70,10 @@ CREATE TABLE household_members (
     id INT UNSIGNED AUTO_INCREMENT PRIMARY KEY,
     household_id INT UNSIGNED NOT NULL,
     full_name VARCHAR(100) NOT NULL,
+    civil_status VARCHAR(160) NULL,
+    assistance_needs VARCHAR(160) NULL,
+    is_head TINYINT NULL,
+    UNIQUE (household_id,is_head),
     age_at_registration TINYINT UNSIGNED NULL,
     age_recorded_on DATE NULL,
     sex ENUM('Female','Male','Prefer not to say') NULL,
@@ -357,7 +368,7 @@ CREATE TABLE barangay_sitreps (
     INDEX (barangay, observed_at)
 ) ENGINE=InnoDB;
 ALTER TABLE relief_distributions_history_labels
-    ADD address_at_issue VARCHAR(255) NULL,
+    ADD address_at_issue VARCHAR(430) NULL,
     ADD family_size_at_issue INT UNSIGNED NULL,
     ADD issue_location VARCHAR(255) NULL,
     ADD eligibility_basis VARCHAR(120) NULL,
@@ -379,4 +390,16 @@ CREATE TABLE batch_movements (
     PRIMARY KEY (movement_id,batch_id),
     FOREIGN KEY (batch_id) REFERENCES inventory_batches(id),
     FOREIGN KEY (movement_id) REFERENCES stock_movements_history_labels(id)
+) ENGINE=InnoDB;
+
+CREATE TABLE incident_assessment_updates (
+    id INT UNSIGNED AUTO_INCREMENT PRIMARY KEY,
+    incident_id INT UNSIGNED NOT NULL,
+    staff_id INT UNSIGNED NOT NULL,
+    recorded_at DATETIME NOT NULL DEFAULT CURRENT_TIMESTAMP,
+    previous_values VARCHAR(180) NOT NULL,
+    updated_values VARCHAR(180) NOT NULL,
+    source_reason VARCHAR(500) NOT NULL,
+    FOREIGN KEY (incident_id) REFERENCES incidents_history_labels(id),
+    FOREIGN KEY (staff_id) REFERENCES accounts_history_labels(id)
 ) ENGINE=InnoDB;

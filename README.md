@@ -19,6 +19,7 @@ Do not import `database/website.sql` over an existing database; it is only for a
 2. `database/upgrade-sitreps-receipts.sql`
 3. `database/upgrade-batches.sql`
 4. `database/upgrade-operations-review.sql`
+5. `database/upgrade-household-profile.sql`
 
 These upgrades assume the existing schema from the stakeholder implementation branch. Apply them in order; do not skip a script or rerun one that has already succeeded. New installations already include these changes in `database/website.sql`. Use a disposable copy of the database to rehearse upgrades before changing a live installation.
 

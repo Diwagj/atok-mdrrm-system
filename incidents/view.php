@@ -91,6 +91,40 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
         if ($remarks === '' || mb_strlen($remarks) > 500) {
             throw new DomainException('Record a short action remark (up to 500 characters).');
         }
+        if ($action === 'Update assessment') {
+            $query = $pdo->prepare('SELECT severity,affected_count,injured_count FROM incidents WHERE id=? AND archived_at IS NULL');
+            $query->execute([$id]);
+            $before = $query->fetch(PDO::FETCH_NUM);
+            if (!$before) {
+                throw new DomainException('Choose an active report.');
+            }
+            $severity = trim(posted('severity'));
+            if (mb_strlen($severity) > 80) {
+                throw new DomainException('Limit severity to 80 characters.');
+            }
+            $after = [$severity === '' ? null : $severity];
+            foreach (['affected_count','injured_count'] as $field) {
+                $input = posted($field);
+                $count = $input === '' ? null : filter_var($input, FILTER_VALIDATE_INT, ['options'=>['min_range'=>0,'max_range'=>2147483647]]);
+                if ($count === false) {
+                    throw new DomainException('Use whole nonnegative counts or leave unknown counts blank.');
+                }
+                $after[] = $count;
+            }
+            $snapshots = [];
+            foreach ([$before, $after] as $values) {
+                $snapshots[] = 'Severity: ' . ($values[0] ?? 'Unknown') . ' · Affected: ' . ($values[1] ?? 'Unknown') . ' · Injured: ' . ($values[2] ?? 'Unknown');
+            }
+            if ($snapshots[0] === $snapshots[1]) {
+                throw new DomainException('Change an assessment value before saving.');
+            }
+            $query = $pdo->prepare('UPDATE incidents SET severity=?,affected_count=?,injured_count=? WHERE id=?');
+            $query->execute([$after[0], $after[1], $after[2], $id]);
+            $query = $pdo->prepare('INSERT INTO incident_assessment_updates(incident_id,staff_id,previous_values,updated_values,source_reason) VALUES(?,?,?,?,?)');
+            $query->execute([$id,$user['id'],$snapshots[0],$snapshots[1],$remarks]);
+            $pdo->commit();
+            go('incidents/view.php?id=' . $id);
+        }
         if (in_array($action, ['Verify only', 'Reject'], true) && $status === 'Pending') {
             $status = $action === 'Reject' ? 'Rejected' : 'Verified';
         } elseif (
@@ -192,6 +226,8 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
 }
 
 if ($user['role'] === 'staff') {
+    $assessmentHistory = $pdo->prepare('SELECT u.*,s.full_name FROM incident_assessment_updates u JOIN accounts_history_labels s ON s.id=u.staff_id WHERE u.incident_id=? ORDER BY u.id DESC');
+    $assessmentHistory->execute([$id]);
     $history = $pdo->prepare('SELECT a.*,t.name,s.full_name FROM response_actions a LEFT JOIN response_teams_history_labels t ON t.id=a.team_id JOIN accounts_history_labels s ON s.id=a.staff_id WHERE incident_id=? AND a.history_archived_at IS NULL ORDER BY a.id DESC');
     $history->execute([$id]);
 }
@@ -231,6 +267,22 @@ require __DIR__ . '/../includes/header.php';
 <?php if ($staff): ?>
     <p>Received by office: <?= h($report['received_at'] ?? 'Not recorded') ?> · Entered in system: <?= h($report['reported_at']) ?></p>
     <p>Reported severity: <?= h($report['severity'] ?? 'Unknown') ?> · Affected: <?= h($report['affected_count'] ?? 'Unknown') ?> · Injured: <?= h($report['injured_count'] ?? 'Unknown') ?></p>
+    <details><summary>Update assessment and view changes</summary>
+        <form method="post" class="form-panel">
+            <?= csrfField() ?>
+            <label>Reported severity<input class="form-control" name="severity" maxlength="80" value="<?= h($report['severity']) ?>"></label>
+            <?php foreach (['affected_count'=>'Affected people','injured_count'=>'Injured people'] as $field=>$label): ?>
+                <label><?= h($label) ?><input class="form-control" type="number" min="0" max="2147483647" name="<?= $field ?>" value="<?= h($report[$field]) ?>"></label>
+            <?php endforeach; ?>
+            <label>Source and reason for change<input class="form-control" name="remarks" maxlength="500" required></label>
+            <button class="btn btn-primary" name="action" value="Update assessment">Save assessment</button>
+        </form>
+        <?php foreach ($assessmentHistory as $entry): ?>
+            <p><?= h($entry['recorded_at']) ?> · <?= h($entry['full_name']) ?><br>
+                Before: <?= h($entry['previous_values']) ?><br>After: <?= h($entry['updated_values']) ?><br>
+                <?= h($entry['source_reason']) ?></p>
+        <?php endforeach; ?>
+    </details>
     <?php if ($report['confirmed_by']): ?>
         <p>Final confirmation by <?= h($report['confirmed_by']) ?> · Hazard contained: Yes · People assisted/transported: Yes · Area confirmed safe: Yes</p>
         <p>Post-incident report: <?= h($report['post_incident_report_ref'] ?? 'Not recorded') ?></p>

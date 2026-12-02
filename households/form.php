@@ -55,6 +55,16 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
     } elseif (!validMobileNumber($form['emergency_phone'])) {
         $error = 'Enter a mobile number starting with 09 or +639 followed by nine digits.';
     }
+    foreach (['sitio','housing','livelihood','animal_support','vehicle_support','assessment_source','reviewed_on'] as $field) {
+        $value = trim(posted($field));
+        $form[$field] = $value === '' ? null : $value;
+        if (mb_strlen($value) > 160) {
+            $error = 'Keep profile entries within 160 characters.';
+        }
+    }
+    if ($form['reviewed_on'] !== null && !validDate($form['reviewed_on'])) {
+        $error = 'Enter a valid assessment date.';
+    }
     $lat = trim(posted('latitude'));
     $lng = trim(posted('longitude'));
     $problems = locationErrors($form['address'], $lat, $lng);
@@ -72,12 +82,12 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
 
         if ($editing) {
             $query = $pdo->prepare(
-                'UPDATE households SET barangay=?,address=?,emergency_name=?,emergency_phone=?,registry_reason=?,vulnerability=?,hazard_notes=?,latitude=?,longitude=? WHERE archived_at IS NULL AND id=?'
+                'UPDATE households SET barangay=?,address=?,emergency_name=?,emergency_phone=?,registry_reason=?,vulnerability=?,hazard_notes=?,sitio=?,housing=?,livelihood=?,animal_support=?,vehicle_support=?,assessment_source=?,reviewed_on=?,latitude=?,longitude=? WHERE archived_at IS NULL AND id=?'
             );
             $values[] = $id;
         } else {
             $query = $pdo->prepare(
-                'INSERT INTO households(barangay,address,emergency_name,emergency_phone,registry_reason,vulnerability,hazard_notes,latitude,longitude) VALUES(?,?,?,?,?,?,?,?,?)'
+                'INSERT INTO households(barangay,address,emergency_name,emergency_phone,registry_reason,vulnerability,hazard_notes,sitio,housing,livelihood,animal_support,vehicle_support,assessment_source,reviewed_on,latitude,longitude) VALUES(?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?)'
             );
         }
         $query->execute($values);
@@ -108,6 +118,9 @@ require __DIR__ . '/../includes/header.php';
                     <?php endforeach; ?>
                 </select>
             </label>
+            <label class="d-block mb-2">Sitio or purok
+                <input class="form-control" name="sitio" maxlength="160" value="<?= h($form['sitio'] ?? '') ?>">
+            </label>
             <fieldset>
                 <legend>Location</legend>
                 <label class="d-block mb-2">Written address or nearby landmark
@@ -123,6 +136,26 @@ require __DIR__ . '/../includes/header.php';
         </section>
         <section class="form-section">
             <h2>Registry and assistance</h2>
+            <details><summary>Optional household profile</summary>
+            <label class="d-block mb-2">Housing construction
+                <input class="form-control" name="housing" maxlength="160" value="<?= h($form['housing'] ?? '') ?>">
+            </label>
+            <label class="d-block mb-2">Livelihood
+                <input class="form-control" name="livelihood" maxlength="160" value="<?= h($form['livelihood'] ?? '') ?>">
+            </label>
+            <label class="d-block mb-2">Animal evacuation needs
+                <input class="form-control" name="animal_support" maxlength="160" value="<?= h($form['animal_support'] ?? '') ?>">
+            </label>
+            <label class="d-block mb-2">Transport or vehicle support
+                <input class="form-control" name="vehicle_support" maxlength="160" value="<?= h($form['vehicle_support'] ?? '') ?>">
+            </label>
+            <label class="d-block mb-2">Assessment source
+                <input class="form-control" name="assessment_source" maxlength="160" value="<?= h($form['assessment_source'] ?? '') ?>">
+            </label>
+            <label class="d-block mb-2">Assessment date
+                <input class="form-control" name="reviewed_on" type="date" value="<?= h($form['reviewed_on'] ?? '') ?>">
+            </label>
+            </details>
             <label class="d-block mb-3">Registry reason
                 <select class="form-select" name="registry_reason" required>
                     <option value="">Choose</option>

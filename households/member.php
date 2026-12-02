@@ -115,11 +115,18 @@ if ($saving) {
         $age = $ageInput === ''
             ? null
             : filter_var($ageInput, FILTER_VALIDATE_INT, ['options' => ['min_range' => 0, 'max_range' => 120]]);
+        $member['civil_status'] = trim(posted('civil_status'));
+        $member['assistance_needs'] = trim(posted('assistance_needs'));
+        $member['is_head'] = posted('is_head') === 'yes';
         $sex = posted('sex');
         $today = new DateTimeImmutable('now', new DateTimeZone('Asia/Manila'));
 
         if ($name === '' || mb_strlen($name) > 100) {
             $error = 'Enter a member name of up to 100 characters.';
+        } elseif ($member['is_head'] && !$active) {
+            $error = 'Clear household head before marking this member inactive.';
+        } elseif (mb_strlen($member['civil_status']) > 160 || mb_strlen($member['assistance_needs']) > 160) {
+            $error = 'Keep member profile entries within 160 characters.';
         } elseif ($ageInput !== '' && !is_int($age)) {
             $error = 'Enter an age from 0 to 120, or leave it unknown.';
         } elseif (!in_array($sex, ['', 'Female', 'Male', 'Prefer not to say'], true)) {
@@ -172,6 +179,12 @@ if ($saving) {
                     ]);
                     $memberId = $pdo->lastInsertId();
                 }
+                if ($member['is_head']) {
+                    $query = $pdo->prepare('UPDATE household_members SET is_head=NULL WHERE household_id=? AND is_head=1');
+                    $query->execute([$id]);
+                }
+                $query = $pdo->prepare('UPDATE household_members SET civil_status=?,assistance_needs=?,is_head=? WHERE household_id=? AND id=?');
+                $query->execute([$member['civil_status'] ?: null, $member['assistance_needs'] ?: null, $member['is_head'] ? 1 : null, $id, $memberId]);
                 if ($represent) {
                     $query = $pdo->prepare('INSERT INTO household_representatives(household_id,member_id) VALUES(?,?)
                         ON DUPLICATE KEY UPDATE member_id=?');
@@ -248,6 +261,13 @@ require __DIR__ . '/../includes/header.php';
     <?php else: ?>
         <label class="d-block mb-3"><input type="checkbox" name="represent" value="yes"> Select as household representative</label>
     <?php endif; ?>
+            <label class="d-block mb-2">Civil status
+                <input class="form-control" name="civil_status" maxlength="160" value="<?= h($member['civil_status'] ?? '') ?>">
+            </label>
+            <label class="d-block mb-2">Assistance needed (record practical support only)
+                <input class="form-control" name="assistance_needs" maxlength="160" value="<?= h($member['assistance_needs'] ?? '') ?>">
+            </label>
+    <label class="d-block mb-2"><input type="checkbox" name="is_head" value="yes" <?= !empty($member['is_head']) ? 'checked' : '' ?>> Household head (replaces any current head)</label>
     <button class="btn btn-primary">Save member</button>
     <a class="btn btn-outline-secondary" href="view.php?id=<?= $id ?>">Return to household</a>
 </form>

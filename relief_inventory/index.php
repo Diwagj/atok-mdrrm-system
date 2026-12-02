@@ -218,11 +218,24 @@ require __DIR__ . '/../includes/header.php';
 ?>
 <h1>Municipal relief inventory</h1>
 <?php if (!$managing):
-    $alerts = $pdo->query("SELECT g.id,g.name,b.id AS batch,b.expires_on,b.remaining FROM inventory_batches b JOIN relief_goods g ON g.id=b.good_id WHERE g.archived_at IS NULL AND b.remaining>0 AND (b.expires_on IS NULL OR b.expires_on<=DATE_ADD(CURRENT_DATE,INTERVAL 30 DAY)) ORDER BY b.expires_on,b.id LIMIT 10")->fetchAll();
+    $dueBatches = ' FROM inventory_batches b JOIN relief_goods g ON g.id=b.good_id WHERE g.archived_at IS NULL AND b.remaining>0 AND (b.expires_on IS NULL OR b.expires_on<=DATE_ADD(CURRENT_DATE,INTERVAL 30 DAY))';
+    $batchCount = (int) $pdo->query('SELECT COUNT(*)' . $dueBatches)->fetchColumn();
+    [$batchPage,$batchOffset,$batchPages] = pageWindow($batchCount,(int)filter_input(INPUT_GET,'expiry_page',FILTER_VALIDATE_INT));
+    $alerts = $pdo->query("SELECT g.id,g.name,g.unit,b.id AS batch,b.expires_on,b.remaining,
+        CASE WHEN b.expires_on IS NULL THEN 'Unknown expiry' WHEN b.expires_on<CURRENT_DATE THEN 'Expired' ELSE 'Due within 30 days' END AS warning"
+        . $dueBatches . " ORDER BY b.expires_on,b.id LIMIT 10 OFFSET $batchOffset")->fetchAll();
     if ($alerts): ?>
-    <details><summary>Expiry attention · first 10 batches</summary><ul>
-    <?php foreach ($alerts as $alert): ?><li><a href="?id=<?= (int)$alert['id'] ?>"><?= h($alert['name']) ?></a> · batch <?= (int)$alert['batch'] ?> · <?= h($alert['expires_on'] ?? 'Unknown expiry — reconcile') ?> · <?= (int)$alert['remaining'] ?> remaining</li><?php endforeach; ?>
-    </ul></details>
+    <details id="expiry" <?= isset($_GET['expiry_page']) ? 'open' : '' ?>><summary>Expiry attention (<?= $batchCount ?> batches)</summary><ul>
+    <?php foreach ($alerts as $alert): ?>
+        <li><a href="?id=<?= (int)$alert['id'] ?>"><?= h($alert['name']) ?></a> · batch <?= (int)$alert['batch'] ?> · <?= h($alert['warning']) ?> <?= h($alert['expires_on']) ?> · <?= (int)$alert['remaining'] ?> <?= h($alert['unit']) ?> remaining</li>
+    <?php endforeach; ?>
+    </ul>
+    <?php foreach (['Previous'=>$batchPage-1,'Next'=>$batchPage+1] as $label=>$target): ?>
+        <?php if ($target >= 1 && $target <= $batchPages): ?>
+            <a href="?<?= h(http_build_query(array_merge($_GET,['expiry_page'=>$target]))) ?>#expiry"><?= $label ?> batches</a>
+        <?php endif; ?>
+    <?php endforeach; ?>
+    </details>
 <?php endif; endif; ?>
 <p class="d-flex flex-wrap gap-2">
     <a class="btn btn-primary" href="?action=add">Add good</a>
