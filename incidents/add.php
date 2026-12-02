@@ -100,6 +100,13 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
     }
     if ($error === '') {
         try {
+            // Leave space for the other parameters and MySQL protocol headers.
+            if ($image !== null) {
+                $packetLimit = (int)$pdo->query('SELECT @@SESSION.max_allowed_packet')->fetchColumn();
+                if (strlen($image) + 1024 > $packetLimit) {
+                    throw new DomainException('This photo exceeds the database upload limit. Choose a smaller photo or submit without one.');
+                }
+            }
             $pdo->beginTransaction();
             $query = $pdo->prepare(
                 'INSERT INTO incidents(submitted_by,source,received_at,contact_name,contact_phone,incident_type,barangay,location,description,latitude,longitude,occurred_at,severity,affected_count,injured_count) VALUES(?,?,?,?,?,?,?,?,?,?,?,?,?,?,?)'
@@ -128,11 +135,20 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
             }
             $pdo->commit();
             go('incidents/view.php?id=' . $id);
+        } catch (DomainException $exception) {
+            $error = $exception->getMessage();
         } catch (PDOException $exception) {
-            if ($pdo->inTransaction()) {
-                $pdo->rollBack();
+            $driverCode = (int)($exception->errorInfo[1] ?? 0);
+            error_log('Incident submission database error: SQLSTATE ' . $exception->getCode() . ', driver ' . $driverCode);
+            try {
+                if ($pdo->inTransaction()) {
+                    $pdo->rollBack();
+                }
+            } catch (PDOException $rollbackError) {
+                error_log('Incident submission rollback unavailable: ' . $rollbackError->getCode());
             }
-            $error = 'Report could not be saved. Please try again.';
+            $error = 'The server could not confirm the save. Check the reports list before submitting again.';
+
         }
     }
 }
