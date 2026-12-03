@@ -2,10 +2,10 @@
 // Local settings can override these connection details on each teammate’s computer.
 
 $host = '127.0.0.1';
-$port = 8889;
+$port = 3306;
 $database = 'atok_mdrrm_classroom';
 $username = 'root';
-$password = 'root';
+$password = '';
 $baseUrl = '/atok-mdrrm-system';
 $att = [
     PDO::ATTR_ERRMODE => PDO::ERRMODE_EXCEPTION,
