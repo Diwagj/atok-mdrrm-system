@@ -19,7 +19,7 @@ Use Apache, PHP 8.1 or newer with PDO MySQL, and MySQL 8.0.16 or newer. MAMP and
 
 1. Place the project in your server’s `htdocs` folder under the name `atok-mdrrm-system`. Start Apache and the database server.
 2. In phpMyAdmin, import [database/website.sql](database/website.sql) once on a fresh installation. It creates `atok_mdrrm_classroom`, one staff account, and empty operational tables.
-3. Check the database host, port, username, password, and database name in [config.php](config.php). If you have a local `config.local.php`, its settings take precedence.
+3. Open [config.php](config.php). Set `$host` to `127.0.0.1`, `$database` to `atok_mdrrm_classroom`, and `$username` and `$password` to your local MySQL credentials. Set `$port` to the **MySQL port** shown in your server settings. This project was tested on MAMP with `8889`; XAMPP commonly uses `3306`. Keep `$baseUrl` as `/atok-mdrrm-system` if you used the folder name in step 1.
 4. Open [the local website](http://localhost/atok-mdrrm-system/) or [the MAMP website on port 8888](http://localhost:8888/atok-mdrrm-system/), depending on your Apache port.
 
 ## Try the system
