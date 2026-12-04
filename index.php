@@ -5,11 +5,51 @@ require __DIR__ . '/includes/session.php';
 if ($user) {
     go($user['must_change'] ? 'change_password.php' : 'dashboard/' . $user['role'] . '.php');
 }
-$email = is_string($_SESSION['login_email'] ?? null) ? $_SESSION['login_email'] : '';
+$loginEmail = is_string($_SESSION['login_email'] ?? null) ? $_SESSION['login_email'] : '';
 $error = is_string($_SESSION['login_error'] ?? null) ? $_SESSION['login_error'] : '';
 unset($_SESSION['login_email'], $_SESSION['login_error']);
 
-$pageTitle = 'Sign in';
+$errors = [];
+$name = trim(posted('name'));
+$email = strtolower(trim(posted('email')));
+$phone = trim(posted('phone'));
+$area = posted('barangay');
+if ($_SERVER['REQUEST_METHOD'] === 'POST' && (posted('action') === 'register' || isset($legacyRegistration))) {
+    $password = posted('password');
+    if ($name === '' || mb_strlen($name) > 100) $errors['name'] = 'Enter your full name (up to 100 characters).';
+    if (!in_array($area, BARANGAYS, true)) $errors['barangay'] = 'Choose your barangay.';
+    if (!filter_var($email, FILTER_VALIDATE_EMAIL) || strlen($email) > 254) $errors['email'] = 'Enter a complete email address.';
+    if (!validMobileNumber($phone)) $errors['phone'] = 'Use 09 or +639 followed by nine digits.';
+    if (mb_strlen($password) < 8 || strlen($password) > 72 || str_contains($password, "\0")) $errors['password'] = 'Use at least 8 characters and at most 72 bytes.';
+    if (posted('confirm') !== $password) $errors['confirm'] = 'Enter the same password again.';
+    if (!$errors) {
+        try {
+            $pdo->beginTransaction();
+            $bucket = intdiv(time(), 3600);
+            $key = hash('sha256', $_SERVER['REMOTE_ADDR'] ?? 'local');
+            $pdo->prepare('DELETE FROM registration_limits WHERE hour_bucket < ?')->execute([$bucket - 1]);
+            $pdo->prepare('INSERT INTO registration_limits VALUES(?,?,1) ON DUPLICATE KEY UPDATE attempts=IF(hour_bucket=?,LEAST(attempts+1,21),1), hour_bucket=?')->execute([$key,$bucket,$bucket,$bucket]);
+            $q = $pdo->prepare('SELECT attempts FROM registration_limits WHERE network_key=?');
+            $q->execute([$key]);
+            if ($q->fetchColumn() > 20) {
+                $errors['form'] = 'Too many requests from this connection. Try again next hour or contact MDRRMO staff.';
+            } else {
+                $q = $pdo->prepare('INSERT INTO registration_requests(full_name,barangay,phone,email,password_hash) SELECT ?,?,?,?,? WHERE NOT EXISTS (SELECT 1 FROM accounts WHERE email=?) ON DUPLICATE KEY UPDATE id=id');
+                $q->execute([$name,$area,$phone,$email,password_hash($password,PASSWORD_DEFAULT),$email]);
+            }
+            $pdo->commit();
+            if (!$errors) {
+                $_SESSION['request_received'] = true;
+                go('index.php');
+            }
+        } catch (PDOException $exception) {
+            if ($pdo->inTransaction()) $pdo->rollBack();
+            $errors['form'] = 'We could not accept the request. Please try again later.';
+        }
+    }
+}
+
+$pageTitle = 'Sign in or register';
 
 require __DIR__ . '/includes/header.php';
 ?>
@@ -26,18 +66,42 @@ require __DIR__ . '/includes/header.php';
         <?php unset($_SESSION['request_received']); endif; ?>
         <form method="post" action="login.php">
             <?= csrfField() ?>
-            <label class="d-block mb-3">Email<input class="form-control" name="email" type="email" value="<?= h($email) ?>" required autocomplete="username"></label>
+            <label class="d-block mb-3">Email<input class="form-control" name="email" type="email" value="<?= h($loginEmail) ?>" required autocomplete="username"></label>
             <label class="d-block mb-3">Password<input class="form-control" name="password" type="password" required autocomplete="current-password"></label>
             <button class="btn btn-primary">Sign in</button>
         </form>
-        <a class="btn btn-outline-secondary mt-3" href="register.php">Request a resident account</a>
+        <a class="btn btn-outline-secondary mt-3" href="#registration">Go to resident registration</a>
         <p class="mt-3 mb-0">Forgot your password? Contact MDRRMO staff to verify your identity and request a temporary password.</p>
         <div class="privacy-notice mt-3">
             <h3 class="h6">Privacy and responsible use</h3>
             <p class="mb-0">Use this system for Atok MDRRMO services. Information you submit, including personal details, is used by the office for incident response and official records. Do not share your password.</p>
         </div>
     </section>
-    <aside class="public-info" aria-label="Emergency information">
+    <section class="login-panel" id="registration" aria-labelledby="registration-title">
+        <h2 id="registration-title">Resident registration</h2>
+        <p>Enter your details below. MDRRMO staff will verify your residency and link your account to your household before you can sign in.</p>
+        <form method="post" action="index.php#registration">
+            <input type="hidden" name="action" value="register">
+            <?= csrfField() ?>
+            <?php if (isset($errors['form'])): ?><p role="alert"><?= h($errors['form']) ?></p><?php endif; ?>
+            <?php foreach (['name'=>'Full name','barangay'=>'Barangay','email'=>'Email','phone'=>'Mobile number','password'=>'Choose a password','confirm'=>'Confirm password'] as $key=>$label): ?>
+                <label class="d-block mb-3"><?= h($label) ?>
+                <?php if ($key === 'barangay'): ?>
+                    <select class="form-select" required name="barangay"><option value="">Choose barangay</option>
+                    <?php foreach (BARANGAYS as $place): ?><option <?= $area === $place ? 'selected' : '' ?>><?= h($place) ?></option><?php endforeach; ?>
+                    </select>
+                <?php else: ?>
+                    <input class="form-control" required name="<?= $key ?>" type="<?= ['name'=>'text','email'=>'email','phone'=>'tel','password'=>'password','confirm'=>'password'][$key] ?>" value="<?= h(['name'=>$name,'email'=>$email,'phone'=>$phone][$key] ?? '') ?>">
+                <?php endif; ?>
+                <?php if (isset($errors[$key])): ?><span role="alert"><?= h($errors[$key]) ?></span><?php endif; ?>
+                </label>
+            <?php endforeach; ?>
+            <button class="btn btn-primary">Submit registration request</button>
+
+        </form>
+    </section>
+</div>
+<aside class="public-info mt-3" aria-label="Emergency information">
         <section class="hotline-panel" aria-labelledby="hotline-heading">
             <h2 class="h4" id="hotline-heading">Emergency hotlines</h2>
             <p class="hotline-notice">For urgent assistance, call the appropriate service directly. Do not wait for an online response.</p>
@@ -72,8 +136,7 @@ require __DIR__ . '/includes/header.php';
                 </div>
             </dl>
         </section>
-    </aside>
-</div>
+</aside>
 <?php
 $notice = $pdo->query("SELECT title,category,message,published_at FROM announcements WHERE status='Published' AND archived_at IS NULL ORDER BY published_at DESC,id DESC LIMIT 1")->fetch();
 ?>
