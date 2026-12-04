@@ -195,9 +195,9 @@ require __DIR__ . '/../includes/header.php';
 ?>
 <h1><?= h($center['name']) ?></h1>
 <p><?= h($center['barangay'] . ' · ' . $center['address']) ?> · <span class="status-badge status-<?= strtolower(h($center['status'])) ?>"><?= h($center['status']) ?></span></p>
-<div class="record-summary">
+<div class="record-summary" data-live="occupancy">
     <div><span class="metric-value"><?= (int)$center['staying'] ?></span><span class="metric-label">People staying now</span></div>
-    <div><span class="metric-value"><?= $center['status'] === 'Open' ? (int)$center['capacity'] - (int)$center['staying'] : 0 ?></span><span class="metric-label">Remaining spaces</span></div>
+    <div><span data-remaining class="metric-value"><?= $center['status'] === 'Open' ? (int)$center['capacity'] - (int)$center['staying'] : 0 ?></span><span class="metric-label">Remaining spaces</span></div>
     <div><span class="metric-value"><?= (int)$center['capacity'] ?></span><span class="metric-label">Total capacity</span></div>
 </div>
 <a class="btn btn-outline-secondary" href="index.php">Return to centers</a>
@@ -212,7 +212,7 @@ require __DIR__ . '/../includes/header.php';
 <?php elseif ($tab === 'household'): ?>
     <form method="get" class="mb-3">
         <input type="hidden" name="id" value="<?= $id ?>">
-        <label>Household<select name="household" class="form-select" required>
+        <label>Household<select name="household" class="form-select" required onchange="if(this.value) this.form.requestSubmit()">
                 <option value="">Select a household</option>
             <?php
             $rows = $pdo->query('SELECT h.id,h.address,h.barangay,m.full_name FROM households h LEFT JOIN household_representatives r ON r.household_id=h.id LEFT JOIN household_members m ON m.id=r.member_id WHERE h.archived_at IS NULL ORDER BY h.barangay,m.full_name,h.address,h.id');
@@ -243,6 +243,7 @@ require __DIR__ . '/../includes/header.php';
         </label>
     <?php endforeach; ?>
     <?php if ($available): ?>
+        <p id="arrival-preview" role="status"></p>
         <button class="btn btn-primary mt-2" name="action" value="household">Check in selected people</button>
 <?php else: ?><p>No active members available for check-in.</p><?php endif; ?>
 </form>

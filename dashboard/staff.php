@@ -66,7 +66,7 @@ $recentUnits = (int) $query->fetchColumn();
     <button class="btn btn-primary">Apply filter</button>
 </form>
 
-    <section class="dashboard-card" aria-labelledby="pending-reports">
+    <section class="dashboard-card" data-live="queue" aria-labelledby="pending-reports">
         <h2 class="h4" id="pending-reports">Oldest pending reports</h2>
         <?php if (!$pending): ?><p class="empty-state">No reports awaiting review.</p><?php endif; ?>
         <?php if ($pending): ?><p>Showing <?= count($pending) ?> of <?= (int)$incidentStatusTotals['pending'] ?> pending reports</p><?php endif; ?>
@@ -79,14 +79,14 @@ $recentUnits = (int) $query->fetchColumn();
         <?php if ($pending): ?><a href="../incidents/index.php?status=Pending&amp;barangay=<?= urlencode($area) ?>">View all pending reports</a><?php endif; ?>
     </section>
 
-<p><a class="btn btn-outline-secondary" href="../registration-review.php">Review registration requests (<?= (int)$pdo->query('SELECT COUNT(*) FROM registration_requests')->fetchColumn() ?>)</a></p>
-<section class="dashboard-metrics" aria-label="Current operational summary">
+<p data-live="requests"><a class="btn btn-outline-secondary" href="../registration-review.php">Review registration requests (<?= (int)$pdo->query('SELECT COUNT(*) FROM registration_requests')->fetchColumn() ?>)</a></p>
+<section data-live="counts" class="dashboard-metrics" aria-label="Current operational summary">
     <div><span class="metric-value"><?= (int)$incidentStatusTotals['pending'] ?></span><span class="metric-label"><a href="../incidents/index.php?status=Pending&amp;barangay=<?= urlencode($area) ?>">Awaiting review</a></span></div>
     <div><span class="metric-value"><?= (int)$incidentStatusTotals['responding'] ?></span><span class="metric-label"><a href="../incidents/index.php?status=Responding&amp;barangay=<?= urlencode($area) ?>">Under response</a></span></div>
     <div><span class="metric-value"><?= (int)$centerTotals['staying'] ?></span><span class="metric-label"><a href="reports.php?barangay=<?= urlencode($area) ?>">People staying in centers</a></span></div>
     <div><span class="metric-value"><?= (int)$affected ?></span><span class="metric-label"><a href="../households/index.php?affected=1&amp;barangay=<?= urlencode($area) ?>">Affected households</a></span></div>
 </section>
-<section class="dashboard-card mb-3" aria-labelledby="incident-totals">
+<section class="dashboard-card mb-3" data-live="types" aria-labelledby="incident-totals">
     <h2 class="h4" id="incident-totals">Incident reports by type</h2>
     <p class="metric-label">All recorded reports · <?= h($area ?: 'All barangays') ?></p>
     <?php if (!$typeCounts): ?><p class="empty-state">No incident reports recorded for this selection.</p><?php else: ?>
@@ -104,7 +104,7 @@ $recentUnits = (int) $query->fetchColumn();
     <?php endif; ?>
 </section>
 <div class="dashboard-grid">
-    <section class="dashboard-card" aria-labelledby="open-centers">
+    <section class="dashboard-card" data-live="centers" aria-labelledby="open-centers">
         <h2 class="h4" id="open-centers">Open evacuation centers</h2>
         <p><?= (int)$centerTotals['centers'] ?> open centers · <?= (int)$centerTotals['staying'] ?> people staying · showing <?= count($centers) ?> of <?= (int)$centerTotals['centers'] ?></p>
         <?php if (!$centers): ?><p class="empty-state">No open centers in this selection.</p><?php endif; ?>
@@ -126,7 +126,7 @@ $recentUnits = (int) $query->fetchColumn();
     </section>
 
 </div>
-<section class="dashboard-card mt-3" aria-labelledby="distribution-activity">
+<section class="dashboard-card mt-3" data-live="relief" aria-labelledby="distribution-activity">
     <h2 class="h4" id="distribution-activity">Relief distribution activity</h2>
     <p>
         <strong><?= (int)$recentDistribution['receipts'] ?></strong> receipt<?= (int)$recentDistribution['receipts'] === 1 ? '' : 's' ?> ·
@@ -140,6 +140,7 @@ $recentUnits = (int) $query->fetchColumn();
     <a href="reports.php">Open disaster reports</a>
 </section>
 <?php
+if (($_SERVER['HTTP_X_ATOK_REFRESH'] ?? '') === '1') exit;
 require __DIR__ . '/../includes/weather.php';
 $advisoryAvailable = $regionalAdvisory !== '';
 ?>

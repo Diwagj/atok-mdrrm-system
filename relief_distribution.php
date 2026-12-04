@@ -221,24 +221,22 @@ require __DIR__ . '/includes/header.php';
             <?php endforeach; ?>
     </select></label>
     <p class="form-text">New households appear here. Relief can be recorded only for households classified as Affected or Monitored and affected in the <a href="households/index.php">household registry</a>.</p>
-    <label class="d-block mb-2">Household member<select class="form-select" id="receiver-names"><option value="">Other receiver / enter name below</option></select></label>
-    <label class="d-block mb-2">Received by<input class="form-control" name="receiver" required maxlength="100" value="<?= h($receiver) ?>"></label>
+    <label class="d-block mb-2">Received by (choose a member or enter another name)
+        <input class="form-control" list="receiver-names" name="receiver" required maxlength="100" value="<?= h($receiver) ?>">
+    </label>
+    <datalist id="receiver-names"></datalist>
 
     <script>
         const householdSelect = document.querySelector('select[name="household"]');
         document.querySelector('#find-household').oninput = function () {
             for (const option of householdSelect.options) {
-                option.hidden = option.value && !option.selected && !option.text.toLowerCase().includes(this.value.toLowerCase());
+                option.hidden = option.value && !option.selected && !option.text.toLowerCase().includes(this.value.trim().toLowerCase());
             }
         };
         const receiverNames = document.getElementById('receiver-names');
-        receiverNames.onchange = function () {
-            householdSelect.form.elements.receiver.value = this.value;
-            if (!this.value) householdSelect.form.elements.receiver.focus();
-        };
         async function listReceivers() {
             const household = householdSelect.value;
-            receiverNames.replaceChildren(new Option('Other receiver / enter name below', ''));
+            receiverNames.replaceChildren();
             if (!household) return;
             try {
                 const response = await fetch('?members=' + encodeURIComponent(household));

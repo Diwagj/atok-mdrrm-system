@@ -24,7 +24,7 @@ if ($filters['date'] !== '' && !validDate($filters['date'])) {
     $filters['date'] = '';
     $filterError = 'Enter a valid reported date.';
 }
-if (!$staff && $filters['q'] !== '') {
+if ($filters['q'] !== '') {
     $pattern = searchPattern($filters['q']);
     $conditions[] = "(CONCAT('ATOK-IR-',YEAR(reported_at),'-',LPAD(id,GREATEST(4,CHAR_LENGTH(id)),'0')) LIKE ? ESCAPE '!'
         OR incident_type LIKE ? ESCAPE '!' OR location LIKE ? ESCAPE '!' OR description LIKE ? ESCAPE '!')";
@@ -88,13 +88,9 @@ require __DIR__ . '/../includes/header.php';
 <a class="btn btn-primary mb-3" href="add.php"><?= $staff ? 'Record an incident' : 'Report an incident' ?></a>
 <?php if ($staff): ?><a class="btn btn-outline-secondary mb-3" target="_blank" rel="noopener" href="?<?= h(http_build_query($filters + ['list_pdf'=>1])) ?>">Print current reports list</a><?php endif; ?>
 <form method="get" class="row g-2 mb-3 filter-panel">
-    <?php if (!$staff): ?>
-        <label class="col-md-4">Search my reports
-            <input class="form-control" name="q" placeholder="Reference, type, location or description" value="<?= h($filters['q']) ?>">
-        </label>
-    <?php else: ?>
-        <label class="col-md-3">Reference<input class="form-control" name="reference" value="<?= h($filters['reference']) ?>"></label>
-    <?php endif; ?>
+    <label class="col-md-4"><?= $staff ? 'Search reports' : 'Search my reports' ?>
+        <input class="form-control" name="q" placeholder="Reference, type, location or description" value="<?= h($filters['q']) ?>">
+    </label>
     <label class="col-md-2">Reported date<input class="form-control" type="date" name="date" value="<?= h($filters['date']) ?>"></label>
     <?php foreach (['type'=>$types,'status'=>['Pending','Verified','Responding','Resolved','Rejected'],'barangay'=>array_merge(BARANGAYS, ['Awaiting confirmation'])] as $field=>$options): ?>
         <label class="col-md-2"><?= ucfirst($field) ?>

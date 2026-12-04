@@ -171,7 +171,7 @@ require __DIR__ . '/../includes/header.php';
 <h1><?= $reference ?></h1>
 <div class="record-summary">
     <div><span class="metric-label">Type</span><br><strong><?= h($report['incident_type']) ?></strong></div>
-    <div><span class="metric-label">Status</span><br><span class="status-badge status-<?= strtolower(h($report['status'])) ?>"><?= h($report['status']) ?></span></div>
+    <div data-live="status"><span class="metric-label">Status</span><br><span class="status-badge status-<?= strtolower(h($report['status'])) ?>"><?= h($report['status']) ?></span></div>
     <div><span class="metric-label">Reported</span><br><strong><?= h($report['reported_at']) ?></strong></div>
 </div>
 <section class="content-card p-3 p-md-4 mb-3">
@@ -201,10 +201,10 @@ require __DIR__ . '/../includes/header.php';
     $query = $pdo->prepare('SELECT a.team_id,a.status,t.name FROM incident_assignments a JOIN response_teams_history_labels t ON t.id=a.team_id WHERE incident_id=? ORDER BY t.name');
     $query->execute([$id]);
     $assignments = $query->fetchAll();
-    $hasActiveAssignment = in_array('Assigned', array_column($assignments, 'status'), true);
+
     ?>
     <?php if ($error): ?><p role="alert"><?= h($error) ?></p><?php endif; ?>
-    <?php if (!$hasActiveAssignment && in_array($report['status'], ['Pending','Verified','Responding'], true)): ?>
+    <?php if (in_array($report['status'], ['Pending','Verified','Responding'], true)): ?>
         <section aria-labelledby="incident-response">
             <h2 class="h4 mt-4" id="incident-response">Incident response</h2>
             <form method="post" class="w-100 mb-3 form-panel workflow-form">

@@ -15,7 +15,7 @@ require __DIR__ . '/../includes/header.php';
     <a class="btn btn-outline-secondary" href="../map/index.php">Community map</a>
     <a class="btn btn-outline-secondary" href="../incidents/index.php">All my reports</a>
 </div>
-<div class="dashboard-grid"><section class="content-card p-3 p-md-4" aria-labelledby="latest-report">
+<div data-live="overview" class="dashboard-grid"><section class="content-card p-3 p-md-4" aria-labelledby="latest-report">
     <h2 class="h4" id="latest-report">My latest report</h2>
 <?php
 $query = $pdo->prepare("SELECT id,incident_type,status,reported_at FROM incidents

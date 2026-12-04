@@ -18,3 +18,21 @@ Use fictional people and a separate practice database. Allow two browsers or a n
 14. **Check presentation conditions.** At phone and desktop widths, try navigation, search, filters, pagination, submit, cancel and return links. Open weather with internet access and check the source/time. Test external map tiles, address suggestions and GPS on the actual presentation device. A failed external service should leave written reporting and the dashboard usable. Check one PDF with the actual printer or Save as PDF. Finally log out of both browsers and revisit their protected URLs.
 
 For each failure record the role, page, inputs, expected result and actual result. Recheck with the same inputs after a fix. To repeat from zero, create another practice database and point the practice copy at it.
+
+## Live workflows and acceptance — December 4, 2026
+
+This branch needs the registration upgrade if upgrading from the classroom main release. Phases 6–10 require no additional migration. Existing Search buttons and written-address fields work without the new scripts.
+
+| Fictional check | Expected and observed |
+| --- | --- |
+| Module access | Staff opened registry, incidents, response teams, evacuation, inventory, distributions, announcements and disaster reports. Resident calls to the tested staff pages and incident PDF returned HTTP 403. |
+| Record search | The resident found their own matching incident. Another report and an unpublished notice stayed private. In the browser, Arrow Down focused a suggestion and a spaces-only query cleared the suggestions. |
+| Dispatch and refresh | Staff assigned two different teams to one report and completed both. The resident dashboard changed to Resolved when its automatic refresh ran, without navigation. The interval is 30 seconds and returning to the tab triggers a check. |
+| Last place and last bottle | Two PHP server processes and independent staff sessions attempted concurrent writes. At a one-place center exactly one stay was created. Of two competing two-good distributions only one receipt and two movements were written; stock finished at zero bottles and two packs. |
+| Landmark search | Online bounding-box searches returned candidates for Sayangan, Englandad, Paoay, Sakura Park and Northern Blossom. Paoay returned similar names. Check the label and point before selecting. Coverage and the municipal outline still require office confirmation. |
+| Map fallback | With a controlled response, keyboard submission and selection showed the temporary map marker. With a forced service failure, the incident form kept its typed landmark. |
+| Layout | Automated browser checks at 390 and 1280 pixels found no horizontal page overflow on the resident dashboard, incident list, report form and map. Staff dashboard, center, distribution and incident detail also passed the 390-pixel check. |
+
+### First-time user observation (pending)
+
+Give a first-time resident this task: “Report flooding near a familiar landmark, then find out whether someone is responding.” Give a first-time staff tester this task: “Find the report, dispatch a team, check two people into a center and issue two different supplies.” Use fictional data with enough stock and capacity. Let each person work without pointing to buttons. Record device, completion, time, first hesitation, wording the person misunderstood, any assistance, and the outcome after a fix. An automated browser run does not supply these observations.

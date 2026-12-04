@@ -55,6 +55,7 @@ require __DIR__ . '/../includes/header.php';
     </label>
     <button class="btn btn-primary">Apply filter</button>
 </form>
+<?php require __DIR__ . '/search-controls.php'; ?>
 <ul class="map-legend" aria-label="Map legend">
     <li><span class="map-legend-symbol"><?= mapIcon('flood') ?></span> Flooding</li>
     <li><span class="map-legend-symbol"><?= mapIcon('fire') ?></span> Fire</li>
@@ -68,16 +69,19 @@ require __DIR__ . '/../includes/header.php';
     <button class="btn btn-outline-secondary" id="show-atok" disabled>Show all Atok</button>
     <button class="btn btn-outline-secondary" id="show-locations" disabled>Show all mapped locations</button>
 </div>
+<script type="application/json" id="saved-markers"><?= json_encode($points, JSON_HEX_TAG | JSON_HEX_AMP) ?></script>
 <div id="community-map" aria-label="Map of saved locations"></div>
 <p id="map-status" role="status"></p>
-<?php if (!$points): ?><p>No mapped locations for <?= h($area ?: 'this selection') ?>.</p><?php endif; ?>
+<p id="empty-map" <?= $points ? 'hidden' : '' ?>>No mapped locations for <?= h($area ?: 'this selection') ?>.</p>
 <link rel="stylesheet" href="../assets/vendor/leaflet/leaflet.css">
 <script src="../assets/vendor/leaflet/leaflet.js"></script>
 <script src="../assets/js/map.js?v=4"></script>
+<script src="../assets/js/place-search.js?v=2"></script>
 <script>
 if (window.L) {
     const boundary = <?= json_encode(atokBoundary(), JSON_HEX_TAG) ?>;
     const map = L.map('community-map').setView(boundary.properties.opening_view, 14);
+    setupPlaceSearch(map, boundary, document.querySelector("[data-place-search]"));
     drawAtok(map, boundary, document.querySelector('#show-atok'));
     const markers = L.featureGroup().addTo(map);
     const showLocations = document.querySelector('#show-locations');
@@ -85,8 +89,8 @@ if (window.L) {
         maxZoom: 19,
         attribution: '© <a href="https://www.openstreetmap.org/copyright">OpenStreetMap contributors</a>'
     }).on('tileerror', () => { document.querySelector('#map-status').textContent = 'Map tiles unavailable. Try refreshing the page.'; }).addTo(map);
-    const points = <?= json_encode($points, JSON_HEX_TAG | JSON_HEX_AMP) ?>;
-    const bounds = L.latLngBounds(points.map(point => [point.latitude, point.longitude]));
+    let points = <?= json_encode($points, JSON_HEX_TAG | JSON_HEX_AMP) ?>;
+    let bounds = L.latLngBounds(points.map(point => [point.latitude, point.longitude]));
     function drawMarkers() {
         markers.clearLayers();
         const groups = [];
@@ -115,6 +119,14 @@ if (window.L) {
             }).bindPopup(list, {maxHeight: 180}).addTo(markers);
         }
     }
+    document.addEventListener('atok-points', event => {
+        if (JSON.stringify(event.detail) === JSON.stringify(points)) return;
+        points = event.detail;
+        document.querySelector('#empty-map').hidden = points.length > 0;
+        bounds = L.latLngBounds(points.map(point => [point.latitude, point.longitude]));
+        drawMarkers();
+        showLocations.disabled = !bounds.isValid();
+    });
     map.on('zoomend', drawMarkers);
     drawMarkers();
     showLocations.disabled = !bounds.isValid();
