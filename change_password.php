@@ -14,12 +14,14 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
 
     if (!password_verify(posted('current'), $old)) {
         $error = 'Enter your current password.';
+    } elseif ($password !== posted('confirm')) {
+        $error = 'The passwords do not match. Re-enter the confirmation.';
+    } elseif (password_verify($password, $old)) {
+        $error = 'Choose a password different from your current password.';
     } elseif (
         strlen($password) < 8 ||
         strlen($password) > 72 ||
-        str_contains($password, "\0") ||
-        $password !== posted('confirm') ||
-        password_verify($password, $old)
+        str_contains($password, "\0")
     ) {
         $error = 'Choose a different password of 8–72 bytes and enter it twice.';
     } else {

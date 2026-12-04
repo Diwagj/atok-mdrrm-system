@@ -29,6 +29,7 @@
     }
 </script>
 <script src="<?= $base ?>/assets/js/password-toggle.js?v=3" defer></script>
-<script src="<?= $base ?>/assets/js/confirm.js?v=2" defer></script>
+<script src="<?= $base ?>/assets/js/form-feedback.js" defer></script>
+<script src="<?= $base ?>/assets/js/confirm.js?v=3" defer></script>
 </body>
 </html>

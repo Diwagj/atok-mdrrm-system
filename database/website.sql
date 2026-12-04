@@ -321,3 +321,18 @@ INSERT INTO accounts (full_name,email,password_hash,role,must_change)
 SELECT 'MDRRMO Staff','mdrrmo@gmail.com',
        '$2y$10$OWgQaexLhj7fhuAedEC3we7Jk5i7sNvkfTErgEJMiuVIc3lUFNK0u','staff',0
 WHERE NOT EXISTS (SELECT 1 FROM accounts WHERE email='mdrrmo@gmail.com');
+CREATE TABLE IF NOT EXISTS registration_requests (
+    id INT UNSIGNED AUTO_INCREMENT PRIMARY KEY,
+    full_name VARCHAR(100) NOT NULL,
+    barangay VARCHAR(40) NOT NULL,
+    phone VARCHAR(13) NOT NULL,
+    email VARCHAR(254) NOT NULL UNIQUE,
+    password_hash VARCHAR(255) NOT NULL,
+    requested_at DATETIME NOT NULL DEFAULT CURRENT_TIMESTAMP
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
+
+CREATE TABLE IF NOT EXISTS registration_limits (
+    network_key CHAR(64) PRIMARY KEY,
+    hour_bucket BIGINT NOT NULL,
+    attempts INT UNSIGNED NOT NULL
+) ENGINE=InnoDB;

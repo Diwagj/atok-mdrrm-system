@@ -65,6 +65,21 @@ $recentUnits = (int) $query->fetchColumn();
     </label>
     <button class="btn btn-primary">Apply filter</button>
 </form>
+
+    <section class="dashboard-card" aria-labelledby="pending-reports">
+        <h2 class="h4" id="pending-reports">Oldest pending reports</h2>
+        <?php if (!$pending): ?><p class="empty-state">No reports awaiting review.</p><?php endif; ?>
+        <?php if ($pending): ?><p>Showing <?= count($pending) ?> of <?= (int)$incidentStatusTotals['pending'] ?> pending reports</p><?php endif; ?>
+        <?php foreach ($pending as $row): ?>
+            <div class="dashboard-row">
+                <p><?= h($row['reported_at'].' · '.$row['incident_type'].' · '.($row['barangay'] ?? 'Awaiting confirmation')) ?></p>
+                <a class="btn btn-primary btn-sm" href="../incidents/view.php?id=<?= (int)$row['id'] ?>">Review report</a>
+            </div>
+        <?php endforeach; ?>
+        <?php if ($pending): ?><a href="../incidents/index.php?status=Pending&amp;barangay=<?= urlencode($area) ?>">View all pending reports</a><?php endif; ?>
+    </section>
+
+<p><a class="btn btn-outline-secondary" href="../registration-review.php">Review registration requests (<?= (int)$pdo->query('SELECT COUNT(*) FROM registration_requests')->fetchColumn() ?>)</a></p>
 <section class="dashboard-metrics" aria-label="Current operational summary">
     <div><span class="metric-value"><?= (int)$incidentStatusTotals['pending'] ?></span><span class="metric-label"><a href="../incidents/index.php?status=Pending&amp;barangay=<?= urlencode($area) ?>">Awaiting review</a></span></div>
     <div><span class="metric-value"><?= (int)$incidentStatusTotals['responding'] ?></span><span class="metric-label"><a href="../incidents/index.php?status=Responding&amp;barangay=<?= urlencode($area) ?>">Under response</a></span></div>
@@ -89,19 +104,6 @@ $recentUnits = (int) $query->fetchColumn();
     <?php endif; ?>
 </section>
 <div class="dashboard-grid">
-    <section class="dashboard-card" aria-labelledby="pending-reports">
-        <h2 class="h4" id="pending-reports">Oldest pending reports</h2>
-        <?php if (!$pending): ?><p class="empty-state">No reports awaiting review.</p><?php endif; ?>
-        <?php if ($pending): ?><p>Showing <?= count($pending) ?> of <?= (int)$incidentStatusTotals['pending'] ?> pending reports</p><?php endif; ?>
-        <?php foreach ($pending as $row): ?>
-            <div class="dashboard-row">
-                <p><?= h($row['reported_at'].' · '.$row['incident_type'].' · '.($row['barangay'] ?? 'Awaiting confirmation')) ?></p>
-                <a class="btn btn-primary btn-sm" href="../incidents/view.php?id=<?= (int)$row['id'] ?>">Review report</a>
-            </div>
-        <?php endforeach; ?>
-        <?php if ($pending): ?><a href="../incidents/index.php?status=Pending&amp;barangay=<?= urlencode($area) ?>">View all pending reports</a><?php endif; ?>
-    </section>
-
     <section class="dashboard-card" aria-labelledby="open-centers">
         <h2 class="h4" id="open-centers">Open evacuation centers</h2>
         <p><?= (int)$centerTotals['centers'] ?> open centers · <?= (int)$centerTotals['staying'] ?> people staying · showing <?= count($centers) ?> of <?= (int)$centerTotals['centers'] ?></p>

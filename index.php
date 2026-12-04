@@ -21,12 +21,16 @@ require __DIR__ . '/includes/header.php';
             <?php if ($error): ?>
                 <p role="alert"><?= h($error) ?></p>
             <?php endif; ?>
+        <?php if (!empty($_SESSION['request_received'])): ?>
+            <p role="status">Thank you. Staff review new requests before sign-in. Contact MDRRMO staff for account help.</p>
+        <?php unset($_SESSION['request_received']); endif; ?>
         <form method="post" action="login.php">
             <?= csrfField() ?>
             <label class="d-block mb-3">Email<input class="form-control" name="email" type="email" value="<?= h($email) ?>" required autocomplete="username"></label>
             <label class="d-block mb-3">Password<input class="form-control" name="password" type="password" required autocomplete="current-password"></label>
             <button class="btn btn-primary">Sign in</button>
         </form>
+        <a class="btn btn-outline-secondary mt-3" href="register.php">Request a resident account</a>
         <p class="mt-3 mb-0">Forgot your password? Contact MDRRMO staff to verify your identity and request a temporary password.</p>
         <div class="privacy-notice mt-3">
             <h3 class="h6">Privacy and responsible use</h3>

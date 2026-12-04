@@ -27,3 +27,7 @@ Use Apache, PHP 8.1 or newer with PDO MySQL, and MySQL 8.0.16 or newer. MAMP and
 For the classroom demonstration, sign in with **mdrrmo@gmail.com** and password **12345678**. Add a household and a member, then issue the member a resident account. Sign in as that resident to submit an incident. Return to the staff account to review the report and assign a team.
 
 Use individual staff credentials before deploying the system with real records.
+
+## Resident registration on this branch
+
+For an existing classroom database, back it up and import [the registration upgrade](database/upgrade-01-registration.sql) into that database. Fresh installations use website.sql as usual. Residents can request an account from the sign-in page. Staff review the queue from the dashboard, verify identity, Atok residency and control of the requested email, then link one active member. The office should agree on acceptable verification evidence before real enrollment. Staff-assisted enrollment remains available. Pending requests do not grant access. The initial limit is 20 valid submissions per connection per clock hour.

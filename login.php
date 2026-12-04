@@ -14,12 +14,14 @@ try {
     $query->execute([$email]);
     $account = $query->fetch();
 
-    if (!$account) {
-        $loginError = 'This email is not enrolled. Contact MDRRMO staff.';
-    } elseif (!$account['active']) {
-        $loginError = 'This account is inactive. Contact MDRRMO staff for assistance.';
-    } elseif (!password_verify(posted('password'), $account['password_hash'])) {
-        $loginError = 'Password is incorrect.';
+    $hash = $account['password_hash'] ?? '$2y$10$OWgQaexLhj7fhuAedEC3we7Jk5i7sNvkfTErgEJMiuVIc3lUFNK0u';
+    $matches = password_verify(posted('password'), $hash);
+    if (!filter_var($email, FILTER_VALIDATE_EMAIL)) {
+        $loginError = 'Enter a complete email address.';
+    } elseif (posted('password') === '') {
+        $loginError = 'Enter your password.';
+    } elseif (!$account || !$account['active'] || !$matches) {
+        $loginError = 'We could not sign you in. Check your email and password or contact MDRRMO staff.';
     } else {
         session_regenerate_id(true);
         $_SESSION['user_id'] = $account['id'];
