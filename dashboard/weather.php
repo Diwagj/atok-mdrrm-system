@@ -45,8 +45,9 @@ require __DIR__ . '/../includes/weather.php';
     <button type="button" id="show-atok" class="btn btn-outline-secondary mb-2">Show all Atok</button>
     <div id="community-map" aria-label="Atok weather location map"></div>
     <small id="tile-message"></small>
-    <h3 id="weather-place" class="mt-3">Sayangan, Paoay</h3>
+    <h3 id="weather-place" class="mt-3"></h3>
     <p id="point-status" role="status"></p>
+    <div id="weather-readings" hidden>
     <div class="table-responsive"><table class="table"><caption class="caption-top">Latest five hourly estimates · Philippine time</caption>
         <thead id="weather-columns"></thead><tbody id="weather-rows"></tbody>
     </table></div>
@@ -56,11 +57,12 @@ require __DIR__ . '/../includes/weather.php';
         <input type="hidden" name="snapshot"><input type="hidden" name="signature"><input type="hidden" name="delayed">
         <button class="btn btn-outline-primary" id="weather-print" disabled>Print weather summary (PDF)</button>
     </form>
+    </div>
 </section>
 <link rel="stylesheet" href="../assets/vendor/leaflet/leaflet.css">
 <script src="../assets/vendor/leaflet/leaflet.js"></script>
 <script src="../assets/js/map.js"></script>
 <script src="../assets/js/place-search.js"></script>
 <script type="application/json" id="weather-settings"><?= json_encode(['boundary'=>atokBoundary(),'key'=>$cartoApiKey ?? ''], JSON_HEX_TAG) ?></script>
-<script src="../assets/js/point-weather.js"></script>
+<script src="../assets/js/point-weather.js?v=2"></script>
 <?php require __DIR__ . '/../includes/footer.php'; ?>

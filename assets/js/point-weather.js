@@ -5,7 +5,22 @@
     const print = document.querySelector('#weather-print');
     const fields = print.form.elements;
     const body = document.querySelector('#weather-rows');
+    const panel = document.querySelector('#weather-readings');
+    const places = JSON.parse(document.querySelector('[data-map-place-labels]').textContent);
     let map, pin, selection, request;
+
+    // A known nearby name also works when online address lookup is unavailable.
+    function placeAt(lat, lng) {
+        const point = L.latLng(lat, lng);
+        const nearby = [...places.landmarks, ...places.barangays]
+            .map(place => ({name: place.name, distance: point.distanceTo([place.lat, place.lng])}))
+            .sort((a, b) => a.distance - b.distance)[0];
+        if (!nearby) return 'Selected location in Atok';
+        const distance = nearby.distance < 1000
+            ? Math.round(nearby.distance) + ' m'
+            : (nearby.distance / 1000).toFixed(1) + ' km';
+        return distance + ' from ' + nearby.name + ', Atok';
+    }
 
     function row(values, heading) {
         const tr = document.createElement('tr');
@@ -18,7 +33,7 @@
     }
 
     async function refresh() {
-        if (request) request.abort();
+        if (!selection || request || document.hidden) return;
         const current = new AbortController();
         request = current;
         try {
@@ -34,16 +49,20 @@
             fields.signature.value = result.signature;
             fields.delayed.value = '0';
             print.disabled = false;
-            status.textContent = 'Last checked ' + data.checked + ' Philippine time. Checks every five minutes.';
+            panel.hidden = false;
+            status.textContent = 'Last checked ' + data.checked + ' Philippine time. Checks every five seconds.';
         } catch {
             if (current !== request) return;
             fields.delayed.value = '1';
-            status.textContent = print.disabled ? 'Weather unavailable. Retrying in five minutes.' : 'Update unavailable. Showing the last successful estimates.';
+            status.textContent = print.disabled ? 'Weather unavailable. Retrying in five seconds.' : 'Update unavailable. Showing the last successful estimates.';
+        } finally {
+            if (request === current) request = null;
         }
     }
 
     function select(lat, lng, place) {
-        selection = {lat, lng, place};
+        reset();
+        selection = {lat: lat.toFixed(5), lng: lng.toFixed(5), place};
         print.disabled = true;
         fields.snapshot.value = '';
         body.replaceChildren();
@@ -57,7 +76,20 @@
         refresh();
     }
 
-    function reset() { select(opening[0], opening[1], 'Sayangan, Paoay'); }
+    function reset() {
+        request?.abort();
+        request = null;
+        selection = null;
+        pin?.remove();
+        pin = null;
+        panel.hidden = true;
+        print.disabled = true;
+        fields.snapshot.value = '';
+        fields.signature.value = '';
+        body.replaceChildren();
+        status.textContent = '';
+        document.querySelector('#weather-place').textContent = '';
+    }
     if (window.L) {
         map = L.map('community-map').setView(opening, 14);
         drawAtok(map, settings.boundary, document.querySelector('#show-atok'));
@@ -70,10 +102,10 @@
         }, reset);
         map.on('click', event => {
             const {lat, lng} = event.latlng;
-            if (insideAtok(lat, lng, settings.boundary)) select(lat, lng, 'Selected point (' + lat.toFixed(4) + ', ' + lng.toFixed(4) + ')');
+            if (insideAtok(lat, lng, settings.boundary)) select(lat, lng, placeAt(lat, lng));
             else status.textContent = 'Choose a point inside Atok. The previous location is still selected.';
         });
     }
     reset();
-    setInterval(() => { if (!document.hidden) refresh(); }, 300000);
+    setInterval(() => { if (!document.hidden) refresh(); }, 5000);
 })();
