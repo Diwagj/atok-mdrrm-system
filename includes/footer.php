@@ -31,7 +31,7 @@
     }
 </script>
 <script src="<?= $base ?>/assets/vendor/bootstrap.bundle.min.js" defer></script>
-<script src="<?= $base ?>/assets/js/live-workflows.js?v=16" defer></script>
+<script src="<?= $base ?>/assets/js/live-workflows.js?v=17" defer></script>
 <script src="<?= $base ?>/assets/js/record-view-modals.js?v=2" defer></script>
 <script src="<?= $base ?>/assets/js/password-toggle.js?v=3" defer></script>
 <script src="<?= $base ?>/assets/js/form-feedback.js" defer></script>

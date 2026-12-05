@@ -290,7 +290,9 @@ document.addEventListener('submit', async event => {
         feedback.className = 'small text-secondary';
     }
     try {
-        const response = await fetch(form.action, {
+        // Buttons named "action" can shadow the form.action URL property.
+        const endpoint = new URL(form.getAttribute('action') || location.href, document.baseURI);
+        const response = await fetch(endpoint, {
             method: 'POST',
             body: payload,
             credentials: 'same-origin',
