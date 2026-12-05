@@ -149,20 +149,22 @@ $recentUnits = (int) $query->fetchColumn();
 </details>
 <?php
 require __DIR__ . '/../includes/weather.php';
-$advisoryAvailable = $regionalAdvisory !== '';
+
 ?>
 <section class="dashboard-card pagasa-summary mt-3" data-live="weather" aria-labelledby="weather-summary-title">
     <h2 class="h4" id="weather-summary-title">PAGASA weather</h2>
-    <p class="pagasa-location">Atok, Benguet · PAGASA forecast category: <?= h($forecast['area'] ?? 'Cordillera Administrative Region') ?></p>
+    <p class="pagasa-location">Planning area: Atok, Benguet<?php if ($forecast): ?><br>Published forecast area: <?= h($forecast['area']) ?><?php endif; ?></p>
+    <?php if ($weatherCheckedLabel): ?><p class="small">Last source check: <?= h($weatherCheckedLabel) ?> Philippine time.</p><?php endif; ?>
+    <?php if ($weatherDelayed): ?><p role="status">PAGASA could not be reached on the latest check. Check the official bulletin for urgent updates.</p><?php endif; ?>
     <?php if ($forecast): ?>
         <p class="pagasa-summary-condition"><?= h($forecast['condition']) ?></p>
         <?php if ($nationalIssued): ?><p class="pagasa-issued"><strong><?= h($nationalIssued) ?></strong></p><?php endif; ?>
     <?php else: ?>
-        <p role="status">Regional forecast is temporarily unavailable.</p>
+        <p role="status">A current, dated PAGASA forecast could not be verified.</p>
     <?php endif; ?>
     <p class="pagasa-summary-status">
         <strong>Northern Luzon rainfall advisory:</strong>
-        <?= $advisoryAvailable ? 'Details available' : 'Details temporarily unavailable' ?>
+        <a href="https://www.pagasa.dost.gov.ph/regional-forecast/nlprsd">Check latest PAGASA bulletin</a>
     </p>
     <a class="btn btn-primary" href="weather.php?barangay=<?= urlencode($area) ?>">View full forecast and advisory</a>
 </section>

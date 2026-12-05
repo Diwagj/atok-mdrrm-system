@@ -12,11 +12,15 @@ function fetchPagasa(string $key, string $url): ?string
         is_array($cached) &&
         is_string($cached['html'] ?? null) &&
         is_int($cached['fetched'] ?? null) &&
-        time() - $cached['fetched'] < 900
+        time() - $cached['fetched'] < 300
     ) {
         return $cached['html'];
     }
 
+    // Retain the last bulletin during an outage; its issue date is checked below.
+    $previous = is_string($cached['html'] ?? null) ? $cached['html'] : null;
+    if (time() - ($_SESSION['pagasa_attempt'][$key] ?? 0) < 60) return $previous;
+    $_SESSION['pagasa_attempt'][$key] = time();
     $curl = curl_init($url);
     curl_setopt_array($curl, [
         CURLOPT_RETURNTRANSFER => true,
@@ -36,7 +40,7 @@ function fetchPagasa(string $key, string $url): ?string
     if (!is_string($html) || $status !== 200 || $html === '') {
         error_log('PAGASA page request failed: ' . ($curlError ?: 'HTTP ' . $status));
 
-        return null;
+        return $previous;
     }
 
     $_SESSION['pagasa_weather'][$key] = ['html' => $html, 'fetched' => time()];
@@ -49,7 +53,7 @@ function pagasaText(DOMNode $node): string
     return trim(preg_replace('/\s+/u', ' ', $node->textContent) ?? '');
 }
 
-$nationalHtml = fetchPagasa('national', 'https://bagong.pagasa.dost.gov.ph/weather');
+$nationalHtml = fetchPagasa('national', 'https://www.pagasa.dost.gov.ph/weather');
 $forecast = null;
 $nationalIssued = '';
 
@@ -60,12 +64,10 @@ if ($nationalHtml !== null) {
         LIBXML_NONET | LIBXML_NOERROR | LIBXML_NOWARNING
     );
     $xpath = new DOMXPath($document);
-    $issueNode = $xpath->query('//*[contains(concat(" ",normalize-space(@class)," ")," issue ")]')->item(0);
-
-    if ($issueNode) {
-        $nationalIssued = pagasaText($issueNode);
-    }
+    $issueNode = $xpath->query('//h3[normalize-space(.)="Forecast Weather Conditions"]/preceding::b[starts-with(normalize-space(.),"Issued at:")][1]')->item(0);
+    if ($issueNode) $nationalIssued = pagasaText($issueNode);
     $generalForecast = null;
+    $luzonForecast = null;
     foreach (
         $xpath->query(
             '//h3[normalize-space(.)="Forecast Weather Conditions"]/following-sibling::table[1]/tbody/tr'
@@ -86,34 +88,25 @@ if ($nationalHtml !== null) {
                 $forecast = $rowForecast;
                 break;
             }
+            if (preg_match('/^(?:Luzon|the rest of Luzon|rest of Luzon)$/i', $area)) {
+                $luzonForecast = $rowForecast;
+            }
             if (preg_match('/\brest of the country\b/i', $area)) {
                 $generalForecast = $rowForecast;
             }
         }
     }
-    $forecast ??= $generalForecast;
+    $forecast ??= $luzonForecast ?? $generalForecast;
+    $issued = DateTimeImmutable::createFromFormat('!g:i A, d F Y', trim(str_replace('Issued at:', '', $nationalIssued)), new DateTimeZone('Asia/Manila'));
+    if (!$issued || $issued->getTimestamp() > time() || time() - $issued->getTimestamp() > 86400) {
+        $forecast = null;
+    }
 }
 
-$regionalHtml = fetchPagasa('regional', 'https://bagong.pagasa.dost.gov.ph/regional-forecast/nlprsd');
-$regionalAdvisory = '';
 
-if ($regionalHtml !== null) {
-    $document = new DOMDocument();
-    $document->loadHTML(
-        '<?xml encoding="UTF-8">' . $regionalHtml,
-        LIBXML_NONET | LIBXML_NOERROR | LIBXML_NOWARNING
-    );
-    $advisory = (new DOMXPath($document))->query('//*[@id="rainfalls"]')->item(0);
-
-    if ($advisory) {
-        $markup = '';
-        foreach ($advisory->childNodes as $child) {
-            $markup .= $document->saveHTML($child);
-        }
-        $markup = preg_replace('~<br\s*/?>|</p>|</div>~i', "\n", $markup) ?? $markup;
-$regionalAdvisory = html_entity_decode(strip_tags($markup), ENT_QUOTES | ENT_HTML5, 'UTF-8');
-$regionalAdvisory = preg_replace('/#(?=\p{L})/u', '', $regionalAdvisory) ?? $regionalAdvisory;
-$regionalAdvisory = preg_replace('/[ \t]*\n[ \t]*/u', "\n", $regionalAdvisory) ?? $regionalAdvisory;
-$regionalAdvisory = trim(preg_replace('/\n{2,}/u', "\n", $regionalAdvisory) ?? $regionalAdvisory);
-}
-}
+$weatherFetched = $_SESSION['pagasa_weather']['national']['fetched'] ?? null;
+$weatherChecked = $_SESSION['pagasa_attempt']['national'] ?? null;
+$weatherDelayed = $weatherChecked && (!$weatherFetched || $weatherChecked > $weatherFetched);
+$weatherCheckedLabel = $weatherChecked
+    ? (new DateTimeImmutable('@' . $weatherChecked))->setTimezone(new DateTimeZone('Asia/Manila'))->format('M j, g:i A')
+    : null;
