@@ -222,17 +222,18 @@ async function refresh(force = false) {
     refreshBusy = true;
     const currentUrl = location.href;
     refreshController = new AbortController();
+    const signal = refreshController.signal;
     const timeout = setTimeout(() => refreshController.abort(), 10000);
     try {
         const doc = await readPage(currentUrl, refreshController.signal);
-        if (location.href !== currentUrl) return;
+        if (signal.aborted || location.href !== currentUrl) return;
         const currentTargets = refreshTargets(document);
         const nextTargets = refreshTargets(doc);
         for (const [key, section] of currentTargets) {
             const next = nextTargets.get(key);
             if (
                 next &&
-                !section.contains(document.activeElement) &&
+                (force || !section.contains(document.activeElement)) &&
                 !hasUnsavedChanges(section) &&
                 section.innerHTML !== next.innerHTML
             ) {
@@ -289,7 +290,7 @@ document.addEventListener('submit', async event => {
         feedback.className = 'small text-secondary';
     }
     try {
-        const response = await fetch(location.href, {
+        const response = await fetch(form.action, {
             method: 'POST',
             body: payload,
             credentials: 'same-origin',
@@ -323,6 +324,13 @@ document.addEventListener('submit', async event => {
             throw new Error(`The server returned an invalid response (HTTP ${response.status}). Your entries are still here; try again or reload the incident.`);
         }
         if (!response.ok || !result.ok) throw new Error(result.message || 'Could not save this response.');
+        // An older polling response must not overwrite the status just committed.
+        refreshController?.abort();
+        const badge = document.querySelector('[data-live="status"] .status-badge');
+        if (badge && typeof result.status === 'string') {
+            badge.textContent = result.status;
+            badge.className = 'status-badge status-' + result.status.toLowerCase();
+        }
         form.reset();
         document.activeElement?.blur();
         if (feedback) {
@@ -413,6 +421,7 @@ updateSelectionControls();
 
 setTimeout(() => refresh(), 1000);
 setInterval(() => refresh(), 10000);
+document.addEventListener('hidden.bs.modal', () => refresh(true));
 document.addEventListener('visibilitychange', () => {
     if (!document.hidden) refresh();
 });

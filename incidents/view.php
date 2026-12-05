@@ -167,7 +167,7 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
         $query->execute([$id, $teamId, $user['id'], $action, $remarks, $status]);
         $pdo->commit();
         if ($ajaxAction) {
-            jsonResponse(['ok' => true, 'message' => 'Response saved. The page is up to date.']);
+            jsonResponse(['ok' => true, 'message' => 'Response saved.', 'status' => $status]);
         }
         go('incidents/view.php?id=' . $id);
     } catch (DomainException | PDOException $exception) {
