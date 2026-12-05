@@ -1,0 +1,33 @@
+{
+  "municipality": [
+    {"name": "Atok", "lat": 16.6274644, "lng": 120.766785}
+  ],
+  "barangays": [
+    {"name": "Abiang", "lat": 16.5755564, "lng": 120.7420698},
+    {"name": "Caliking", "lat": 16.5235709, "lng": 120.6984278},
+    {"name": "Cattubo", "lat": 16.6533293, "lng": 120.7680956},
+    {"name": "Naguey", "lat": 16.5985802, "lng": 120.6899762},
+    {"name": "Paoay", "lat": 16.6278721, "lng": 120.766692},
+    {"name": "Pasdong", "lat": 16.6282996, "lng": 120.7076163},
+    {"name": "Poblacion", "lat": 16.5705951, "lng": 120.6813789},
+    {"name": "Topdac", "lat": 16.5508955, "lng": 120.7184417}
+  ],
+  "landmarks": [
+    {"name": "Atok Fire Station", "lat": 16.6275184, "lng": 120.7669828},
+    {"name": "Atok District Hospital", "lat": 16.6271712, "lng": 120.7669322},
+    {"name": "Atok Municipal Police Station", "lat": 16.6274072, "lng": 120.7674486},
+    {"name": "Atok Municipal Social Welfare Office", "lat": 16.6278012, "lng": 120.7665764},
+    {"name": "Atok National High School", "lat": 16.5687179, "lng": 120.6834447},
+    {"name": "Abiang Barangay Multipurpose Hall", "lat": 16.5757488, "lng": 120.7419289},
+    {"name": "Camp 30 National High School", "lat": 16.5344561, "lng": 120.7043001},
+    {"name": "Englandad Primary School", "lat": 16.6212503, "lng": 120.7599137},
+    {"name": "Naguey Barangay Hall", "lat": 16.5982197, "lng": 120.6897071},
+    {"name": "Northern Blossom Flower Farm", "lat": 16.6253336, "lng": 120.769202},
+    {"name": "Paoay Barangay Hall", "lat": 16.6277586, "lng": 120.766664},
+    {"name": "Paoay Health Center", "lat": 16.6276777, "lng": 120.7669592},
+    {"name": "Pasdong Elementary School", "lat": 16.6412367, "lng": 120.717522},
+    {"name": "Sakura Park", "lat": 16.6264532, "lng": 120.7577372},
+    {"name": "Sayangan Assembly of God Church", "lat": 16.6298712, "lng": 120.7665942},
+    {"name": "Sayangan Public Market", "lat": 16.6273135, "lng": 120.7673535}
+  ]
+}

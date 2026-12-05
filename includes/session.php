@@ -31,6 +31,20 @@ function posted(string $field): string
     return is_string($_POST[$field] ?? null) ? $_POST[$field] : '';
 }
 
+function expectsJsonResponse(): bool
+{
+    return strtolower($_SERVER['HTTP_X_REQUESTED_WITH'] ?? '') === 'xmlhttprequest' ||
+        str_contains(strtolower($_SERVER['HTTP_ACCEPT'] ?? ''), 'application/json');
+}
+
+function jsonResponse(array $payload, int $status = 200): never
+{
+    http_response_code($status);
+    header('Content-Type: application/json; charset=utf-8');
+    echo json_encode($payload, JSON_INVALID_UTF8_SUBSTITUTE);
+    exit();
+}
+
 function searchPattern(string $value): string
 {
     return '%' . strtr($value, ['!' => '!!', '%' => '!%', '_' => '!_']) . '%';
@@ -82,11 +96,23 @@ if (
     str_starts_with($_SERVER['CONTENT_TYPE'] ?? '', 'multipart/form-data') &&
     (int) ($_SERVER['CONTENT_LENGTH'] ?? 0) > 0
 ) {
+    if (expectsJsonResponse()) {
+        jsonResponse([
+            'ok' => false,
+            'message' => 'Upload could not be processed. Return to the form and choose an image no larger than 2 MiB.'
+        ], 413);
+    }
     http_response_code(413);
     exit('Upload could not be processed. Return to the form and choose an image no larger than 2 MiB.');
 }
 
 if ($_SERVER['REQUEST_METHOD'] === 'POST' && !hash_equals($_SESSION['token'], posted('token'))) {
+    if (expectsJsonResponse()) {
+        jsonResponse([
+            'ok' => false,
+            'message' => 'This form is no longer valid. Reload the page and try again.'
+        ], 403);
+    }
     http_response_code(403);
     exit('Please reopen the form and try again.');
 }

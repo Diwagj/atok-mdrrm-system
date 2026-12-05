@@ -131,7 +131,7 @@ require __DIR__ . '/../includes/header.php';
             </label>
         <?php endif; ?>
         <label class="d-block mb-2">Contact name<input class="form-control" required maxlength="100" name="name" value="<?= h($name) ?>"></label>
-        <label class="d-block mb-2">Mobile number<input class="form-control" required maxlength="13" type="tel" name="phone" value="<?= h($phone) ?>"></label>
+        <label class="d-block mb-2">Mobile number<input class="form-control" required maxlength="13" pattern="(?:09[0-9]{9}|\+639[0-9]{9})" title="Use 09 or +639 followed by nine digits." type="tel" name="phone" value="<?= h($phone) ?>"></label>
         <label class="d-block mb-2">Incident type<select name="type" class="form-select" required>
                 <option value="">Choose type</option>
                 <?php foreach ($types as $value): ?><option <?= $type === $value ? 'selected' : '' ?>><?= $value ?></option><?php endforeach; ?>

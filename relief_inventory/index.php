@@ -200,12 +200,13 @@ require __DIR__ . '/../includes/header.php';
     <a class="btn btn-outline-secondary" href="movements.php">Relief history</a>
 </p>
 <?php if (!$managing): ?>
-<form method="get" class="my-3 filter-panel">
+<form method="get" class="my-3 filter-panel" data-search-results="inventory-list">
     <?php if ($attention): ?><input type="hidden" name="attention" value="1"><p>Out of stock or at minimum stock. <a href="index.php">Show all goods</a></p><?php endif; ?>
     <label>Search name or unit<input class="form-control" name="q" value="<?= h($search) ?>"></label>
     <button class="btn btn-outline-secondary">Search</button>
     <button class="btn btn-outline-secondary" name="list_pdf" value="1" formtarget="_blank">Print filtered list (PDF)</button>
 </form>
+<div data-live="inventory-list">
 <?php if ($attention): ?><p class="results-summary"><?= $total ?> goods needing attention</p><?php else: ?><p class="results-summary"><?= $total ?> goods in inventory</p><?php endif; ?>
 <?php if (!$total): ?><p class="empty-state">No goods match this search and stock filter.</p><?php else: ?>
     <?php $archiveType = 'relief_goods'; require __DIR__ . '/../includes/archive_selection.php'; ?>
@@ -236,6 +237,7 @@ require __DIR__ . '/../includes/header.php';
     <?php if ($page > 1): ?><a href="?q=<?= urlencode($search) ?>&amp;attention=<?= (int)$attention ?>&amp;page=<?= $page-1 ?>">Previous</a><?php endif; ?>
     <?php if ($page < $pages): ?><a href="?q=<?= urlencode($search) ?>&amp;attention=<?= (int)$attention ?>&amp;page=<?= $page+1 ?>">Next</a><?php endif; ?>
 </p>
+</div>
 <?php endif; ?>
 <?php if ($managing): ?>
     <h2 id="good-form"><?= $editing ? 'Edit good' : 'Add good' ?></h2>

@@ -2,11 +2,16 @@
 // Local settings can override these connection details on each teammate’s computer.
 
 $host = '127.0.0.1';
-$port = 3306;
+$port = 8889;
 $database = 'atok_mdrrm_classroom';
 $username = 'root';
-$password = '';
+$password = 'root';
 $baseUrl = '/atok-mdrrm-system';
+$cartoApiKey = (string) (getenv('CARTO_API_KEY') ?: '');
+$localConfig = __DIR__ . '/config.local.php';
+if (is_file($localConfig)) {
+    require $localConfig;
+}
 $att = [
     PDO::ATTR_ERRMODE => PDO::ERRMODE_EXCEPTION,
     PDO::ATTR_DEFAULT_FETCH_MODE => PDO::FETCH_ASSOC,

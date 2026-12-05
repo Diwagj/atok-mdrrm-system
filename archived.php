@@ -216,7 +216,7 @@ require __DIR__ . '/includes/header.php';
 <?php if ($error): ?><p role="alert"><?= h($error) ?></p><?php endif; ?>
 <?php if (isset($_SESSION['archive_notice'])): ?><p role="status"><?= h($_SESSION['archive_notice']) ?></p><?php unset($_SESSION['archive_notice']); endif; ?>
 
-<form class="filter-panel archive-filter" method="get">
+<form class="filter-panel archive-filter" method="get" data-search-results="archived-records">
     <label>Record type<select class="form-select" name="type">
         <option value="">All records</option>
         <?php foreach ($types as $key=>$label): ?><option value="<?= h($key) ?>" <?= $typeFilter === $key ? 'selected' : '' ?>><?= h($label) ?></option><?php endforeach; ?>
@@ -225,6 +225,7 @@ require __DIR__ . '/includes/header.php';
     <button class="btn btn-primary">Apply filters</button>
     <?php if ($search !== '' || $typeFilter !== ''): ?><a class="btn btn-outline-secondary" href="archived.php">Clear filters</a><?php endif; ?>
 </form>
+<section data-live="archived-records">
 <h2 class="h4"><?= $typeFilter !== '' ? h($types[$typeFilter]) : 'All records' ?> (<?= $total ?>)</h2>
 <?php if (!$records): ?><p class="empty-state"><?= $search !== '' || $typeFilter !== '' ? 'No matches. Clear the filters or choose another record type.' : 'No archived records yet.' ?></p><?php endif; ?>
 <?php if ($records): ?>
@@ -253,27 +254,25 @@ require __DIR__ . '/includes/header.php';
     </tbody>
 </table>
 </div>
-<?php if ($records): ?>
 <script>
-const boxes = Array.from(document.querySelectorAll('input[form="archive-batch"]'));
-const all = document.querySelector('#select-page');
 function countSelected() {
+    const form = document.querySelector('#archive-batch');
+    const all = document.querySelector('#select-page');
+    if (!form || !all) return;
+    const boxes = Array.from(document.querySelectorAll('input[type="checkbox"][form="archive-batch"]'));
     const count = boxes.filter(box => box.checked).length;
-    document.querySelector('#selection-count').disabled = false;
-    document.querySelector('#selection-count').value = count;
-    document.querySelector('#selected-count').textContent = count + ' selected';
-    document.querySelectorAll('#archive-batch button').forEach(button => button.disabled = !count);
+    form.querySelector('#selection-count').disabled = false;
+    form.querySelector('#selection-count').value = count;
+    form.querySelector('#selected-count').textContent = count + ' selected';
+    form.querySelectorAll('button').forEach(button => button.disabled = !count);
     const del = document.querySelector('#delete-selection');
     if (del) del.dataset.confirm = boxes.some(box => box.checked && box.dataset.enrolled === '1')
         ? 'Permanently delete the selected records and their enrolled accounts?' : 'Permanently delete the selected records?';
-    all.checked = count === boxes.length;
+    all.checked = boxes.length > 0 && count === boxes.length;
     all.indeterminate = count > 0 && count < boxes.length;
 }
-all.onchange = () => { boxes.forEach(box => box.checked = all.checked); countSelected(); };
-boxes.forEach(box => box.onchange = countSelected);
 countSelected();
 </script>
-<?php endif; ?>
 <?php if ($total > 10): ?><nav class="archive-tabs" aria-label="Results pages">
     <?php if (!$showAll): ?><span>Page <?= $page ?> of <?= $pages ?></span><?php endif; ?>
     <?php if ($showAll): ?>
@@ -286,4 +285,5 @@ countSelected();
         <a class="btn btn-outline-secondary" href="?<?= h(http_build_query($keepFilters + ['all'=>'1'])) ?>">Show all</a>
     <?php endif; ?>
 </nav><?php endif; ?>
+</section>
 <?php require __DIR__ . '/includes/footer.php'; ?>

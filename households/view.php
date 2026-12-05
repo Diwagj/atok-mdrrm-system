@@ -59,7 +59,7 @@ require __DIR__ . '/../includes/header.php';
         <p role="status"><?= h($notice) ?></p>
     <?php endif; ?>
 <?php endif; ?>
-<section class="household-profile" aria-label="Household information">
+<section class="household-profile" data-live="household-profile" aria-label="Household information">
     <dl class="household-profile-grid">
         <div><dt>Barangay</dt><dd><?= h($household['barangay']) ?></dd></div>
         <div><dt>Address or landmark</dt><dd><?= h($household['address']) ?></dd></div>
@@ -81,9 +81,10 @@ require __DIR__ . '/../includes/header.php';
         <p class="mb-0">No map pin was recorded for this household.</p>
     <?php else: ?>
         <div id="household-map" aria-label="Map showing where this household is located"></div>
+        <p id="household-map-status" role="status" class="small"></p>
     <?php endif; ?>
 </section>
-<section class="household-members" aria-labelledby="household-members-heading">
+<section class="household-members" data-live="household-members" aria-labelledby="household-members-heading">
     <div class="household-members-heading">
         <div><h2 id="household-members-heading">Household members</h2><p><?= $count ?> active member<?= $count === 1 ? '' : 's' ?> · <?= count($members) ?> total in the household</p></div>
         <a class="btn btn-primary" href="member.php?id=<?= $id ?>">Add member</a>
@@ -117,15 +118,17 @@ require __DIR__ . '/../includes/header.php';
 <?php if ($household['latitude'] !== null): ?>
 <link rel="stylesheet" href="../assets/vendor/leaflet/leaflet.css">
 <script src="../assets/vendor/leaflet/leaflet.js"></script>
-<script src="../assets/js/map.js?v=4"></script>
+<script src="../assets/js/map.js?v=9"></script>
 <script>
 if (window.L) {
     const householdPin = [<?= (float)$household['latitude'] ?>, <?= (float)$household['longitude'] ?>];
-    const map = L.map('household-map', {scrollWheelZoom: false}).setView(householdPin, 16);
-    L.tileLayer('https://tile.openstreetmap.org/{z}/{x}/{y}.png', {
-        maxZoom: 19,
-        attribution: '&copy; <a href="https://www.openstreetmap.org/copyright">OpenStreetMap contributors</a>'
-    }).addTo(map);
+    const map = L.map('household-map', {scrollWheelZoom: false, maxZoom: 22}).setView(householdPin, 16);
+    const tileKey = <?= json_encode($cartoApiKey, JSON_HEX_TAG | JSON_HEX_AMP | JSON_HEX_APOS | JSON_HEX_QUOT) ?>;
+    addCartoTiles(map, tileKey, () => {
+        document.querySelector('#household-map-status').textContent = tileKey
+            ? 'Some map tiles did not load. Check your connection.'
+            : 'Map tiles are not configured. Contact the administrator.';
+    });
     L.marker(householdPin, {icon: recordPin('households', '', 1)}).addTo(map).bindPopup(
         <?= json_encode('Household · ' . $household['barangay'] . ' · ' . $household['address'], JSON_HEX_TAG) ?>
     );

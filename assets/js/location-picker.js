@@ -150,32 +150,39 @@ document.querySelectorAll('.location-picker').forEach((root) => {
         availability.textContent = 'Map files could not load. Refresh the page or enter the written address.';
 
     if (typeof L !== 'undefined') {
-        map = L.map(el, { minZoom: Number(el.dataset.minZoom || 14) }).setView(
+        map = L.map(el, { minZoom: Number(el.dataset.minZoom || 14), maxZoom: 22 }).setView(
             [Number(el.dataset.lat), Number(el.dataset.lng)],
             Number(el.dataset.zoom),
         );
         const details = root.closest('details');
 
         if (details) details.addEventListener('toggle', () => map.invalidateSize());
+        const placeLabels = root.querySelector('[data-map-place-labels]');
+        if (placeLabels) drawPublicPlaceLabels(map, boundary, JSON.parse(placeLabels.textContent));
         setupPlaceSearch(map, boundary, root.querySelector('[data-place-search]'), (a, b, label) => {
             request++;
             cancelAddress();
             if (setPoint(a, b)) {
+                map.setView([a, b], Math.max(map.getZoom(), 17));
                 address.value = label.slice(0, address.maxLength > 0 ? address.maxLength : 255);
                 addressStatus.textContent = 'Confirm the selected address before saving.';
             }
+        }, () => {
+            request++;
+            cancelAddress();
+            lat.value = '';
+            lng.value = '';
+            show();
+            if (addressStatus) addressStatus.textContent = 'Pin cleared. Written address kept.';
         });
         drawAtok(map, boundary, root.querySelector('[data-show-atok]'));
-        L.tileLayer('https://tile.openstreetmap.org/{z}/{x}/{y}.png', {
-            maxZoom: 19,
-            attribution:
-                '&copy; <a href="https://www.openstreetmap.org/copyright">OpenStreetMap</a> contributors',
-        })
-            .on(
-                'tileerror',
-                () => (status.textContent = 'Tiles unavailable. You can still enter the address.'),
-            )
-            .addTo(map);
+        addCartoTiles(map, root.dataset.cartoKey, () => {
+            if (availability) {
+                availability.textContent = root.dataset.cartoKey
+                    ? 'Some map tiles did not load. Check your connection or enter the location without a map.'
+                    : 'Map tiles are not configured. Staff can still enter the location without a map.';
+            }
+        });
         map.on('click', (e) => {
             request++;
             setPoint(e.latlng.lat, e.latlng.lng);

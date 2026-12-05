@@ -10,7 +10,7 @@ $boundary = atokBoundary();
 $assetBase = h(rtrim($baseUrl, '/'));
 $addressField = $pickerKind === 'incidents' ? 'location' : 'address';
 ?>
-<fieldset class="location-picker mb-3" data-kind="<?= h($pickerKind) ?>" data-type="<?= h($point['incident_type'] ?? '') ?>" data-address-url="https://photon.komoot.io/reverse">
+<fieldset class="location-picker mb-3" data-kind="<?= h($pickerKind) ?>" data-type="<?= h($point['incident_type'] ?? '') ?>" data-carto-key="<?= h($cartoApiKey) ?>" data-address-url="https://photon.komoot.io/reverse">
     <legend<?= $pickerKind === 'households' ? ' class="visually-hidden"' : '' ?>><?= $pickerKind === 'households' ? 'Map' : 'Location' ?></legend>
     <div class="row g-3">
         <div class="<?= $pickerKind === 'households' ? 'd-none' : 'col-md-5' ?>">
@@ -20,7 +20,6 @@ $addressField = $pickerKind === 'incidents' ? 'location' : 'address';
                 </label>
                 <p class="small">Enter an address or landmark. You can also mark it on the map.</p>
                 <button type="button" class="btn btn-outline-secondary mb-2" data-suggest-address disabled>Suggest address from selected pin</button>
-                <?php if ($pickerKind === 'incidents'): ?><small class="d-block">Suggest address sends the selected point to Photon.</small><?php endif; ?>
                 <p data-address-status role="status" class="small"></p>
                 <button type="button" class="btn btn-outline-secondary" data-clear>Clear pin</button>
             <?php endif; ?>
@@ -31,6 +30,11 @@ $addressField = $pickerKind === 'incidents' ? 'location' : 'address';
 
         </div>
         <div class="col-md-7">
+            <?php if ($pickerKind === 'incidents'): ?>
+            <details class="location-map-details">
+                <summary>Choose a point on the map (optional)</summary>
+                <p class="form-text">The written location is enough to submit a report. Open the map only if you want to mark a more precise point.</p>
+            <?php endif; ?>
             <?php require __DIR__ . '/search-controls.php'; ?>
             <div class="picker-location-actions mb-2">
                 <button type="button" class="btn btn-sm btn-outline-secondary" data-locate>Use my current location</button>
@@ -41,11 +45,12 @@ $addressField = $pickerKind === 'incidents' ? 'location' : 'address';
             <p data-picker-status role="status" class="small"></p>
             <p data-picker-availability role="status" class="small"></p>
             <noscript>Enter the written address to continue.</noscript>
+            <?php if ($pickerKind === 'incidents'): ?></details><?php endif; ?>
         </div>
     </div>
 </fieldset>
 <link rel="stylesheet" href="<?= $assetBase ?>/assets/vendor/leaflet/leaflet.css">
 <script src="<?= $assetBase ?>/assets/vendor/leaflet/leaflet.js"></script>
-<script src="<?= $assetBase ?>/assets/js/map.js?v=4"></script>
-<script src="<?= $assetBase ?>/assets/js/place-search.js?v=2"></script>
-<script src="<?= $assetBase ?>/assets/js/location-picker.js?v=7" defer></script>
+<script src="<?= $assetBase ?>/assets/js/map.js?v=9"></script>
+<script src="<?= $assetBase ?>/assets/js/place-search.js?v=8"></script>
+<script src="<?= $assetBase ?>/assets/js/location-picker.js?v=11" defer></script>

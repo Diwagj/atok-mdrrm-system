@@ -31,6 +31,85 @@ function insideAtok(lat, lng, boundary) {
     return inside;
 }
 
+function addCartoTiles(map, apiKey, onError) {
+    if (!apiKey) {
+        onError();
+        return null;
+    }
+
+    return L.tileLayer(
+        'https://{s}.basemaps.cartocdn.com/rastertiles/voyager/{z}/{x}/{y}{r}.png?key=' +
+            encodeURIComponent(apiKey),
+        {
+            maxNativeZoom: 18,
+            maxZoom: 22,
+            subdomains: 'abcd',
+            attribution:
+                '&copy; <a href="https://www.openstreetmap.org/copyright">OpenStreetMap contributors</a> &copy; <a href="https://carto.com/attributions">CARTO</a>'
+        }
+    )
+        .on('tileerror', onError)
+        .addTo(map);
+}
+
+function drawPublicPlaceLabels(map, boundary, placeData) {
+    const labels = L.layerGroup().addTo(map);
+    const placePoints = [
+        ...(placeData.municipality || []).map(place => ({...place, tier: 0})),
+        ...(placeData.barangays || []).map(place => ({...place, tier: 1})),
+        ...(placeData.landmarks || []).map(place => ({...place, tier: 2}))
+    ];
+
+    function render() {
+        labels.clearLayers();
+        const zoom = map.getZoom();
+        const visiblePlaces = placePoints
+            .filter(place => insideAtok(place.lat, place.lng, boundary))
+            .filter(place => map.getBounds().contains([place.lat, place.lng]))
+            .filter(place => place.tier === 0 ? zoom >= 11 : (place.tier === 1 ? zoom >= 12 : zoom >= 15))
+            .sort((a, b) => a.tier - b.tier || a.name.localeCompare(b.name));
+        const occupied = [];
+
+        for (const place of visiblePlaces) {
+            const point = map.latLngToContainerPoint([place.lat, place.lng]);
+            const width = Math.min(210, Math.max(70, place.name.length * 7 + 22));
+            const labelBox = {
+                left: point.x - width / 2,
+                right: point.x + width / 2,
+                top: point.y - 36,
+                bottom: point.y - 8
+            };
+            const overlaps = occupied.some(box =>
+                labelBox.left < box.right + 8 &&
+                labelBox.right + 8 > box.left &&
+                labelBox.top < box.bottom + 5 &&
+                labelBox.bottom + 5 > box.top
+            );
+            if (overlaps) continue;
+
+            occupied.push(labelBox);
+            L.circleMarker([place.lat, place.lng], {
+                radius: 3,
+                weight: 1,
+                color: '#124c65',
+                fillColor: '#ffffff',
+                fillOpacity: 1,
+                interactive: false
+            }).bindTooltip(place.name, {
+                permanent: true,
+                direction: 'top',
+                offset: [0, -5],
+                className: place.tier === 2 ? 'map-place-label map-place-label--landmark' : 'map-place-label',
+                opacity: 1
+            }).addTo(labels);
+        }
+    }
+
+    map.on('zoomend moveend resize', render);
+    render();
+    return labels;
+}
+
 function recordPin(kind, type, count = 1) {
     const icons = {
         Flooding: [

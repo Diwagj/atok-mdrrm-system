@@ -45,10 +45,10 @@ require __DIR__ . '/includes/header.php';
 <h1>Set your password</h1>
 <p>Enter your current or temporary password, then choose your own.</p>
 <?php if ($error): ?><p role="alert"><?= h($error) ?></p><?php endif; ?>
-<form method="post" class="w-100">
+<form method="post" class="w-100 workflow-form">
     <?= csrfField() ?>
     <label class="d-block mb-2">Current password<input class="form-control" type="password" name="current" required autocomplete="current-password"></label>
-    <label class="d-block mb-2">New password<input class="form-control" type="password" name="password" required autocomplete="new-password"></label>
+    <label class="d-block mb-2">New password<input class="form-control" type="password" name="password" minlength="8" maxlength="72" required autocomplete="new-password"></label>
     <label class="d-block mb-3">Confirm new password<input class="form-control" type="password" name="confirm" required autocomplete="new-password"></label>
     <button class="btn btn-primary">Save password</button>
 </form>

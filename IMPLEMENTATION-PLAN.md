@@ -1,6 +1,6 @@
 # Atok MDRRM usability and resident registration plan
 
-The starting point is the submitted main release. Keep the eight modules, staff and resident roles, direct PHP pages, PDO, Bootstrap, and server-side PDF generation. Implement one phase per reviewed change. Run checks on an isolated fictional database. This branch begins with planning.
+The starting point is the submitted main release. Keep the eight modules, staff and resident roles, direct PHP pages, PDO, Bootstrap, and server-side PDF generation. Implement one phase per reviewed change. Run checks on an isolated fictional database. Initial changes now clarify task-first navigation, restore staff-only resident enrollment, improve browser validation feedback, and make list/map suggestions more accessible. Remaining phases below still require implementation and interactive usability testing.
 
 ## 1. Record the baseline
 
@@ -16,23 +16,21 @@ Use Bootstrap modals for short decisions such as checkout or permanent deletion.
 
 **Pass when** users can navigate by keyboard, read forms at 200% zoom, and reach the primary action on a narrow phone.
 
-## 3. Let residents request accounts
+## 3. Keep resident enrollment staff-managed
 
-Keep sign-in first on index.php and add Request a resident account. Collect name, barangay, email, contact number and a chosen password. Save a password hash. Keep pending requests separate from active and inactive accounts. Normalize emails, enforce uniqueness in the database, reject duplicate submissions safely, and restrict public requests to the resident role. Use a modest server-side submission cooldown that accounts for shared networks. Keep public responses from revealing enrollment. Update website.sql and supply a versioned upgrade for existing installations. Preserve existing accounts.
+Residents do not request accounts from the public sign-in page. Staff verify identity and Atok residency, create the household/member record if needed, then issue the resident account through the member enrollment action. Keep the generated temporary password private and require a change at first sign-in. Preserve existing accounts and avoid importing the optional public-registration upgrade.
 
-**Pass when** a valid request is acknowledged, a duplicate never creates two accounts, and a pending applicant cannot sign in, upload a file or open protected records.
+**Pass when** an authorized staff member can enroll the correct active member, duplicate emails and already-enrolled members are rejected, and the resident must change the temporary password before using the system.
 
-## 4. Give staff an approval queue
+## 4. Review staff enrollment safeguards
 
-Link the queue from the staff dashboard. Let staff match a request to a household member using name, barangay and address. Keep registry matches staff-only. Approve and link one account in one transaction. If two staff approve simultaneously, create only one account. Support declining a request, recovering existing access, and the existing staff-assisted enrollment path. A resident who chose a password can use it upon approval. Staff-issued temporary passwords still require a first-login change.
+Check the member matching flow, account recovery process, and verification checkbox on the staff-assisted enrollment path. Ensure the staff member can identify the intended member from household context and that concurrent or repeated enrollment cannot create duplicate accounts.
 
-**Office decision** Confirm acceptable residency evidence, handling of people missing from the registry, the follow-up process for declined requests, and retention before using real applicant information.
-
-**Pass when** someone with the same name as another resident is linked correctly, pending and inactive remain distinct, and approval cannot reactivate a disabled account accidentally.
+**Office decision** Confirm acceptable identity and residency evidence before using real resident information.
 
 ## 5. Give useful validation feedback
 
-Start with login, registration and incidents. Then review household, response, evacuation, relief, announcements, filters and archive actions. Label each invalid field, explain how to correct it, keep valid entries, and focus the first error after submission. Leave passwords blank and explain when a photo must be selected again. Keep server validation authoritative. Add Show password. Give specific messages for missing fields, malformed email, password creation rules, phone format, invalid photos, outside points, insufficient places and stock. For a well-formed failed public login, keep a shared credentials message and an account-help path.
+Start with login, staff resident enrollment and incidents. Then review household, response, evacuation, relief, announcements, filters and archive actions. Label each invalid field, explain how to correct it, keep valid entries, and focus the first error after submission. Leave passwords blank and explain when a photo must be selected again. Keep server validation authoritative. Add Show password. Give specific messages for missing fields, malformed email, password creation rules, phone format, invalid photos, outside points, insufficient places and stock. For a well-formed failed public login, keep a shared credentials message and an account-help path.
 
 **Pass when** testers can correct a single bad field without retyping the rest and public login messages do not identify registered email addresses.
 
@@ -64,6 +62,6 @@ Prefill reporter details, keep the written landmark prominent and show a referen
 
 ## 10. Verify and hand off
 
-Test clean and upgraded databases, all eight modules, role guards, staff-only prints, ownership, public map privacy, archives, duplicate requests, failed network calls, and layouts on an actual phone and desktop. Use two sessions to check automatic updates and one with JavaScript disabled to check core forms. Ask a first-time staff tester and resident tester, including an older adult if available, to perform tasks without coaching. Record completion, hesitation, repeated clicks, fixes and rechecks. Compare with Phase 1. Update README and the walkthrough for the released behavior.
+Test clean and existing databases, all eight modules, role guards, staff-only prints, ownership, public map privacy, archives, duplicate account-enrollment prevention, failed network calls, and layouts on an actual phone and desktop. Use two sessions to check automatic updates and one with JavaScript disabled to check core forms. Ask a first-time staff tester and resident tester, including an older adult if available, to perform tasks without coaching. Record completion, hesitation, repeated clicks, fixes and rechecks. Compare with Phase 1. Update README and the walkthrough for the released behavior.
 
 **Release checkpoint** A resident requests access, staff approve the correct member, the resident reports flooding, staff assign a team, and the resident sees Responding without reloading. Office enrollment rules and outstanding accessibility issues are documented before operational use.

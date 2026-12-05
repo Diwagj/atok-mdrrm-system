@@ -87,7 +87,7 @@ require __DIR__ . '/../includes/header.php';
 <?php if ($filterError): ?><p role="alert"><?= h($filterError) ?></p><?php endif; ?>
 <a class="btn btn-primary mb-3" href="add.php"><?= $staff ? 'Record an incident' : 'Report an incident' ?></a>
 <?php if ($staff): ?><a class="btn btn-outline-secondary mb-3" target="_blank" rel="noopener" href="?<?= h(http_build_query($filters + ['list_pdf'=>1])) ?>">Print current reports list</a><?php endif; ?>
-<form method="get" class="row g-2 mb-3 filter-panel">
+<form method="get" class="row g-2 mb-3 filter-panel" data-search-results="incident-list">
     <label class="col-md-4"><?= $staff ? 'Search reports' : 'Search my reports' ?>
         <input class="form-control" name="q" placeholder="Reference, type, location or description" value="<?= h($filters['q']) ?>">
     </label>
@@ -102,7 +102,8 @@ require __DIR__ . '/../includes/header.php';
     <?php endforeach; ?>
     <div><button class="btn btn-outline-secondary">Filter</button> <a class="btn btn-outline-secondary" href="index.php">Clear</a></div>
 </form>
-<p class="results-summary"><?= $total ?> matching reports · Page <?= $page ?> of <?= $pages ?></p>
+<div data-live="incident-list">
+<p class="results-summary" role="status"><?= $total ?> matching reports · Page <?= $page ?> of <?= $pages ?></p>
 <?php if (!$total): ?><p class="empty-state">No reports match these filters. Try changing or clearing the filters.</p><?php else: ?>
     <?php if ($staff): ?>
         <?php $archiveType = 'incidents';
@@ -113,12 +114,24 @@ require __DIR__ . '/../includes/header.php';
             <thead><tr><?php if ($staff): ?><th>Select</th><?php endif; ?><th>Reference</th><th>Type</th><th>Barangay</th><th>Status</th><th>Reported</th><?php if ($staff): ?><th>Actions</th><?php endif; ?></tr></thead>
             <tbody>
                 <?php foreach ($query as $row): ?>
+                    <?php $incidentReference = 'ATOK-IR-'.substr($row['reported_at'],0,4).'-'.str_pad($row['id'],4,'0',STR_PAD_LEFT); ?>
                     <tr>
-                        <?php if ($staff): ?><td><input type="checkbox" form="record-selection" name="ids[]" aria-label="Select report ATOK-IR-<?= substr($row['reported_at'],0,4) ?>-<?= str_pad($row['id'],4,'0',STR_PAD_LEFT) ?>" value="<?= (int)$row['id'] ?>"></td><?php endif; ?>
-                        <td><a href="view.php?id=<?= (int)$row['id'] ?>">ATOK-IR-<?= substr($row['reported_at'],0,4) ?>-<?= str_pad($row['id'],4,'0',STR_PAD_LEFT) ?></a></td>
+                        <?php if ($staff): ?><td><input type="checkbox" form="record-selection" name="ids[]" aria-label="Select report <?= h($incidentReference) ?>" value="<?= (int)$row['id'] ?>"></td><?php endif; ?>
+                        <td class="incident-reference">
+                            <?php if ($staff): ?>
+                                <?= h($incidentReference) ?>
+                            <?php else: ?>
+                                <a href="view.php?id=<?= (int)$row['id'] ?>"><?= h($incidentReference) ?></a>
+                            <?php endif; ?>
+                        </td>
                         <td><?= h($row['incident_type']) ?></td><td><?= h($row['barangay'] ?? 'Awaiting confirmation') ?></td>
                         <td><span class="status-badge status-<?= strtolower(h($row['status'])) ?>"><?= h($row['status']) ?></span></td><td><?= h($row['reported_at']) ?></td>
-<?php if ($staff): ?>                        <td><a class="btn btn-outline-secondary btn-sm" target="_blank" rel="noopener" href="view.php?id=<?= (int)$row['id'] ?>&amp;copy=1">Print</a></td><?php endif; ?>
+                        <?php if ($staff): ?>
+                            <td>
+                                <a class="btn btn-outline-primary btn-sm" href="view.php?id=<?= (int)$row['id'] ?>" data-record-modal-page data-record-modal-url="view.php?id=<?= (int)$row['id'] ?>&amp;embed=1" data-record-modal-title="<?= h($incidentReference) ?>">View</a>
+                                <a class="btn btn-outline-secondary btn-sm" target="_blank" rel="noopener" href="view.php?id=<?= (int)$row['id'] ?>&amp;copy=1">Print</a>
+                            </td>
+                        <?php endif; ?>
                     </tr>
                 <?php endforeach; ?>
             </tbody>
@@ -126,4 +139,5 @@ require __DIR__ . '/../includes/header.php';
 <?php endif; ?>
 <?php if ($page > 1): ?><a class="btn btn-outline-secondary" href="?<?= h(http_build_query($filters + ['page'=>$page-1])) ?>">Previous</a><?php endif; ?>
 <?php if ($page < $pages): ?><a class="btn btn-outline-secondary" href="?<?= h(http_build_query($filters + ['page'=>$page+1])) ?>">Next</a><?php endif; ?>
+</div>
 <?php require __DIR__ . '/../includes/footer.php'; ?>

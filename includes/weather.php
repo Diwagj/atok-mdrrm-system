@@ -65,6 +65,7 @@ if ($nationalHtml !== null) {
     if ($issueNode) {
         $nationalIssued = pagasaText($issueNode);
     }
+    $generalForecast = null;
     foreach (
         $xpath->query(
             '//h3[normalize-space(.)="Forecast Weather Conditions"]/following-sibling::table[1]/tbody/tr'
@@ -73,18 +74,24 @@ if ($nationalHtml !== null) {
     ) {
         $cells = $xpath->query('./td', $row);
 
-        if (
-            $cells->length === 4 &&
-            preg_match('/\b(Benguet|Cordillera Administrative Region|CAR)\b/i', pagasaText($cells->item(0)))
-        ) {
-            $forecast = [
+        if ($cells->length === 4) {
+            $area = pagasaText($cells->item(0));
+            $rowForecast = [
+                'area' => $area,
                 'condition' => pagasaText($cells->item(1)),
                 'cause' => pagasaText($cells->item(2)),
                 'impacts' => pagasaText($cells->item(3))
             ];
-            break;
+            if (preg_match('/\b(Benguet|Cordillera Administrative Region|CAR)\b/i', $area)) {
+                $forecast = $rowForecast;
+                break;
+            }
+            if (preg_match('/\brest of the country\b/i', $area)) {
+                $generalForecast = $rowForecast;
+            }
         }
     }
+    $forecast ??= $generalForecast;
 }
 
 $regionalHtml = fetchPagasa('regional', 'https://bagong.pagasa.dost.gov.ph/regional-forecast/nlprsd');

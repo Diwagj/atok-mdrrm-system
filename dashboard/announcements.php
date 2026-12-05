@@ -16,7 +16,7 @@ $q = $pdo->prepare('SELECT title,category,message,published_at FROM announcement
 $q->execute($args);
 $notices = $q->fetchAll();
 ?>
-<form method="get"><label>Find a published notice<input class="form-control" name="q" value="<?= h($search) ?>"></label> <button class="btn btn-outline-secondary">Search</button></form>
+<form method="get" data-search-results="notices"><label>Find a published notice<input class="form-control" name="q" value="<?= h($search) ?>"></label> <button class="btn btn-outline-secondary">Search</button></form>
 <div data-live="notices">
 <?php if ($notices): ?>
     <section class="resident-announcements mt-4" aria-labelledby="notices">

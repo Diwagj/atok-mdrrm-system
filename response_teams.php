@@ -100,7 +100,7 @@ require __DIR__ . '/includes/header.php';
     <form method="post" class="w-100 mb-4 form-panel workflow-form">
         <?= csrfField() ?>
         <label class="d-block mb-2">Team name<input class="form-control" name="name" maxlength="100" required value="<?= h($team['name']) ?>"></label>
-        <label class="d-block mb-2">Contact number (optional)<input class="form-control" name="phone" type="tel" maxlength="13" value="<?= h($team['contact_phone']) ?>"></label>
+        <label class="d-block mb-2">Contact number (optional)<input class="form-control" name="phone" type="tel" maxlength="13" pattern="(?:09[0-9]{9}|\+639[0-9]{9})" title="Leave blank or use 09 or +639 followed by nine digits." value="<?= h($team['contact_phone']) ?>"></label>
         <label class="d-block mb-2"><input name="active" type="checkbox" value="yes" <?= $team['active'] ? 'checked' : '' ?>> Available for dispatch</label>
         <button class="btn btn-primary" name="action" value="save">Save team</button>
         <a class="btn btn-outline-secondary" href="response_teams.php">Cancel</a>
@@ -119,10 +119,11 @@ $total = (int)$query->fetchColumn();
 $query = $pdo->prepare('SELECT * FROM response_teams' . $where . " ORDER BY name LIMIT 10 OFFSET $offset");
 $query->execute($args);
 ?>
-    <form method="get" class="mb-3">
+    <form method="get" class="mb-3" data-search-results="response-team-list">
         <label>Search team name<input class="form-control" name="q" value="<?= h($search) ?>"></label>
         <button class="btn btn-outline-secondary">Search</button>
     </form>
+    <div data-live="response-team-list">
     <p><?= $total ?> matching records · Page <?= $page ?> of <?= $pages ?></p>
     <?php $archiveType = 'response_teams'; require __DIR__ . '/includes/archive_selection.php'; ?>
 <div class="table-responsive"><table class="table"><thead><tr><th>Select</th><th>Team</th><th>Mobile</th><th>Availability</th><th>Action</th></tr></thead><tbody>
@@ -133,6 +134,7 @@ $query->execute($args);
     </tbody></table></div>
     <?php if ($page > 1): ?><a class="btn btn-outline-secondary" href="?q=<?= urlencode($search) ?>&amp;page=<?= $page-1 ?>">Previous</a><?php endif; ?>
     <?php if ($page < $pages): ?><a class="btn btn-outline-secondary" href="?q=<?= urlencode($search) ?>&amp;page=<?= $page+1 ?>">Next</a><?php endif; ?>
+    </div>
 
 <?php endif; ?>
 <a class="btn btn-outline-secondary my-2" href="dashboard/staff.php">Return to dashboard</a>

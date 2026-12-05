@@ -154,7 +154,7 @@ require __DIR__ . '/includes/header.php';
 <a href="change_password.php">Change my password</a>
 <?php if (!$adding && !$editingAccount && !$confirmingDeactivation): ?><p><a class="btn btn-primary" href="?action=add">Add staff account</a></p><?php elseif ($adding): ?>
     <h2 class="h4 mt-4">Add staff account</h2>
-    <form method="post" class="w-100">
+    <form method="post" class="w-100 workflow-form">
         <?= csrfField() ?>
         <label class="d-block">Full name<input name="name" class="form-control" maxlength="100" required></label>
         <label class="d-block mb-2">Email<input name="email" class="form-control" type="email" required></label>
@@ -164,7 +164,7 @@ require __DIR__ . '/includes/header.php';
 <?php endif; ?>
 <?php if ($editingAccount): ?>
     <h2 class="h4 mt-4">Edit staff account</h2>
-    <form method="post" class="form-panel w-100">
+    <form method="post" class="form-panel w-100 workflow-form">
         <?= csrfField() ?>
         <input type="hidden" name="id" value="<?= (int)$deactivationTarget['id'] ?>">
         <label class="d-block mb-3">Full name
@@ -181,7 +181,7 @@ require __DIR__ . '/includes/header.php';
     <section class="form-panel w-100">
         <h2 class="h4">Confirm account deactivation</h2>
         <p>Deactivate <strong><?= h($deactivationTarget['full_name']) ?></strong> (<?= h($deactivationTarget['email']) ?>)? This blocks sign-in and preserves the account and its history.</p>
-        <form method="post">
+        <form method="post" class="workflow-form">
             <?= csrfField() ?>
             <input type="hidden" name="id" value="<?= (int)$deactivationTarget['id'] ?>">
             <button class="btn btn-danger" name="action" value="deactivate">Deactivate account</button>
@@ -203,10 +203,11 @@ $total = (int)$query->fetchColumn();
 $query = $pdo->prepare('SELECT id,full_name,email,role,active FROM accounts' . $where . " ORDER BY full_name,id LIMIT 10 OFFSET $offset");
 $query->execute($args);
 ?>
-    <form method="get" class="mb-3">
+    <form method="get" class="mb-3" data-search-results="staff-accounts">
         <label>Search name or email<input class="form-control" name="q" value="<?= h($search) ?>"></label>
         <button class="btn btn-outline-secondary">Search</button>
     </form>
+    <div data-live="staff-accounts">
     <p class="results-summary"><?= $total ?> matching staff accounts · Page <?= $page ?> of <?= $pages ?></p>
     <?php if (!$total): ?><p class="empty-state">No staff accounts match this search.</p><?php else: ?>
         <div class="table-responsive">
@@ -253,6 +254,7 @@ $query->execute($args);
     <?php endif; ?>
     <?php if ($page > 1): ?><a class="btn btn-outline-secondary" href="?q=<?= urlencode($search) ?>&amp;page=<?= $page-1 ?>">Previous</a><?php endif; ?>
     <?php if ($page < $pages): ?><a class="btn btn-outline-secondary" href="?q=<?= urlencode($search) ?>&amp;page=<?= $page+1 ?>">Next</a><?php endif; ?>
+    </div>
     <a class="btn btn-outline-secondary my-2" href="dashboard/staff.php">Return to dashboard</a>
 <?php endif; ?>
 <?php require __DIR__ . '/includes/footer.php'; ?>

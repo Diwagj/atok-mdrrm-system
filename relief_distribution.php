@@ -209,48 +209,143 @@ require __DIR__ . '/includes/header.php';
     <input type="hidden" name="submission_key" value="<?= h($key) ?>">
     <section class="form-section">
         <h2 class="h5">Receiving details</h2>
-        <label class="d-block mb-2">Find household<input class="form-control mb-2" id="find-household" type="search" placeholder="Find representative or address"></label>
-        <label class="d-block mb-2">Household<select class="form-select" name="household" required>
-                <option value="">Choose household</option>
-            <?php
-            $query = $pdo->query("SELECT h.id,h.barangay,h.address,h.registry_reason,m.full_name FROM households h LEFT JOIN household_representatives r ON r.household_id=h.id
-                LEFT JOIN household_members m ON m.id=r.member_id WHERE h.archived_at IS NULL ORDER BY h.barangay,m.full_name,h.address");
-
-            foreach ($query as $row): ?>
-                <option <?= $row['registry_reason'] === 'Monitored' ? 'disabled' : '' ?> value="<?= (int)$row['id'] ?>" <?= $household === (string)$row['id'] ? 'selected' : '' ?>><?= h(($row['full_name'] ?? 'Representative not selected').' · '.$row['barangay'].' · '.$row['address'].' · '.$row['registry_reason']) ?></option>
-            <?php endforeach; ?>
-    </select></label>
-    <p class="form-text">New households appear here. Relief can be recorded only for households classified as Affected or Monitored and affected in the <a href="households/index.php">household registry</a>.</p>
+        <?php
+        $households = $pdo->query("SELECT h.id,h.barangay,h.address,h.registry_reason,m.full_name FROM households h
+            LEFT JOIN household_representatives r ON r.household_id=h.id
+            LEFT JOIN household_members m ON m.id=r.member_id
+            WHERE h.archived_at IS NULL AND h.registry_reason IN ('Affected','Monitored and affected')
+            ORDER BY h.barangay,m.full_name,h.address,h.id")->fetchAll();
+        $selectedHouseholdLabel = '';
+        foreach ($households as $row) {
+            if ((string)$row['id'] === $household) {
+                $selectedHouseholdLabel = ($row['full_name'] ?? 'Representative not selected').' · '.$row['barangay'].' · '.$row['address'];
+                break;
+            }
+        }
+        ?>
+        <div class="household-picker" data-household-picker>
+            <label class="d-block mb-2">Search and choose an eligible household
+                <input class="form-control" id="household-search" type="search" autocomplete="off"
+                    role="combobox" aria-autocomplete="list" aria-expanded="false"
+                    aria-controls="eligible-households" placeholder="Type a name, barangay, or address"
+                    value="<?= h($selectedHouseholdLabel) ?>">
+            </label>
+            <input type="hidden" name="household" id="selected-household" value="<?= h($household) ?>" disabled>
+            <div class="household-picker-options" id="eligible-households" role="listbox" aria-label="Eligible households">
+                <?php foreach ($households as $row):
+                    $label = ($row['full_name'] ?? 'Representative not selected').' · '.$row['barangay'].' · '.$row['address'];
+                    ?>
+                    <button type="button" class="household-picker-option" role="option" hidden
+                        data-household-id="<?= (int)$row['id'] ?>" data-household-label="<?= h($label) ?>">
+                        <strong><?= h($row['full_name'] ?? 'Representative not selected') ?></strong>
+                        <span><?= h($row['barangay'].' · '.$row['address']) ?></span>
+                    </button>
+                <?php endforeach; ?>
+            </div>
+            <p class="form-text" data-household-picker-status role="status">Choose an affected household to see available receivers.</p>
+            <noscript>
+                <label class="d-block mb-2">Household<select class="form-select" name="household" required>
+                    <option value="">Choose household</option>
+                    <?php foreach ($households as $row): ?>
+                        <option value="<?= (int)$row['id'] ?>" <?= $household === (string)$row['id'] ? 'selected' : '' ?>>
+                            <?= h(($row['full_name'] ?? 'Representative not selected').' · '.$row['barangay'].' · '.$row['address']) ?>
+                        </option>
+                    <?php endforeach; ?>
+                </select></label>
+            </noscript>
+        </div>
+    <p class="form-text">Only affected households can receive relief. To update a household’s status, use the <a href="households/index.php">household registry</a>.</p>
     <label class="d-block mb-2">Received by (choose a member or enter another name)
         <input class="form-control" list="receiver-names" name="receiver" required maxlength="100" value="<?= h($receiver) ?>">
     </label>
     <datalist id="receiver-names"></datalist>
 
     <script>
-        const householdSelect = document.querySelector('select[name="household"]');
-        document.querySelector('#find-household').oninput = function () {
-            for (const option of householdSelect.options) {
-                option.hidden = option.value && !option.selected && !option.text.toLowerCase().includes(this.value.trim().toLowerCase());
+        const householdSearch = document.querySelector('#household-search');
+        const householdInput = document.querySelector('#selected-household');
+        const householdPicker = document.querySelector('[data-household-picker]');
+        const householdOptions = Array.from(householdPicker.querySelectorAll('[data-household-id]'));
+        const householdPickerStatus = householdPicker.querySelector('[data-household-picker-status]');
+        householdInput.disabled = false;
+        function filterHouseholds() {
+            const term = householdSearch.value.trim().toLocaleLowerCase();
+            let visible = 0;
+            for (const option of householdOptions) {
+                const matches = !term || option.dataset.householdLabel.toLocaleLowerCase().includes(term);
+                option.hidden = !matches;
+                if (matches) visible++;
             }
-        };
+            householdSearch.setAttribute('aria-expanded', String(visible > 0 && householdInput.value === ''));
+            householdPickerStatus.textContent = visible ? visible + ' household' + (visible === 1 ? '' : 's') + ' found. Choose one from the list.' : 'No eligible households match. Try another name, barangay, or address.';
+        }
+            document.querySelector('.workflow-form').addEventListener('submit', event => {
+                if (householdInput.value) return;
+                event.preventDefault();
+                householdPickerStatus.textContent = 'Choose an eligible household from the suggestions before recording the distribution.';
+                householdSearch.focus();
+            });
+        householdSearch.addEventListener('input', () => {
+            householdInput.value = '';
+            householdOptions.forEach(option => option.setAttribute('aria-selected', 'false'));
+            filterHouseholds();
+        });
+        householdSearch.addEventListener('keydown', event => {
+            if (event.key === 'ArrowDown') {
+                const first = householdOptions.find(option => !option.hidden);
+                if (first) { event.preventDefault(); first.focus(); }
+            }
+            if (event.key === 'Escape') {
+                householdOptions.forEach(option => { option.hidden = true; });
+                householdSearch.setAttribute('aria-expanded', 'false');
+            }
+        });
+        householdPicker.addEventListener('click', event => {
+            const option = event.target.closest('[data-household-id]');
+            if (!option) return;
+            householdInput.value = option.dataset.householdId;
+            householdSearch.value = option.dataset.householdLabel;
+            householdOptions.forEach(item => {
+                item.hidden = true;
+                item.setAttribute('aria-selected', String(item === option));
+            });
+            householdSearch.setAttribute('aria-expanded', 'false');
+            householdPickerStatus.textContent = 'Selected: ' + option.dataset.householdLabel;
+            householdInput.dispatchEvent(new Event('change', {bubbles:true}));
+            householdSearch.focus();
+        });
+        householdPicker.addEventListener('keydown', event => {
+            const option = event.target.closest('[data-household-id]');
+            if (!option) return;
+            if (event.key === 'ArrowDown') { event.preventDefault(); (option.nextElementSibling || householdSearch).focus(); }
+            if (event.key === 'ArrowUp') { event.preventDefault(); (option.previousElementSibling || householdSearch).focus(); }
+            if (event.key === 'Enter' || event.key === ' ') { event.preventDefault(); option.click(); householdSearch.focus(); }
+            if (event.key === 'Escape') { householdOptions.forEach(item => { item.hidden = true; }); householdSearch.focus(); }
+        });
+        householdOptions.forEach(option => {
+            option.setAttribute('aria-selected', String(option.dataset.householdId === householdInput.value));
+        });
+        if (householdInput.value) {
+            const selectedOption = householdOptions.find(option => option.dataset.householdId === householdInput.value);
+            if (selectedOption) householdPickerStatus.textContent = 'Selected: ' + selectedOption.dataset.householdLabel;
+        }
         const receiverNames = document.getElementById('receiver-names');
         async function listReceivers() {
-            const household = householdSelect.value;
+            const household = householdInput.value;
             receiverNames.replaceChildren();
             if (!household) return;
             try {
                 const response = await fetch('?members=' + encodeURIComponent(household));
                 if (!response.ok) return;
                 const names = await response.json();
-                if (householdSelect.value === household) {
+                if (householdInput.value === household) {
                     for (const name of names) receiverNames.append(new Option(name));
                 }
             } catch {
                 // Staff can still type the receiver's name when suggestions are unavailable.
             }
         }
-        householdSelect.addEventListener('change', () => {
-            householdSelect.form.elements.receiver.value = '';
+        householdInput.addEventListener('change', () => {
+            householdInput.form.elements.receiver.value = '';
             listReceivers();
         });
         listReceivers();
@@ -306,7 +401,8 @@ require __DIR__ . '/includes/header.php';
     $history = $pdo->prepare($historySql . $filter . " ORDER BY d.id DESC LIMIT 10 OFFSET $offset");
     $history->execute($args);
     ?>
-<form method="get" action="#history" class="filter-panel"><label>Receipt reference, receiver or household<input class="form-control" name="q" value="<?= h($search) ?>"></label> <label>Barangay<select name="area" class="form-select"><option value="">All barangays</option><?php foreach (BARANGAYS as $name): ?><option <?= $area === $name ? 'selected' : '' ?>><?= h($name) ?></option><?php endforeach; ?></select></label> <label>Date issued<input type="date" class="form-control" name="date" value="<?= h($date) ?>"></label> <button class="btn btn-outline-secondary">Search</button></form>
+<form method="get" action="#history" class="filter-panel" data-search-results="distribution-history"><label>Receipt reference, receiver or household<input class="form-control" name="q" value="<?= h($search) ?>"></label> <label>Barangay<select name="area" class="form-select"><option value="">All barangays</option><?php foreach (BARANGAYS as $name): ?><option <?= $area === $name ? 'selected' : '' ?>><?= h($name) ?></option><?php endforeach; ?></select></label> <label>Date issued<input type="date" class="form-control" name="date" value="<?= h($date) ?>"></label> <button class="btn btn-outline-secondary">Search</button></form>
+<div data-live="distribution-history">
 <?php if (!$total): ?><p class="empty-state">No matching distributions.</p><?php endif; ?>
 <?php $archiveType = 'relief_distributions'; require __DIR__ . '/includes/archive_selection.php'; ?>
 <div class="table-responsive"><table class="table log-table">
@@ -322,5 +418,6 @@ require __DIR__ . '/includes/header.php';
 </table></div>
 <?php if ($page>1): ?><a href="?q=<?= urlencode($search) ?>&amp;area=<?= urlencode($area) ?>&amp;date=<?= urlencode($date) ?>&amp;page=<?= $page-1 ?>#history">Previous</a><?php endif; ?>
 <?php if ($page<$pages): ?><a href="?q=<?= urlencode($search) ?>&amp;area=<?= urlencode($area) ?>&amp;date=<?= urlencode($date) ?>&amp;page=<?= $page+1 ?>#history">Next</a><?php endif; ?>
+</div>
 <?php endif; ?>
 <?php require __DIR__ . '/includes/footer.php'; ?>

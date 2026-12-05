@@ -250,11 +250,11 @@ require __DIR__ . '/../includes/header.php';
 <?php if ($error): ?>
     <p role="alert"><?= h($error) ?></p>
 <?php else: ?>
-    <section class="summary-selection" aria-label="Current report selection">
+    <section class="summary-selection" data-live="report-selection" aria-label="Current report selection">
         <div><span class="summary-selection-label">Barangay</span><strong><?= h($placeLabel) ?></strong></div>
         <div><span class="summary-selection-label">Activity period</span><strong><?= h($periodLabel) ?></strong></div>
     </section>
-    <section class="summary-metrics" aria-label="Summary overview">
+    <section class="summary-metrics" data-live="report-metrics" aria-label="Summary overview">
         <div><span class="summary-metric-value"><?= $affectedTotal ?></span><span class="summary-metric-label">Affected households</span><span class="summary-metric-note">Current registry</span></div>
         <div><span class="summary-metric-value"><?= $stayingTotal ?></span><span class="summary-metric-label">People staying in centers</span><span class="summary-metric-note">Current occupancy</span></div>
         <div><span class="summary-metric-value"><?= $incidentTotal ?></span><span class="summary-metric-label">Incident reports</span><span class="summary-metric-note">Selected period</span></div>

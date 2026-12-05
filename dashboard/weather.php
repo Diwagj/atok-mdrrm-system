@@ -14,9 +14,9 @@ $area = in_array($_GET['barangay'] ?? '', BARANGAYS, true) ? $_GET['barangay'] :
 require __DIR__ . '/tabs.php';
 require __DIR__ . '/../includes/weather.php';
 ?>
-<section class="dashboard-card pagasa-panel" aria-labelledby="weather-title">
+<section class="dashboard-card pagasa-panel" data-live="weather" aria-labelledby="weather-title">
     <h2 class="h4" id="weather-title">PAGASA forecast for Atok</h2>
-    <p class="pagasa-location">Atok, Benguet · PAGASA regional forecast area: Cordillera Administrative Region</p>
+    <p class="pagasa-location">Atok, Benguet · PAGASA forecast category: <?= h($forecast['area'] ?? 'Cordillera Administrative Region') ?></p>
     <?php if ($nationalIssued): ?><p class="pagasa-issued"><strong><?= h($nationalIssued) ?></strong></p><?php endif; ?>
     <?php if ($forecast): ?>
         <div class="pagasa-forecast">

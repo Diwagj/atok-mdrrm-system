@@ -71,7 +71,7 @@ require __DIR__ . '/../includes/header.php';
     <form method="post" class="household-enroll-form form-panel workflow-form">
         <?= csrfField() ?>
         <label class="d-block mb-2">Login email<input class="form-control" type="email" name="email" required value="<?= h($email) ?>"></label>
-        <label class="d-block mb-2">Resident mobile number (optional)<input class="form-control" name="phone" type="tel" maxlength="13" value="<?= h($phone) ?>"></label>
+        <label class="d-block mb-2">Resident mobile number (optional)<input class="form-control" name="phone" type="tel" maxlength="13" pattern="(?:09[0-9]{9}|\+639[0-9]{9})" title="Leave blank or use 09 or +639 followed by nine digits." value="<?= h($phone) ?>"></label>
         <label class="d-block mb-2"><input type="checkbox" name="verified" value="yes" required> I verified this person's identity and Atok residency.</label>
         <button class="btn btn-primary">Issue resident account</button>
     </form>

@@ -22,6 +22,12 @@ function readIncident(PDO $pdo, array $user, int|false|null $id): array
     $report = $query->fetch();
 
     if (!is_array($report)) {
+        if (expectsJsonResponse()) {
+            jsonResponse([
+                'ok' => false,
+                'message' => 'This incident is no longer available. Return to the reports list and reopen an available report.'
+            ], 404);
+        }
         http_response_code(404);
         exit('Report not found.');
     }

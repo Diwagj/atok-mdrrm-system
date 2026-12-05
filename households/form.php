@@ -150,7 +150,7 @@ require __DIR__ . '/../includes/header.php';
             <input class="form-control" name="emergency_name" maxlength="100" required value="<?= h($form['emergency_name']) ?>">
         </label>
         <label class="d-block mb-3">Emergency contact number
-            <input class="form-control" name="emergency_phone" maxlength="13" required value="<?= h($form['emergency_phone']) ?>">
+            <input class="form-control" name="emergency_phone" maxlength="13" pattern="(?:09[0-9]{9}|\+639[0-9]{9})" title="Use 09 or +639 followed by nine digits." required value="<?= h($form['emergency_phone']) ?>">
         </label>
         <?php
         $pickerKind = 'households';

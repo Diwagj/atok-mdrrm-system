@@ -73,21 +73,29 @@ $recentUnits = (int) $query->fetchColumn();
         <?php foreach ($pending as $row): ?>
             <div class="dashboard-row">
                 <p><?= h($row['reported_at'].' · '.$row['incident_type'].' · '.($row['barangay'] ?? 'Awaiting confirmation')) ?></p>
+                <a class="btn btn-outline-primary btn-sm" href="../incidents/view.php?id=<?= (int)$row['id'] ?>" data-record-modal-page data-record-modal-url="../incidents/view.php?id=<?= (int)$row['id'] ?>&amp;embed=1" data-record-modal-title="Incident report">View</a>
                 <a class="btn btn-primary btn-sm" href="../incidents/view.php?id=<?= (int)$row['id'] ?>">Review report</a>
             </div>
         <?php endforeach; ?>
         <?php if ($pending): ?><a href="../incidents/index.php?status=Pending&amp;barangay=<?= urlencode($area) ?>">View all pending reports</a><?php endif; ?>
     </section>
 
-<p data-live="requests"><a class="btn btn-outline-secondary" href="../registration-review.php">Review registration requests (<?= (int)$pdo->query('SELECT COUNT(*) FROM registration_requests')->fetchColumn() ?>)</a></p>
+<nav class="dashboard-shortcuts" aria-label="Common staff tasks">
+    <h2 class="h5">Common tasks</h2>
+    <a class="btn btn-outline-primary" href="../households/form.php">Add household</a>
+    <a class="btn btn-outline-primary" href="../evacuation/index.php?status=Open">Open evacuation centers</a>
+    <a class="btn btn-outline-primary" href="../relief_distribution.php?action=distribute">Record a relief distribution</a>
+    <a class="btn btn-outline-secondary" href="../incidents/add.php">Record a phone or walk-in incident</a>
+</nav>
+
 <section data-live="counts" class="dashboard-metrics" aria-label="Current operational summary">
     <div><span class="metric-value"><?= (int)$incidentStatusTotals['pending'] ?></span><span class="metric-label"><a href="../incidents/index.php?status=Pending&amp;barangay=<?= urlencode($area) ?>">Awaiting review</a></span></div>
     <div><span class="metric-value"><?= (int)$incidentStatusTotals['responding'] ?></span><span class="metric-label"><a href="../incidents/index.php?status=Responding&amp;barangay=<?= urlencode($area) ?>">Under response</a></span></div>
     <div><span class="metric-value"><?= (int)$centerTotals['staying'] ?></span><span class="metric-label"><a href="reports.php?barangay=<?= urlencode($area) ?>">People staying in centers</a></span></div>
     <div><span class="metric-value"><?= (int)$affected ?></span><span class="metric-label"><a href="../households/index.php?affected=1&amp;barangay=<?= urlencode($area) ?>">Affected households</a></span></div>
 </section>
-<section class="dashboard-card mb-3" data-live="types" aria-labelledby="incident-totals">
-    <h2 class="h4" id="incident-totals">Incident reports by type</h2>
+<details class="dashboard-card mb-3" data-live="types">
+    <summary class="h4" id="incident-totals">Incident reports by type</summary>
     <p class="metric-label">All recorded reports · <?= h($area ?: 'All barangays') ?></p>
     <?php if (!$typeCounts): ?><p class="empty-state">No incident reports recorded for this selection.</p><?php else: ?>
         <div class="record-summary">
@@ -102,9 +110,9 @@ $recentUnits = (int) $query->fetchColumn();
             <?php endforeach; ?>
         </div>
     <?php endif; ?>
-</section>
+</details>
 <div class="dashboard-grid">
-    <section class="dashboard-card" data-live="centers" aria-labelledby="open-centers">
+    <section class="dashboard-card dashboard-card--wide" data-live="centers" aria-labelledby="open-centers">
         <h2 class="h4" id="open-centers">Open evacuation centers</h2>
         <p><?= (int)$centerTotals['centers'] ?> open centers · <?= (int)$centerTotals['staying'] ?> people staying · showing <?= count($centers) ?> of <?= (int)$centerTotals['centers'] ?></p>
         <?php if (!$centers): ?><p class="empty-state">No open centers in this selection.</p><?php endif; ?>
@@ -126,8 +134,8 @@ $recentUnits = (int) $query->fetchColumn();
     </section>
 
 </div>
-<section class="dashboard-card mt-3" data-live="relief" aria-labelledby="distribution-activity">
-    <h2 class="h4" id="distribution-activity">Relief distribution activity</h2>
+<details class="dashboard-card mt-3" data-live="relief">
+    <summary class="h4" id="distribution-activity">Relief distribution activity</summary>
     <p>
         <strong><?= (int)$recentDistribution['receipts'] ?></strong> receipt<?= (int)$recentDistribution['receipts'] === 1 ? '' : 's' ?> ·
         <strong><?= (int)$recentDistribution['households'] ?></strong> household<?= (int)$recentDistribution['households'] === 1 ? '' : 's' ?> reached ·
@@ -138,15 +146,14 @@ $recentUnits = (int) $query->fetchColumn();
     <a href="../relief_distribution.php#history">View distribution history</a>
     <span class="mx-1">·</span>
     <a href="reports.php">Open disaster reports</a>
-</section>
+</details>
 <?php
-if (($_SERVER['HTTP_X_ATOK_REFRESH'] ?? '') === '1') exit;
 require __DIR__ . '/../includes/weather.php';
 $advisoryAvailable = $regionalAdvisory !== '';
 ?>
-<section class="dashboard-card pagasa-summary mt-3" aria-labelledby="weather-summary-title">
+<section class="dashboard-card pagasa-summary mt-3" data-live="weather" aria-labelledby="weather-summary-title">
     <h2 class="h4" id="weather-summary-title">PAGASA weather</h2>
-    <p class="pagasa-location">Atok, Benguet · Regional forecast for the Cordillera Administrative Region</p>
+    <p class="pagasa-location">Atok, Benguet · PAGASA forecast category: <?= h($forecast['area'] ?? 'Cordillera Administrative Region') ?></p>
     <?php if ($forecast): ?>
         <p class="pagasa-summary-condition"><?= h($forecast['condition']) ?></p>
         <?php if ($nationalIssued): ?><p class="pagasa-issued"><strong><?= h($nationalIssued) ?></strong></p><?php endif; ?>
@@ -159,4 +166,5 @@ $advisoryAvailable = $regionalAdvisory !== '';
     </p>
     <a class="btn btn-primary" href="weather.php?barangay=<?= urlencode($area) ?>">View full forecast and advisory</a>
 </section>
+<?php if (($_SERVER['HTTP_X_ATOK_REFRESH'] ?? '') === '1') exit; ?>
 <?php require __DIR__ . '/../includes/footer.php'; ?>

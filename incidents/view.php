@@ -60,6 +60,7 @@ if ($_SERVER['REQUEST_METHOD'] === 'GET' && isset($_GET['copy'])) {
     exit();
 }
 $staff = $user['role'] === 'staff';
+$ajaxAction = $_SERVER['REQUEST_METHOD'] === 'POST' && expectsJsonResponse();
 $error = '';
 
 if ($_SERVER['REQUEST_METHOD'] === 'POST') {
@@ -83,16 +84,33 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
             ($action === 'Verify and assign' && $status === 'Pending') ||
             ($action === 'Assign team' && in_array($status, ['Verified', 'Responding'], true))
         ) {
-            $teamId = filter_var(posted('team'), FILTER_VALIDATE_INT);
-            $query = $pdo->prepare('SELECT active FROM response_teams WHERE archived_at IS NULL AND id=? FOR UPDATE');
-            $query->execute([$teamId]);
+            $postedTeam = trim(posted('team'));
+            if ($action === 'Verify and assign' && $postedTeam === '') {
+                $status = 'Verified';
+                $action = 'Verify only';
+            } else {
+                $teamId = filter_var($postedTeam, FILTER_VALIDATE_INT);
+                $query = $pdo->prepare('SELECT active FROM response_teams WHERE archived_at IS NULL AND id=? FOR UPDATE');
+                $query->execute([$teamId]);
 
-            if (!$query->fetchColumn()) {
-                throw new DomainException('Select an active team.');
+                if (!$query->fetchColumn()) {
+                    throw new DomainException('Select an active team.');
+                }
+                $query = $pdo->prepare('INSERT INTO incident_assignments(incident_id,team_id) VALUES(?,?)');
+                $query->execute([$id, $teamId]);
+                $status = 'Responding';
             }
-            $query = $pdo->prepare('INSERT INTO incident_assignments(incident_id,team_id) VALUES(?,?)');
-            $query->execute([$id, $teamId]);
-            $status = 'Responding';
+        } elseif ($action === 'Update report' && in_array($status, ['Verified', 'Responding'], true)) {
+            $nextStatus = posted('status');
+            if (!in_array($nextStatus, ['Responding', 'Resolved'], true)) {
+                throw new DomainException('Choose Responding or Resolved as the report status.');
+            }
+            $query = $pdo->prepare("SELECT COUNT(*) FROM incident_assignments WHERE incident_id=? AND status='Assigned'");
+            $query->execute([$id]);
+            if ((int)$query->fetchColumn() > 0) {
+                throw new DomainException('Update the report through its assigned team while a team is active.');
+            }
+            $status = $nextStatus;
         } elseif (
             in_array($action, ['Complete', 'Cancel', 'Resume', 'Record progress'], true) &&
             in_array($status, ['Responding', 'Verified'], true)
@@ -148,6 +166,9 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
         );
         $query->execute([$id, $teamId, $user['id'], $action, $remarks, $status]);
         $pdo->commit();
+        if ($ajaxAction) {
+            jsonResponse(['ok' => true, 'message' => 'Response saved. The page is up to date.']);
+        }
         go('incidents/view.php?id=' . $id);
     } catch (DomainException | PDOException $exception) {
         if ($pdo->inTransaction()) {
@@ -157,6 +178,9 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
             $exception instanceof DomainException
                 ? $exception->getMessage()
                 : 'Update failed. Each team can be assigned only once per incident.';
+    }
+    if ($ajaxAction) {
+        jsonResponse(['ok' => false, 'message' => $error], 422);
     }
 }
 
@@ -171,7 +195,7 @@ require __DIR__ . '/../includes/header.php';
 <h1><?= $reference ?></h1>
 <div class="record-summary">
     <div><span class="metric-label">Type</span><br><strong><?= h($report['incident_type']) ?></strong></div>
-    <div data-live="status"><span class="metric-label">Status</span><br><span class="status-badge status-<?= strtolower(h($report['status'])) ?>"><?= h($report['status']) ?></span></div>
+    <div data-live="status" aria-live="polite"><span class="metric-label">Status</span><br><span class="status-badge status-<?= strtolower(h($report['status'])) ?>"><?= h($report['status']) ?></span></div>
     <div><span class="metric-label">Reported</span><br><strong><?= h($report['reported_at']) ?></strong></div>
 </div>
 <section class="content-card p-3 p-md-4 mb-3">
@@ -190,28 +214,40 @@ require __DIR__ . '/../includes/header.php';
                 <p class="mb-0">No location pin was recorded for this report.</p>
             <?php else: ?>
                 <div id="incident-map" aria-label="Map showing where this incident was reported"></div>
+                <p id="incident-map-status" role="status" class="small"></p>
             <?php endif; ?>
         </div>
     </div>
 </section>
 <?php if ($report['has_image']): ?><p><a class="btn btn-outline-secondary" href="image.php?id=<?= $id ?>">View attached image</a></p><?php endif; ?>
-<a class="btn btn-outline-secondary" href="index.php">Return to reports</a>
+<?php if (!$embedMode): ?><a class="btn btn-outline-secondary" href="index.php">Return to reports</a><?php endif; ?>
 <?php if ($staff): ?>
+    <section data-live="response-management" aria-label="Incident report updates">
     <?php
     $query = $pdo->prepare('SELECT a.team_id,a.status,t.name FROM incident_assignments a JOIN response_teams_history_labels t ON t.id=a.team_id WHERE incident_id=? ORDER BY t.name');
     $query->execute([$id]);
     $assignments = $query->fetchAll();
+    $hasActiveAssignments = count(array_filter(
+        $assignments,
+        static fn(array $assignment): bool => $assignment['status'] === 'Assigned'
+    )) > 0;
+    $canUpdateWithoutTeam = in_array($report['status'], ['Verified', 'Responding'], true) && !$hasActiveAssignments;
 
     ?>
     <?php if ($error): ?><p role="alert"><?= h($error) ?></p><?php endif; ?>
-    <?php if (in_array($report['status'], ['Pending','Verified','Responding'], true)): ?>
-        <section aria-labelledby="incident-response">
-            <h2 class="h4 mt-4" id="incident-response">Incident response</h2>
-            <form method="post" class="w-100 mb-3 form-panel workflow-form">
+    <?php if ($report['status'] === 'Pending' || $canUpdateWithoutTeam): ?>
+        <section aria-labelledby="report-update">
+            <?php
+            $sectionTitle = $report['status'] === 'Pending' ? 'Review report' : 'Update report';
+            ?>
+            <h2 class="h4 mt-4" id="report-update"><?= h($sectionTitle) ?></h2>
+            <?php if ($canUpdateWithoutTeam): ?>
+            <form method="post" action="<?= h(rtrim($baseUrl, '/')) ?>/incidents/view.php?id=<?= (int) $id ?>" data-ajax-action class="w-100 mb-3 form-panel workflow-form">
                 <?= csrfField() ?>
-                <label class="d-block mb-2">Available team
+                <p class="small" data-ajax-feedback role="status" aria-live="polite"></p>
+                <label class="d-block mb-2">Team to dispatch (optional)
                     <select class="form-select" name="team">
-                        <option value="">Choose for dispatch</option>
+                        <option value="">No team</option>
                         <?php
                         $teams = $pdo->prepare('SELECT id,name FROM response_teams WHERE archived_at IS NULL AND active=1 AND id NOT IN
                             (SELECT team_id FROM incident_assignments WHERE incident_id=?) ORDER BY name');
@@ -222,23 +258,50 @@ require __DIR__ . '/../includes/header.php';
                     <?php endforeach; ?>
                 </select>
             </label>
+        <label class="d-block mb-2">Report status
+            <select class="form-select" name="status" required>
+                <option value="Responding" <?= $report['status'] === 'Responding' ? 'selected' : '' ?>>Responding</option>
+                <option value="Resolved">Resolved</option>
+            </select>
+        </label>
+        <label class="d-block mb-2">Remarks<input class="form-control" name="remarks" maxlength="500" required></label>
+        <button class="btn btn-primary" name="action" value="Update report">Update report</button>
+        <button class="btn btn-outline-primary" name="action" value="Assign team">Assign selected team</button>
+        </form>
+        <?php elseif ($report['status'] === 'Pending'): ?>
+        <form method="post" action="<?= h(rtrim($baseUrl, '/')) ?>/incidents/view.php?id=<?= (int) $id ?>" data-ajax-action class="w-100 mb-3 form-panel workflow-form">
+            <?= csrfField() ?>
+            <p class="small" data-ajax-feedback role="status" aria-live="polite"></p>
+            <label class="d-block mb-2">Available team
+                <select class="form-select" name="team">
+                    <option value="">Choose for dispatch</option>
+                    <?php
+                    $teams = $pdo->prepare('SELECT id,name FROM response_teams WHERE archived_at IS NULL AND active=1 AND id NOT IN
+                        (SELECT team_id FROM incident_assignments WHERE incident_id=?) ORDER BY name');
+                    $teams->execute([$id]);
+
+                    foreach ($teams as $team): ?>
+                    <option value="<?= (int)$team['id'] ?>"><?= h($team['name']) ?></option>
+                <?php endforeach; ?>
+                </select>
+            </label>
             <label class="d-block mb-2">Action remarks<input class="form-control" name="remarks" maxlength="500" required></label>
             <?php if ($report['status'] === 'Pending'): ?>
-                <button class="btn btn-primary" name="action" value="Verify and assign">Verify and assign</button>
-                <button class="btn btn-outline-secondary" name="action" value="Verify only">Verify only</button>
-                <button class="btn btn-outline-danger" name="action" value="Reject">Reject</button>
-            <?php else: ?>
-                <button class="btn btn-primary" name="action" value="Assign team">Assign team</button>
+            <button class="btn btn-primary" name="action" value="Verify and assign">Verify and assign</button>
+            <button class="btn btn-outline-secondary" name="action" value="Verify only">Verify only</button>
+            <button class="btn btn-outline-danger" name="action" value="Reject">Reject</button>
             <?php endif; ?>
         </form>
+        <?php endif; ?>
     </section>
 <?php endif; ?>
 <?php if ($assignments): ?><h2 class="h4 mt-4">Assigned response teams</h2><?php endif; ?>
 <?php foreach ($assignments as $assignment): ?>
     <h3 class="h5"><?= h($assignment['name']) ?> · <?= h($assignment['status']) ?></h3>
     <?php if ($assignment['status'] !== 'Completed'): ?>
-        <form method="post" class="w-100 mb-3 form-panel workflow-form">
+        <form method="post" action="<?= h(rtrim($baseUrl, '/')) ?>/incidents/view.php?id=<?= (int) $id ?>" data-ajax-action class="w-100 mb-3 form-panel workflow-form">
             <?= csrfField() ?>
+            <p class="small" data-ajax-feedback role="status" aria-live="polite"></p>
             <input type="hidden" name="team" value="<?= (int)$assignment['team_id'] ?>">
             <label class="d-block mb-2">Team update<input class="form-control" name="remarks" maxlength="500" required></label>
             <?php if ($assignment['status'] === 'Cancelled'): ?>
@@ -265,19 +328,22 @@ require __DIR__ . '/../includes/header.php';
     </li>
 <?php endforeach; ?>
 </ul>
+    </section>
 <?php endif; ?>
 <?php if ($report['latitude'] !== null): ?>
 <link rel="stylesheet" href="../assets/vendor/leaflet/leaflet.css">
 <script src="../assets/vendor/leaflet/leaflet.js"></script>
-<script src="../assets/js/map.js?v=4"></script>
+<script src="../assets/js/map.js?v=9"></script>
 <script>
 if (window.L) {
     const incident = [<?= (float)$report['latitude'] ?>, <?= (float)$report['longitude'] ?>];
-    const map = L.map('incident-map', {scrollWheelZoom: false}).setView(incident, 15);
-    L.tileLayer('https://tile.openstreetmap.org/{z}/{x}/{y}.png', {
-        maxZoom: 19,
-        attribution: '&copy; <a href="https://www.openstreetmap.org/copyright">OpenStreetMap contributors</a>'
-    }).addTo(map);
+    const map = L.map('incident-map', {scrollWheelZoom: false, maxZoom: 22}).setView(incident, 15);
+    const tileKey = <?= json_encode($cartoApiKey, JSON_HEX_TAG | JSON_HEX_AMP | JSON_HEX_APOS | JSON_HEX_QUOT) ?>;
+    addCartoTiles(map, tileKey, () => {
+        document.querySelector('#incident-map-status').textContent = tileKey
+            ? 'Some map tiles did not load. Check your connection.'
+            : 'Map tiles are not configured. Contact the administrator.';
+    });
     L.marker(incident, {
         icon: recordPin('incidents', <?= json_encode($report['incident_type'], JSON_HEX_TAG) ?>, 1)
     }).addTo(map).bindPopup(<?= json_encode($reference . ' · ' . ($report['barangay'] ?? 'Awaiting confirmation'), JSON_HEX_TAG) ?>);

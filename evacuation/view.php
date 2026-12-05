@@ -8,12 +8,14 @@ $user = requireRole('staff');
 require_once __DIR__ . '/../map/boundary.php';
 
 $id = filter_input(INPUT_GET, 'id', FILTER_VALIDATE_INT);
+$embedMode = ($_GET['embed'] ?? '') === '1';
+$embedQuery = $embedMode ? '&amp;embed=1' : '';
 $tab = $_GET['tab'] ?? 'household';
 
 if (!in_array($tab, ['household', 'walkin', 'current', 'history'], true)) {
     $tab = 'household';
 }
-$path = 'evacuation/view.php?id=' . (int) $id;
+$path = 'evacuation/view.php?id=' . (int) $id . ($embedMode ? '&embed=1' : '');
 $addingWalkin = $tab === 'walkin' && ($_GET['action'] ?? '') === 'add';
 $householdId = filter_input(INPUT_GET, 'household', FILTER_VALIDATE_INT);
 $search = is_string($_GET['search'] ?? null) ? trim($_GET['search']) : '';
@@ -200,10 +202,10 @@ require __DIR__ . '/../includes/header.php';
     <div><span data-remaining class="metric-value"><?= $center['status'] === 'Open' ? (int)$center['capacity'] - (int)$center['staying'] : 0 ?></span><span class="metric-label">Remaining spaces</span></div>
     <div><span class="metric-value"><?= (int)$center['capacity'] ?></span><span class="metric-label">Total capacity</span></div>
 </div>
-<a class="btn btn-outline-secondary" href="index.php">Return to centers</a>
+<?php if (!$embedMode): ?><a class="btn btn-outline-secondary" href="index.php">Return to centers</a><?php endif; ?>
 <nav class="my-3" aria-label="Center actions">
     <?php foreach ($actions as $key=>$label): ?>
-        <a class="btn <?= $tab === $key ? 'btn-primary' : 'btn-outline-secondary' ?>" href="?id=<?= $id ?>&amp;tab=<?= $key ?>"><?= $label ?></a>
+        <a class="btn <?= $tab === $key ? 'btn-primary' : 'btn-outline-secondary' ?>" href="?id=<?= $id ?>&amp;tab=<?= $key ?><?= $embedQuery ?>"><?= $label ?></a>
     <?php endforeach; ?>
 </nav>
 <?php if ($error): ?><p role="alert"><?= h($error) ?></p><?php endif; ?>
@@ -212,8 +214,9 @@ require __DIR__ . '/../includes/header.php';
 <?php elseif ($tab === 'household'): ?>
     <form method="get" class="mb-3">
         <input type="hidden" name="id" value="<?= $id ?>">
+        <?php if ($embedMode): ?><input type="hidden" name="embed" value="1"><?php endif; ?>
         <label>Household<select name="household" class="form-select" required onchange="if(this.value) this.form.requestSubmit()">
-                <option value="">Select a household</option>
+                <option value="">Choose household to see members</option>
             <?php
             $rows = $pdo->query('SELECT h.id,h.address,h.barangay,m.full_name FROM households h LEFT JOIN household_representatives r ON r.household_id=h.id LEFT JOIN household_members m ON m.id=r.member_id WHERE h.archived_at IS NULL ORDER BY h.barangay,m.full_name,h.address,h.id');
 
@@ -221,12 +224,11 @@ require __DIR__ . '/../includes/header.php';
                 <option value="<?= (int)$row['id'] ?>" <?= $householdId == $row['id'] ? 'selected' : '' ?>><?= h(($row['full_name'] ?? 'Representative not selected').' · '.$row['barangay'].' · '.$row['address']) ?></option>
             <?php endforeach; ?>
     </select></label>
-    <button class="btn btn-outline-secondary">Show members</button>
 </form>
 <?php if ($householdId): ?>
     <form method="post">
         <?= csrfField() ?>
-        <p>Uncheck anyone who has not arrived.</p>
+        <p>All active household members are selected by default. Uncheck anyone who has not arrived; people already staying here are marked.</p>
             <?php
             $query = $pdo->prepare('SELECT m.id,m.full_name,s.id AS stay FROM household_members m LEFT JOIN evacuation_stays s ON s.member_id=m.id AND s.left_at IS NULL WHERE household_id=? AND active=1 ORDER BY m.full_name,m.id');
             $query->execute([$householdId]);
@@ -244,29 +246,30 @@ require __DIR__ . '/../includes/header.php';
     <?php endforeach; ?>
     <?php if ($available): ?>
         <p id="arrival-preview" role="status"></p>
-        <button class="btn btn-primary mt-2" name="action" value="household">Check in selected people</button>
+        <button class="btn btn-primary mt-2" name="action" value="household" data-confirm="Check in the selected household members?">Check in selected people</button>
 <?php else: ?><p>No active members available for check-in.</p><?php endif; ?>
 </form>
 <?php endif; ?>
 <?php elseif ($tab === 'walkin' && $addingWalkin): ?>
-<p><a class="btn btn-outline-secondary mb-3" href="?id=<?= (int)$id ?>&amp;tab=walkin">Search returning walk-ins instead</a></p>
-<form method="post" action="?id=<?= (int)$id ?>&amp;tab=walkin&amp;action=add" class="walkin-register-form form-panel workflow-form">
+<p><a class="btn btn-outline-secondary mb-3" href="?id=<?= (int)$id ?>&amp;tab=walkin<?= $embedQuery ?>">Search returning walk-ins instead</a></p>
+<form method="post" action="?id=<?= (int)$id ?>&amp;tab=walkin&amp;action=add<?= $embedQuery ?>" class="walkin-register-form form-panel workflow-form">
     <?= csrfField() ?>
     <h2 class="h5">Register and check in a walk-in</h2>
     <div class="row g-2">
         <label class="col-md-6">Full name<input class="form-control" name="name" maxlength="100" required value="<?= h(posted('name')) ?>"></label>
-        <label class="col-md-6">Mobile number (personal or guardian)<input class="form-control" type="tel" name="phone" maxlength="13" required value="<?= h(posted('phone')) ?>"></label>
+        <label class="col-md-6">Mobile number (personal or guardian)<input class="form-control" type="tel" name="phone" maxlength="13" pattern="(?:09[0-9]{9}|\+639[0-9]{9})" title="Use 09 or +639 followed by nine digits." required value="<?= h(posted('phone')) ?>"></label>
     </div>
     <?php require __DIR__ . '/../map/picker.php'; ?>
     <p class="mb-3">A selected point is saved with the private walk-in record for staff use. It is not shown on the community map.</p>
     <button class="btn btn-primary" name="action" value="new">Register and check in</button>
 </form>
 <?php elseif ($tab === 'walkin'): ?>
-<form method="get" class="mb-3 d-flex align-items-end flex-wrap gap-2">
+<form method="get" class="mb-3 d-flex align-items-end flex-wrap gap-2" data-search-results="walkin-list">
     <input type="hidden" name="id" value="<?= $id ?>"><input type="hidden" name="tab" value="walkin">
+    <?php if ($embedMode): ?><input type="hidden" name="embed" value="1"><?php endif; ?>
     <label class="walkin-search-field">Search returning person by name<input class="form-control" name="search" value="<?= h($search) ?>"></label>
     <button class="btn btn-outline-secondary">Search</button>
-    <a class="btn btn-primary" href="?id=<?= (int)$id ?>&amp;tab=walkin&amp;action=add">Add walk-in</a>
+    <a class="btn btn-primary" href="?id=<?= (int)$id ?>&amp;tab=walkin&amp;action=add<?= $embedQuery ?>">Add walk-in</a>
 </form>
     <?php
         $query = $pdo->prepare("SELECT w.*,s.id AS stay,c.name AS active_center FROM evacuation_walkins w
@@ -278,7 +281,8 @@ require __DIR__ . '/../includes/header.php';
         $query->execute([$search,$term,$search]);
         $matches = $query->fetchAll();
     ?>
-<h2 class="h5"><?= $search === '' ? 'Recent returning walk-ins' : 'Matching walk-ins' ?></h2>
+    <div data-live="walkin-list">
+    <h2 class="h5"><?= $search === '' ? 'Recent returning walk-ins' : 'Matching walk-ins' ?></h2>
 <?php if (!$matches): ?>
     <p class="empty-state"><?= $search === '' ? 'No walk-in records have been added yet.' : 'No walk-ins match this name.' ?> Use Add walk-in to register a person.</p>
 <?php else: ?>
@@ -295,7 +299,7 @@ require __DIR__ . '/../includes/header.php';
                             <form method="post" class="m-0">
                                 <?= csrfField() ?>
                                 <input type="hidden" name="walkin" value="<?= (int)$row['id'] ?>">
-                                <button class="btn btn-outline-primary btn-sm" name="action" value="returning" <?= $row['stay'] ? 'disabled' : '' ?>><?= $row['stay'] ? 'Already staying' : 'Check in' ?></button>
+                                <button class="btn btn-outline-primary btn-sm" name="action" value="returning" data-confirm="Check this person into <?= h($center['name']) ?>?" <?= $row['stay'] ? 'disabled' : '' ?>><?= $row['stay'] ? 'Already staying' : 'Check in' ?></button>
                             </form>
                         </td>
                     </tr>
@@ -303,6 +307,7 @@ require __DIR__ . '/../includes/header.php';
             </tbody>
     </table></div>
 <?php endif; ?>
+</div>
 <?php else:
     $where = $tab === 'current' ? 's.left_at IS NULL' : 's.left_at IS NOT NULL AND s.history_archived_at IS NULL';
     $query = $pdo->prepare("SELECT COUNT(*) FROM evacuation_stays s WHERE s.center_id=? AND $where");
@@ -317,6 +322,7 @@ require __DIR__ . '/../includes/header.php';
     $query->execute([$id]);
     $stays = $query->fetchAll();
 ?>
+<div data-live="stay-list">
 <h2><?= $tab === 'current' ? 'Currently staying' : 'Completed stays' ?></h2>
 <?php if (!$stays): ?><p>No stays to show.</p><?php endif; ?>
 <?php if ($stays): ?>
@@ -331,14 +337,15 @@ require __DIR__ . '/../includes/header.php';
                                 <form method="post" class="m-0">
                                     <?= csrfField() ?>
                                     <input type="hidden" name="stay" value="<?= (int)$stay['id'] ?>">
-                                    <button class="btn btn-outline-secondary btn-sm" name="action" value="checkout">Check out</button>
+                                    <button class="btn btn-outline-secondary btn-sm" name="action" value="checkout" data-confirm="Check this person out of <?= h($center['name']) ?>?">Check out</button>
                                 </form>
                     <?php else: ?><span class="status-badge status-completed">Completed</span><?php endif; ?></td>
                     </tr>
             <?php endforeach; ?></tbody>
     </table></div>
 <?php endif; ?>
-<?php if ($page > 1): ?><a href="?id=<?= $id ?>&amp;tab=<?= $tab ?>&amp;page=<?= $page-1 ?>">Previous</a><?php endif; ?>
-<?php if ($page < $pages): ?><a href="?id=<?= $id ?>&amp;tab=<?= $tab ?>&amp;page=<?= $page+1 ?>">Next</a><?php endif; ?>
+<?php if ($page > 1): ?><a href="?id=<?= $id ?>&amp;tab=<?= $tab ?>&amp;page=<?= $page-1 ?><?= $embedQuery ?>">Previous</a><?php endif; ?>
+<?php if ($page < $pages): ?><a href="?id=<?= $id ?>&amp;tab=<?= $tab ?>&amp;page=<?= $page+1 ?><?= $embedQuery ?>">Next</a><?php endif; ?>
+</div>
 <?php endif; ?>
 <?php require __DIR__ . '/../includes/footer.php'; ?>

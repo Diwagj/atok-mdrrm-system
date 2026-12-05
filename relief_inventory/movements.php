@@ -136,8 +136,9 @@ require __DIR__ . '/../includes/header.php';
 <?php
 $query = $pdo->prepare('SELECT COUNT(*)' . $from);
 $query->execute($args);
+$total = (int)$query->fetchColumn();
 [$page, $offset, $pages] = pageWindow(
-    (int)$query->fetchColumn(),
+    $total,
     (int)filter_input(INPUT_GET, 'page', FILTER_VALIDATE_INT)
 );
 $query = $pdo->prepare('SELECT m.*,g.name,g.unit,a.full_name,
@@ -145,10 +146,13 @@ $query = $pdo->prepare('SELECT m.*,g.name,g.unit,a.full_name,
         EXISTS(SELECT 1 FROM distribution_items i WHERE i.movement_id=m.id) AS distributed' . $from . " ORDER BY m.movement_date DESC,m.id DESC LIMIT 10 OFFSET $offset");
 $query->execute($args);
 ?>
-        <form method="get" action="#history" class="mb-2">
+        <form method="get" action="#history" class="mb-2" data-search-results="stock-movement-list">
             <label>Find by good, reason, type or staff<input class="form-control" name="q" value="<?= h($search) ?>"></label>
             <button class="btn btn-outline-secondary">Search history</button>
         </form>
+        <div data-live="stock-movement-list">
+        <p class="results-summary"><?= $total ?> matching stock movements</p>
+        <?php if (!$total): ?><p class="empty-state">No stock movements match this search.</p><?php else: ?>
         <?php $archiveType = 'stock_movements'; require __DIR__ . '/../includes/archive_selection.php'; ?>
 <div class="table-responsive"><table class="table log-table">
                 <thead><tr><th>Select</th><th>Date</th><th>Good</th><th>Movement</th><th>Quantity</th><th>Reason</th><th>Recorded by</th></tr></thead>
@@ -167,5 +171,7 @@ $query->execute($args);
             <?php if ($page > 1): ?><a href="?q=<?= urlencode($search) ?>&amp;page=<?= $page-1 ?>#history">Previous</a><?php endif; ?>
             <?php if ($page < $pages): ?><a href="?q=<?= urlencode($search) ?>&amp;page=<?= $page+1 ?>#history">Next</a><?php endif; ?>
         </p>
+        <?php endif; ?>
+        </div>
     <?php endif; ?>
     <?php require __DIR__ . '/../includes/footer.php'; ?>

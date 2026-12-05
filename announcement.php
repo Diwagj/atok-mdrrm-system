@@ -171,7 +171,8 @@ $rows = $pdo->prepare('SELECT id,title,status,archived_at FROM announcements' . 
 $rows->execute([$term]);
 $archiveConfirm = 'Archive the selected announcements? They will be hidden from residents even if published or still a draft.';
 ?>
-    <form method="get" class="filter-panel"><label>Search titles <input class="form-control" name="q" value="<?= h($search) ?>"></label> <?php if ($showArchived): ?><input type="hidden" name="archived" value="1"><?php endif; ?> <button class="btn btn-outline-secondary">Search</button></form>
+    <form method="get" class="filter-panel" data-search-results="announcement-list"><label>Search titles <input class="form-control" name="q" value="<?= h($search) ?>"></label> <?php if ($showArchived): ?><input type="hidden" name="archived" value="1"><?php endif; ?> <button class="btn btn-outline-secondary">Search</button></form>
+    <div data-live="announcement-list">
     <p><a class="btn btn-outline-secondary" href="?<?= h(http_build_query($showArchived ? ['q'=>$search] : ['q'=>$search,'archived'=>'1'])) ?>"><?= $showArchived ? 'Show active announcements' : 'Show archived announcements' ?></a></p>
     <?php if (!$total): ?><p>No matching announcements.</p><?php endif; ?>
     <?php if (!$showArchived) { $archiveType = 'announcements'; require __DIR__ . '/includes/archive_selection.php'; } ?>
@@ -197,5 +198,6 @@ $archiveConfirm = 'Archive the selected announcements? They will be hidden from 
     <?php endforeach; ?>
     <?php if ($page > 1): ?><a class="btn btn-outline-secondary" href="?q=<?= urlencode($search) ?>&amp;page=<?= $page - 1 ?>">Previous</a><?php endif; ?>
     <?php if ($page < $pages): ?><a class="btn btn-outline-secondary" href="?q=<?= urlencode($search) ?>&amp;page=<?= $page + 1 ?>">Next</a><?php endif; ?>
+    </div>
 <?php endif; ?>
 <?php require __DIR__ . '/includes/footer.php'; ?>

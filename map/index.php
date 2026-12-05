@@ -43,6 +43,8 @@ require __DIR__ . '/../includes/header.php';
 ?>
 <h1>Community map</h1>
 <p>Open around Sayangan, Paoay. The outline is approximate.</p>
+<p class="small text-secondary">Barangay and public landmark labels appear as you zoom in. Their positions are approximate; verify before relying on them.</p>
+<p class="small text-secondary">Previously viewed map tiles may be reused from your browser cache to reduce data use. The browser controls how long they are kept, so offline access is not guaranteed. Place search and live records still need an internet connection.</p>
 <?php require __DIR__ . '/../includes/map_icons.php'; ?>
 <form class="dashboard-filter filter-panel" method="get">
     <label>Barangay
@@ -75,20 +77,24 @@ require __DIR__ . '/../includes/header.php';
 <p id="empty-map" <?= $points ? 'hidden' : '' ?>>No mapped locations for <?= h($area ?: 'this selection') ?>.</p>
 <link rel="stylesheet" href="../assets/vendor/leaflet/leaflet.css">
 <script src="../assets/vendor/leaflet/leaflet.js"></script>
-<script src="../assets/js/map.js?v=4"></script>
-<script src="../assets/js/place-search.js?v=2"></script>
+<script src="../assets/js/map.js?v=9"></script>
+<script src="../assets/js/place-search.js?v=8"></script>
 <script>
 if (window.L) {
     const boundary = <?= json_encode(atokBoundary(), JSON_HEX_TAG) ?>;
-    const map = L.map('community-map').setView(boundary.properties.opening_view, 14);
+    const map = L.map('community-map', {maxZoom: 22}).setView(boundary.properties.opening_view, 14);
     setupPlaceSearch(map, boundary, document.querySelector("[data-place-search]"));
     drawAtok(map, boundary, document.querySelector('#show-atok'));
+    const placeLabels = JSON.parse(document.querySelector('[data-map-place-labels]').textContent);
+    drawPublicPlaceLabels(map, boundary, placeLabels);
     const markers = L.featureGroup().addTo(map);
     const showLocations = document.querySelector('#show-locations');
-    L.tileLayer('https://tile.openstreetmap.org/{z}/{x}/{y}.png', {
-        maxZoom: 19,
-        attribution: '© <a href="https://www.openstreetmap.org/copyright">OpenStreetMap contributors</a>'
-    }).on('tileerror', () => { document.querySelector('#map-status').textContent = 'Map tiles unavailable. Try refreshing the page.'; }).addTo(map);
+    const tileKey = <?= json_encode($cartoApiKey, JSON_HEX_TAG | JSON_HEX_AMP | JSON_HEX_APOS | JSON_HEX_QUOT) ?>;
+    addCartoTiles(map, tileKey, () => {
+        document.querySelector('#map-status').textContent = tileKey
+            ? 'Some map tiles did not load. Check your connection; previously viewed tiles may still be available in the browser cache.'
+            : 'Map tiles are not configured. Add a CARTO API key to config.local.php.';
+    });
     let points = <?= json_encode($points, JSON_HEX_TAG | JSON_HEX_AMP) ?>;
     let bounds = L.latLngBounds(points.map(point => [point.latitude, point.longitude]));
     function drawMarkers() {

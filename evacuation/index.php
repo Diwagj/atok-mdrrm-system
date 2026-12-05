@@ -224,13 +224,14 @@ require __DIR__ . '/../includes/header.php';
 <?php if ($error): ?><p role="alert"><?= h($error) ?></p><?php endif; ?>
 <?php if (!$managing): ?>
     <a class="btn btn-primary" href="?action=add">Add center</a>
-    <form method="get" class="my-3 filter-panel">
+    <form method="get" class="my-3 filter-panel" data-search-results="evacuation-center-list">
         <input type="hidden" name="barangay" value="<?= h($area) ?>"><input type="hidden" name="status" value="<?= $open ? 'Open' : '' ?>">
         <?php if ($open || $area): ?><p><?= $open ? 'Open centers' : 'Centers' ?> · <?= h($area ?: 'All barangays') ?> <a href="index.php">Clear filters</a></p><?php endif; ?>
         <label>Search name, address or barangay<input class="form-control" name="q" value="<?= h($search) ?>"></label>
         <button class="btn btn-outline-secondary">Search</button>
         <button class="btn btn-outline-secondary" name="list_pdf" value="1" formtarget="_blank">Print filtered list (PDF)</button>
     </form>
+    <div data-live="evacuation-center-list">
     <?php if ($total === 0): ?><p class="empty-state">No evacuation centers match this search.</p><?php else: ?>
         <?php $archiveType = 'evacuation_centers'; require __DIR__ . '/../includes/archive_selection.php'; ?>
 <div class="table-responsive"><table class="table">
@@ -238,9 +239,9 @@ require __DIR__ . '/../includes/header.php';
                 <tbody>
                     <?php foreach ($query as $row): ?>
                         <tr>
-                            <td><input type="checkbox" form="record-selection" name="ids[]" aria-label="Select record <?= (int)$row['id'] ?>" value="<?= (int)$row['id'] ?>"></td><td><?= h($row['name']) ?></td><td><?= h($row['barangay']) ?></td>
+                            <td><input type="checkbox" form="record-selection" name="ids[]" aria-label="Select record <?= (int)$row['id'] ?>" value="<?= (int)$row['id'] ?>"></td><td><strong><?= h($row['name']) ?></strong></td><td><?= h($row['barangay']) ?></td>
                             <td><span class="status-badge status-<?= strtolower(h($row['status'])) ?>"><?= h($row['status']) ?></span></td><td><?= (int)$row['staying'] ?> / <?= (int)$row['capacity'] ?></td>
-                            <td><a class="btn btn-outline-primary" href="view.php?id=<?= (int)$row['id'] ?>">Manage stays</a>
+                            <td><a class="btn btn-outline-primary btn-sm" href="view.php?id=<?= (int)$row['id'] ?>" data-record-modal-page data-record-modal-url="view.php?id=<?= (int)$row['id'] ?>&amp;embed=1" data-record-modal-title="<?= h($row['name']) ?>">Manage stays</a>
                             <a class="btn btn-outline-secondary" href="?id=<?= (int)$row['id'] ?>">Edit</a>
                             <a class="btn btn-outline-secondary" target="_blank" rel="noopener" href="?print=<?= (int)$row['id'] ?>">Print</a></td>
                         </tr>
@@ -252,6 +253,7 @@ require __DIR__ . '/../includes/header.php';
         <?php if ($page > 1): ?><a href="?page=<?= $page-1 ?>&amp;status=<?= $open ? 'Open' : '' ?>&amp;barangay=<?= urlencode($area) ?>&amp;q=<?= urlencode($search) ?>">Previous</a><?php endif; ?>
         <?php if ($page < $pages): ?><a href="?page=<?= $page+1 ?>&amp;status=<?= $open ? 'Open' : '' ?>&amp;barangay=<?= urlencode($area) ?>&amp;q=<?= urlencode($search) ?>">Next</a><?php endif; ?>
     </p>
+    </div>
 <?php else: ?>
     <h2 id="center-form"><?= $editing ? 'Edit center' : 'Add center' ?></h2>
     <form method="post" class="w-100 form-panel workflow-form">

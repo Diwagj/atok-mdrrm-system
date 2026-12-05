@@ -12,19 +12,22 @@
 }
 
 /* Use the native menu controls with the Bootstrap layout. */
-.dropdown[open] > .dropdown-menu { display: block; }
 .navbar-toggler { color: white; }
 .navbar-brand { color: white; }
 .btn-primary { --bs-btn-bg: #173f54; --bs-btn-border-color: #173f54; }
 @media (max-width: 767px) {
-    .navbar-collapse.menu-open { display: block; }
-    .navbar .dropdown-menu { position: static; }
+    .navbar-collapse.menu-open {
+        display: flex;
+        flex-direction: column;
+        align-items: stretch;
+    }
 }
 
 body {
     color: var(--atok-ink);
     background: var(--atok-page);
-    line-height: 1.55;
+    font-size: 1rem;
+    line-height: 1.6;
 }
 
 a {
@@ -72,7 +75,7 @@ a:focus-visible {
 .btn,
 .form-control,
 .form-select {
-    border-radius: 0;
+    border-radius: 0.4rem;
 }
 
 .form-control,
@@ -95,8 +98,159 @@ a:focus-visible {
     text-decoration: none;
 }
 
-.navbar .dropdown-menu {
-    margin-top: 0.35rem;
+.navbar .nav-link {
+    min-height: 44px;
+    display: flex;
+    align-items: center;
+    padding: 0.55rem 0.75rem;
+    border-radius: 0;
+    transition: background-color 120ms ease, filter 120ms ease;
+}
+
+.navbar .nav-primary-action {
+    font-weight: 750;
+}
+
+.navbar .nav-link[aria-current="page"] {
+    background: rgb(255 255 255 / 17%);
+    box-shadow: inset 0 -3px 0 #e4c66e;
+    font-weight: 750;
+}
+
+.navbar .nav-link:hover {
+    color: #fff;
+    background: rgb(255 255 255 / 22%);
+    filter: brightness(1.12);
+}
+
+.navbar .nav-link:focus-visible,
+.navbar .navbar-brand:focus-visible,
+.navbar .nav-logout button:focus-visible {
+    outline: 3px solid #f1d77e;
+    outline-offset: 2px;
+    position: relative;
+    z-index: 1;
+}
+
+.navbar .container {
+    flex-wrap: wrap;
+}
+
+.navbar-collapse {
+    flex: 1 1 75%;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: 0.2rem;
+}
+
+.navbar-collapse .nav-link {
+    white-space: nowrap;
+}
+
+.incident-reference {
+    white-space: nowrap;
+}
+
+.btn,
+.navbar-toggler,
+.form-control,
+.form-select {
+    min-height: 44px;
+}
+
+.dashboard-primary-action {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 0.75rem;
+    margin-bottom: 1rem;
+}
+
+.workflow-modal {
+    --bs-modal-border-radius: 0.8rem;
+}
+
+.workflow-modal .modal-content,
+.confirmation-modal .modal-content {
+    border: 1px solid var(--atok-border);
+    box-shadow: 0 1.25rem 3.5rem rgb(13 31 42 / 28%);
+}
+
+.workflow-modal .modal-header,
+.confirmation-modal .modal-header {
+    background: #f8f6ef;
+    border-bottom-color: var(--atok-border);
+}
+
+.workflow-modal .modal-footer,
+.confirmation-modal .modal-footer {
+    border-top-color: var(--atok-border);
+}
+
+.workflow-modal-body {
+    min-width: 0;
+}
+
+.workflow-modal-trigger {
+    margin: 0.5rem 0 1rem;
+}
+
+.record-view-modal {
+    --bs-modal-border-radius: 0.8rem;
+    --bs-modal-width: min(1100px, calc(100vw - 1rem));
+}
+
+.record-view-modal .modal-content {
+    border: 1px solid var(--atok-border);
+    box-shadow: 0 1.25rem 3.5rem rgb(13 31 42 / 28%);
+}
+
+.record-view-modal-page {
+    padding: 0;
+    overflow: hidden;
+}
+
+.record-view-frame {
+    display: block;
+    width: 100%;
+    height: min(78vh, 850px);
+    border: 0;
+}
+
+.record-view-modal .modal-footer {
+    border-top-color: var(--atok-border);
+}
+
+@media (max-width: 767px) {
+    .record-view-modal .modal-footer {
+        align-items: stretch;
+        flex-direction: column;
+    }
+
+    .record-view-modal .modal-footer > a {
+        width: 100%;
+    }
+}
+
+:focus-visible {
+    outline: 3px solid #b45309;
+    outline-offset: 3px;
+    box-shadow: 0 0 0 2px #fff;
+}
+
+.field-feedback {
+    font-size: 0.95rem;
+    font-weight: 650;
+}
+
+[data-ajax-feedback]:empty {
+    display: none;
+}
+
+[data-ajax-feedback]:not(:empty) {
+    margin-bottom: 0.75rem;
+    padding: 0.65rem 0.8rem;
+    border-left: 4px solid currentColor;
+    background: #f5f7f6;
 }
 
 .nav-logout {
@@ -241,10 +395,6 @@ main [role='alert'] {
     background: #e8f3f1;
 }
 
-.navbar-collapse {
-    gap: 0.5rem;
-}
-
 .password-toggle-control {
     position: relative;
     width: 100%;
@@ -299,7 +449,7 @@ main [role='alert'] {
 .form-panel,
 .summary-panel {
     border: 1px solid var(--atok-border);
-    border-radius: 0;
+    border-radius: 0.55rem;
     background: var(--atok-surface);
 }
 
@@ -318,6 +468,45 @@ main [role='alert'] {
     background: var(--atok-blue-tint);
 }
 
+.filter-panel[data-place-search] {
+    display: block;
+}
+
+.place-search-controls {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: end;
+    gap: 0.6rem;
+}
+
+.place-search-controls label {
+    flex: 1 1 20rem;
+    min-width: min(100%, 16rem);
+}
+
+.place-search-status {
+    flex-basis: 100%;
+    width: 100%;
+    margin: 0.5rem 0 0;
+}
+
+.place-search-results {
+    display: grid;
+    gap: 0.5rem;
+    width: 100%;
+    margin-top: 0.5rem;
+}
+
+.place-search-results:empty {
+    display: none;
+}
+
+.place-search-results > button {
+    width: 100%;
+    text-align: left;
+    white-space: normal;
+}
+
 .form-panel {
     background: #f8f6ef;
 }
@@ -329,6 +518,17 @@ main [role='alert'] {
 .dashboard-card h2,
 .content-card h2 {
     margin-top: 0;
+}
+
+.dashboard-card > summary {
+    min-height: 44px;
+    color: var(--atok-navy);
+    cursor: pointer;
+    font-weight: 700;
+}
+
+.dashboard-card[open] > summary {
+    margin-bottom: 0.75rem;
 }
 
 .dashboard-card--wide {
@@ -1087,6 +1287,103 @@ main [role='alert'] {
     font-variant-numeric: tabular-nums;
 }
 
+.household-cards {
+    display: none;
+}
+
+.household-card {
+    margin-bottom: 0.75rem;
+    padding: 1rem;
+    border: 1px solid var(--atok-border);
+    border-left: 4px solid var(--atok-teal);
+    background: var(--atok-surface);
+}
+
+.household-card-heading {
+    display: flex;
+    align-items: flex-start;
+    gap: 0.7rem;
+}
+
+.household-card-heading h2 {
+    margin: 0;
+    font-size: 1.15rem;
+}
+
+.household-card-select {
+    min-width: 24px;
+    min-height: 24px;
+}
+
+.household-card-count {
+    color: #526873;
+    font-weight: 650;
+}
+
+.household-picker-options {
+    display: grid;
+    max-height: 18rem;
+    overflow-y: auto;
+    margin-top: 0.35rem;
+    border: 1px solid var(--atok-border);
+    background: #fff;
+}
+
+.household-picker-option {
+    display: grid;
+    gap: 0.15rem;
+    width: 100%;
+    min-height: 48px;
+    padding: 0.55rem 0.75rem;
+    border: 0;
+    border-bottom: 1px solid var(--atok-border);
+    color: var(--atok-ink);
+    text-align: left;
+    background: #fff;
+}
+
+.household-picker-option:last-child {
+    border-bottom: 0;
+}
+
+.household-picker-option:hover,
+.household-picker-option:focus-visible {
+    background: var(--atok-blue-tint);
+}
+
+.location-map-details {
+    margin-top: 0.75rem;
+    border: 1px solid var(--atok-border);
+    background: #fff;
+}
+
+.location-map-details > summary {
+    min-height: 48px;
+    padding: 0.65rem 0.8rem;
+    color: var(--atok-navy);
+    cursor: pointer;
+    font-weight: 700;
+}
+
+.location-map-details[open] {
+    padding: 0 0.8rem 0.8rem;
+}
+
+.dashboard-shortcuts {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: 0.5rem;
+    margin: 1rem 0;
+    padding: 0.75rem;
+    border-left: 4px solid var(--atok-teal);
+    background: #f7f8f5;
+}
+
+.dashboard-shortcuts h2 {
+    margin: 0 0.5rem 0 0;
+}
+
 .household-pagination {
     display: flex;
     flex-wrap: wrap;
@@ -1408,7 +1705,8 @@ main [role='alert'] {
 a:focus-visible,
 button:focus-visible,
 input:focus-visible,
-select:focus-visible {
+select:focus-visible,
+summary:focus-visible {
     outline: 3px solid #c85c00;
     outline-offset: 3px;
 }
@@ -1430,8 +1728,19 @@ select:focus-visible {
 }
 
 @media (max-width: 767px) {
+    .navbar-collapse {
+        flex-basis: 100%;
+        padding-top: 0.5rem;
+    }
     .navbar-collapse .nav-link {
-        padding: 0.6rem 0;
+        width: 100%;
+        padding: 0.6rem 0.75rem;
+    }
+    .navbar .navbar-brand {
+        white-space: normal;
+    }
+    .navbar .container {
+        align-items: flex-start;
     }
     main .btn {
         margin-bottom: 0.25rem;
@@ -1469,6 +1778,7 @@ select:focus-visible {
     .hotline-list {
         grid-template-columns: 1fr;
     }
+
     .footer-grid {
         grid-template-columns: 1fr;
     }
@@ -1487,6 +1797,22 @@ select:focus-visible {
     .household-filter-controls label {
         grid-column: 1 / -1;
     }
+    .household-cards {
+        display: block;
+    }
+    .household-list-table {
+        display: none;
+    }
+    .household-card .btn {
+        width: 100%;
+    }
+    .dashboard-shortcuts {
+        align-items: stretch;
+        flex-direction: column;
+    }
+    .dashboard-shortcuts h2 {
+        margin-bottom: 0.25rem;
+    }
     .household-profile-grid,
     .household-form,
     .household-member-form {
@@ -1502,6 +1828,23 @@ select:focus-visible {
         align-items: flex-start;
         flex-direction: column;
     }
+}
+
+body.embedded-page {
+    background: var(--atok-page);
+}
+
+body.embedded-page > .site-masthead,
+body.embedded-page > nav.navbar,
+body.embedded-page > .site-footer {
+    display: none;
+}
+
+body.embedded-page #main.container {
+    width: 100%;
+    max-width: none;
+    margin: 0;
+    padding: 1rem !important;
 }
 
 @media print {
@@ -1537,6 +1880,29 @@ select:focus-visible {
 #community-map {
     height: 320px;
     background: #e6eef2;
+}
+
+.leaflet-tooltip.map-place-label {
+    color: #173d52;
+    background: #fff;
+    border: 1px solid #8098a6;
+    border-radius: 0.35rem;
+    box-shadow: 0 0.2rem 0.55rem rgb(18 50 66 / 22%);
+    font-size: 0.75rem;
+    font-weight: 700;
+    line-height: 1.2;
+    padding: 0.2rem 0.4rem;
+    white-space: nowrap;
+}
+
+.leaflet-tooltip.map-place-label::before {
+    border-top-color: #8098a6;
+}
+
+.leaflet-tooltip.map-place-label--landmark {
+    background: #fff8df;
+    border-color: #aa7b22;
+    color: #563c0b;
 }
 
 #community-map {
@@ -1652,7 +2018,7 @@ select:focus-visible {
 .household-form .location-picker .row > div { width: 100%; }
 
 /* Keep adjacent actions aligned and allow them to wrap at smaller widths. */
-main .filter-panel:not(.row),
+main .filter-panel:not(.row):not([data-place-search]),
 .archive-actions,
 .archive-tabs,
 main p:has(> .btn + .btn) {
