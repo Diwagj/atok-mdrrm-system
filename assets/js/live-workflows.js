@@ -41,7 +41,7 @@ for (const form of document.querySelectorAll('form[method="get"][data-search-res
     clearButton.setAttribute('aria-label', 'Clear search and keep other filters');
     clearButton.addEventListener('click', () => {
         input.value = '';
-        input.dispatchEvent(new Event('input', {bubbles: true}));
+        startSearch(true);
         input.focus();
     });
     form.append(clearButton);
@@ -50,6 +50,7 @@ for (const form of document.querySelectorAll('form[method="get"][data-search-res
     let controller;
     let requestId = 0;
     function clear() {
+        requestId++;
         clearTimeout(timer);
         controller?.abort();
         options.replaceChildren();
@@ -57,7 +58,7 @@ for (const form of document.querySelectorAll('form[method="get"][data-search-res
         input.setAttribute('aria-expanded', 'false');
     }
     input.addEventListener('keydown', event => {
-        if (event.key === 'Escape') clear();
+        if (event.key === 'Escape') { event.preventDefault(); clear(); }
         if (event.key === 'ArrowDown' && options.querySelector('a')) {
             event.preventDefault();
             options.querySelector('a').focus();
@@ -68,9 +69,18 @@ for (const form of document.querySelectorAll('form[method="get"][data-search-res
         if (event.key === 'ArrowDown') event.target.nextElementSibling?.focus();
         if (event.key === 'ArrowUp') (event.target.previousElementSibling || input).focus();
     });
-    input.addEventListener('input', () => {
+    function allowSelectionChange() {
+        const count = target.querySelectorAll('input[name="ids[]"]:checked').length;
+        return !count || window.confirm('Changing the search clears ' + count + ' selected record(s). Continue?');
+    }
+    form.addEventListener('submit', event => {
+        if (!allowSelectionChange()) event.preventDefault();
+    });
+    input.addEventListener('input', () => startSearch(false));
+    function startSearch(resetList) {
         clear();
         const term = input.value.trim();
+        if (!term && !resetList) return;
         const url = new URL(form.action || location.href, location.href);
         url.search = new URLSearchParams(new FormData(form));
         if (term) url.searchParams.set(input.name, term);
@@ -88,16 +98,29 @@ for (const form of document.querySelectorAll('form[method="get"][data-search-res
                     .find(section => section.dataset.live === targetName);
                 if (!nextTarget) throw new Error('Search results are unavailable.');
 
+                if (!allowSelectionChange()) {
+                    input.value = new URL(location.href).searchParams.get(input.name) || '';
+                    clear();
+                    return;
+                }
                 target.replaceChildren(...Array.from(nextTarget.childNodes, node => node.cloneNode(true)));
                 document.dispatchEvent(new CustomEvent('atok-live-updated'));
                 history.replaceState(null, '', url.href);
 
-                const rows = nextTarget.querySelectorAll('tbody tr, .dashboard-row.content-card, .resident-announcements article');
+                const rows = target.querySelectorAll('tbody tr, .dashboard-row.content-card, .resident-announcements article');
                 for (const row of term ? Array.from(rows).slice(0, 5) : []) {
                     const link = row.querySelector('a[href]');
                     const fields = row.cells ? Array.from(row.cells).filter(cell => !cell.querySelector('button,form') && cell.textContent.trim()).slice(0, 3) : [row.querySelector('h3,p') || row];
                     const item = document.createElement('a');
                     item.href = link ? new URL(link.getAttribute('href'), url).href : url.href;
+                    if (!link) {
+                        item.addEventListener('click', event => {
+                            event.preventDefault();
+                            clear();
+                            row.tabIndex = -1;
+                            row.focus();
+                        });
+                    }
                     item.textContent = fields.map(field => field.textContent.trim()).join(' · ');
                     item.className = 'btn btn-outline-secondary';
                     item.setAttribute('role', 'option');
@@ -115,7 +138,7 @@ for (const form of document.querySelectorAll('form[method="get"][data-search-res
                 }
             }
         }, 250);
-    });
+    }
 }
 
 const liveSelectors = [
@@ -193,6 +216,7 @@ async function refresh(force = false) {
         if (force) setTimeout(() => refresh(true), 100);
         return;
     }
+    if (document.querySelector('[data-search-suggestions] a')) return;
     if (document.hidden || document.querySelector('dialog[open], .modal.show')) return;
     if (!force && document.querySelector('form[data-ajax-pending]')) return;
     refreshBusy = true;
