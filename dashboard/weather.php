@@ -37,7 +37,8 @@ require __DIR__ . '/../includes/weather.php';
     </p>
     <p class="mb-0">Source: PAGASA. While this page is open, the system checks for a new bulletin every five minutes. Follow the official pages for updates and urgent warnings.</p>
 </section>
-<section class="mt-4" aria-labelledby="local-heading">
+<!-- This panel loads its own readings. The dashboard refresh must preserve its map and table. -->
+<section class="mt-4" data-live="point-weather" aria-labelledby="local-heading">
     <h2 id="local-heading">Weather by location</h2>
     <p>Search for an Atok landmark or click the map to see hourly weather estimates.</p>
     <?php require __DIR__ . '/../map/search-controls.php'; ?>
