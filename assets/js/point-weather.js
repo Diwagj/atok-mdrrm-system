@@ -7,7 +7,8 @@
     const body = document.querySelector('#weather-rows');
     const panel = document.querySelector('#weather-readings');
     const places = JSON.parse(document.querySelector('[data-map-place-labels]').textContent);
-    let map, pin, selection, request;
+    let map, pin, selection, request, timer;
+    const entries = [];
 
     // A known nearby name also works when online address lookup is unavailable.
     function placeAt(lat, lng) {
@@ -33,7 +34,7 @@
     }
 
     async function refresh() {
-        if (!selection || request || document.hidden) return;
+        if (!selection || request) return;
         const current = new AbortController();
         request = current;
         try {
@@ -44,9 +45,11 @@
             if (current !== request) return;
             const data = JSON.parse(result.snapshot);
             document.querySelector('#weather-columns').replaceChildren(row(data.headers, true));
-            body.replaceChildren(...data.rows.map(values => row(values, false)));
-            fields.snapshot.value = result.snapshot;
-            fields.signature.value = result.signature;
+            entries.unshift(result);
+            if (entries.length > 5) entries.pop();
+            body.prepend(row(data.row, false));
+            if (body.rows.length > 5) body.deleteRow(-1);
+            fields.snapshot.value = JSON.stringify(entries);
             fields.delayed.value = '0';
             print.disabled = false;
             panel.hidden = false;
@@ -74,9 +77,12 @@
             map.panTo([lat, lng]);
         }
         refresh();
+        timer = setInterval(refresh, 5000);
     }
 
     function reset() {
+        clearInterval(timer);
+        entries.length = 0;
         request?.abort();
         request = null;
         selection = null;
@@ -85,7 +91,6 @@
         panel.hidden = true;
         print.disabled = true;
         fields.snapshot.value = '';
-        fields.signature.value = '';
         body.replaceChildren();
         status.textContent = '';
         document.querySelector('#weather-place').textContent = '';
@@ -107,5 +112,5 @@
         });
     }
     reset();
-    setInterval(() => { if (!document.hidden) refresh(); }, 5000);
+    window.addEventListener('pagehide', reset);
 })();

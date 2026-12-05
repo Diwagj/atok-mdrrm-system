@@ -48,13 +48,13 @@ require __DIR__ . '/../includes/weather.php';
     <h3 id="weather-place" class="mt-3"></h3>
     <p id="point-status" role="status"></p>
     <div id="weather-readings" hidden>
-    <div class="table-responsive"><table class="table"><caption class="caption-top">Latest five hourly estimates · Philippine time</caption>
+    <div class="table-responsive"><table class="table"><caption class="caption-top">Latest five weather checks · Philippine time</caption>
         <thead id="weather-columns"></thead><tbody id="weather-rows"></tbody>
     </table></div>
-    <p>Source: <a href="https://open-meteo.com/">Open-Meteo</a> (<a href="https://creativecommons.org/licenses/by/4.0/">CC BY 4.0</a>). Rainfall covers the preceding hour.</p>
+    <p>Source: <a href="https://open-meteo.com/">Open-Meteo</a> (<a href="https://creativecommons.org/licenses/by/4.0/">CC BY 4.0</a>). Hourly estimates can repeat between checks. Rainfall covers the preceding hour.</p>
     <form action="point-weather.php" method="post" target="_blank">
         <?= csrfField() ?>
-        <input type="hidden" name="snapshot"><input type="hidden" name="signature"><input type="hidden" name="delayed">
+        <input type="hidden" name="snapshot"><input type="hidden" name="delayed">
         <button class="btn btn-outline-primary" id="weather-print" disabled>Print weather summary (PDF)</button>
     </form>
     </div>
@@ -64,5 +64,5 @@ require __DIR__ . '/../includes/weather.php';
 <script src="../assets/js/map.js"></script>
 <script src="../assets/js/place-search.js"></script>
 <script type="application/json" id="weather-settings"><?= json_encode(['boundary'=>atokBoundary(),'key'=>$cartoApiKey ?? ''], JSON_HEX_TAG) ?></script>
-<script src="../assets/js/point-weather.js?v=2"></script>
+<script src="../assets/js/point-weather.js?v=3"></script>
 <?php require __DIR__ . '/../includes/footer.php'; ?>
