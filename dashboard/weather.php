@@ -5,7 +5,8 @@ require __DIR__ . '/../includes/session.php';
 
 $user = requireRole('staff');
 
-$pageTitle = 'PAGASA weather';
+require_once __DIR__ . '/../map/boundary.php';
+$pageTitle = 'Atok weather';
 
 require __DIR__ . '/../includes/header.php';
 
@@ -36,4 +37,29 @@ require __DIR__ . '/../includes/weather.php';
     </p>
     <p class="mb-0">Source: PAGASA. While this page is open, the system checks for a new bulletin every five minutes. Follow the official pages for updates and urgent warnings.</p>
 </section>
+<section class="mt-4" aria-labelledby="local-heading">
+    <h2 id="local-heading">Weather by location</h2>
+    <p>Search for an Atok landmark or click the map to see hourly weather estimates.</p>
+    <?php require __DIR__ . '/../map/search-controls.php'; ?>
+    <button type="button" id="show-atok" class="btn btn-outline-secondary mb-2">Show all Atok</button>
+    <div id="community-map" aria-label="Atok weather location map"></div>
+    <small id="tile-message"></small>
+    <h3 id="weather-place" class="mt-3">Sayangan, Paoay</h3>
+    <p id="point-status" role="status"></p>
+    <div class="table-responsive"><table class="table"><caption class="caption-top">Latest five hourly estimates · Philippine time</caption>
+        <thead id="weather-columns"></thead><tbody id="weather-rows"></tbody>
+    </table></div>
+    <p>Source: <a href="https://open-meteo.com/">Open-Meteo</a> (<a href="https://creativecommons.org/licenses/by/4.0/">CC BY 4.0</a>). Rainfall covers the preceding hour.</p>
+    <form action="point-weather.php" method="post" target="_blank">
+        <?= csrfField() ?>
+        <input type="hidden" name="snapshot"><input type="hidden" name="signature"><input type="hidden" name="delayed">
+        <button class="btn btn-outline-primary" id="weather-print" disabled>Print weather summary (PDF)</button>
+    </form>
+</section>
+<link rel="stylesheet" href="../assets/vendor/leaflet/leaflet.css">
+<script src="../assets/vendor/leaflet/leaflet.js"></script>
+<script src="../assets/js/map.js"></script>
+<script src="../assets/js/place-search.js"></script>
+<script type="application/json" id="weather-settings"><?= json_encode(['boundary'=>atokBoundary(),'key'=>$cartoApiKey ?? ''], JSON_HEX_TAG) ?></script>
+<script src="../assets/js/point-weather.js"></script>
 <?php require __DIR__ . '/../includes/footer.php'; ?>
