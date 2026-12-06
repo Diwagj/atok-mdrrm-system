@@ -32,3 +32,13 @@ function findHousehold(int $id, bool $lock = false): array
     }
     return $household;
 }
+
+function memberAge(?string $birthDate): string
+{
+    if (!$birthDate) return '';
+    $zone = new DateTimeZone('Asia/Manila');
+    $birth = new DateTimeImmutable($birthDate, $zone);
+    $age = $birth->diff(new DateTimeImmutable('today', $zone));
+    if ($age->y === 0) return 'Under 1 year';
+    return $age->y === 1 ? '1 year' : $age->y . ' years';
+}

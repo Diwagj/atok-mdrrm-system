@@ -20,6 +20,40 @@ if ($editing) {
     }
 }
 
+if ($editing && isset($_GET['view'])) {
+    $pageTitle = 'Member details';
+    require __DIR__ . '/../includes/header.php';
+    $details = [
+        'Household role' => $member['representative'] ? 'Household head' : 'Member',
+        'Date of birth' => $member['birth_date'],
+        'Age' => memberAge($member['birth_date']),
+        'Sex' => $member['sex'],
+        'Civil status' => $member['civil_status'],
+        'Mobile number' => $member['mobile'],
+        'Assistance needs' => $member['assistance'],
+        'Support notes' => $member['support_notes']
+    ];
+    ?>
+    <h1 class="h4 text-break"><?= h($member['full_name']) ?></h1>
+    <p class="text-break"><?= h($household['barangay'].' · '.$household['address']) ?></p>
+    <section class="household-profile" data-live="member-details">
+        <dl class="household-profile-grid">
+            <?php foreach ($details as $label=>$value): ?>
+                <div class="text-break">
+                    <dt><?= h($label) ?></dt>
+                    <dd><?= nl2br(h(trim($value ?? '') === '' ? 'Not recorded' : $value)) ?></dd>
+                </div>
+            <?php endforeach; ?>
+        </dl>
+    </section>
+    <?php if (!$embedMode): ?>
+        <a class="btn btn-outline-secondary" href="view.php?id=<?= $id ?>">Return to household</a>
+    <?php endif; ?>
+    <?php
+    require __DIR__ . '/../includes/footer.php';
+    exit;
+}
+
 $error = '';
 $name = $member['full_name'];
 $represent = false;

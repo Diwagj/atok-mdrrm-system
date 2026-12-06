@@ -5,7 +5,7 @@ require __DIR__ . '/household_function.php';
 
 $id = householdId();
 $household = findHousehold($id);
-$query = $pdo->prepare('SELECT m.*,r.member_id AS representative FROM household_members m
+$query = $pdo->prepare('SELECT m.id,m.full_name,m.birth_date,m.sex,r.member_id AS representative FROM household_members m
     LEFT JOIN household_representatives r ON r.member_id=m.id
     WHERE m.archived_at IS NULL AND m.household_id=? ORDER BY m.full_name,m.id');
 $query->execute([$id]);
@@ -42,7 +42,6 @@ $pageTitle = 'Household details';
 require __DIR__ . '/../includes/header.php';
 ?>
 <h1><?= h($representative) ?></h1>
-<p><?= h(implode(' · ',array_filter([$household['sitio'],$household['construction'],$household['livelihood'],$household['assets']]))) ?></p>
 <?php if (isset($_SESSION['notice'])): ?>
     <?php $notice = $_SESSION['notice']; unset($_SESSION['notice']); ?>
     <?php if (is_array($notice) && is_string($notice['temporary_password'] ?? null)): ?>
@@ -64,6 +63,11 @@ require __DIR__ . '/../includes/header.php';
         <div><dt>Contact number</dt><dd><?= h($household['emergency_phone']) ?></dd></div>
         <div><dt>Registry status</dt><dd><?= h($household['registry_reason']) ?></dd></div>
         <div><dt>Assistance assessment</dt><dd><?= h($household['vulnerability']) ?></dd></div>
+        <?php foreach (['sitio'=>'Sitio / purok', 'construction'=>'House construction', 'livelihood'=>'Primary livelihood', 'assets'=>'Livestock, pets and vehicles'] as $field=>$label): ?>
+            <?php if (trim($household[$field] ?? '') !== ''): ?>
+                <div class="text-break"><dt><?= h($label) ?></dt><dd><?= h($household[$field]) ?></dd></div>
+            <?php endif; ?>
+        <?php endforeach; ?>
         <div class="household-profile-wide"><dt>Hazard notes</dt><dd><?= h($household['hazard_notes'] ?: 'None recorded') ?></dd></div>
     </dl>
     <div class="household-profile-actions">
@@ -100,11 +104,15 @@ require __DIR__ . '/../includes/header.php';
             <li><input type="checkbox" form="record-selection" name="ids[]" aria-label="Select record <?= (int)$member['id'] ?>" value="<?= (int)$member['id'] ?>">
                 <div class="household-member-info">
                     <strong><?= h($member['full_name']) ?></strong>
-                    <small><?= h(implode(' · ',array_filter([$member['birth_date'] ? (new DateTimeImmutable($member['birth_date']))->diff(new DateTimeImmutable('today',new DateTimeZone('Asia/Manila')))->y.' years' : '',$member['sex'],$member['civil_status'],$member['mobile']]))) ?></small>
-                    <?php if ($member['assistance'] || $member['support_notes']): ?><details><summary>Assistance needs</summary><?= h($member['assistance'].' '.$member['support_notes']) ?></details><?php endif; ?>
+                    <?php $age = memberAge($member['birth_date']); ?>
+                    <small><?= h(implode(' · ', array_filter([$age, $member['sex']]))) ?></small>
                     <?php if ($member['representative']): ?><span class="household-representative-badge">Household head</span><?php endif; ?>
                 </div>
                 <div class="household-member-actions">
+                    <?php $details = 'member.php?id='.$id.'&member='.(int)$member['id'].'&view=1'; ?>
+                    <a class="btn btn-primary btn-sm" href="<?= h($details) ?>"
+                       data-record-modal-page data-record-modal-url="<?= h($details) ?>&amp;embed=1"
+                       data-record-modal-title="Member details" aria-label="View details for <?= h($member['full_name']) ?>">View details</a>
                     <a class="btn btn-outline-secondary btn-sm" href="member.php?id=<?= $id ?>&amp;member=<?= (int)$member['id'] ?>">Edit member</a>
                 </div>
             </li>
