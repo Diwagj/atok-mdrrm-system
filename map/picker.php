@@ -51,6 +51,6 @@ $addressField = $pickerKind === 'incidents' ? 'location' : 'address';
 </fieldset>
 <link rel="stylesheet" href="<?= $assetBase ?>/assets/vendor/leaflet/leaflet.css">
 <script src="<?= $assetBase ?>/assets/vendor/leaflet/leaflet.js"></script>
-<script src="<?= $assetBase ?>/assets/js/map.js?v=9"></script>
+<script src="<?= $assetBase ?>/assets/js/map.js?v=10"></script>
 <script src="<?= $assetBase ?>/assets/js/place-search.js?v=8"></script>
 <script src="<?= $assetBase ?>/assets/js/location-picker.js?v=11" defer></script>

@@ -6,7 +6,7 @@ require __DIR__ . '/includes/session.php';
 $user = requireRole('staff');
 if (isset($_GET['members'])) {
     $query = $pdo->prepare('SELECT m.full_name FROM household_members m JOIN households h ON h.id=m.household_id
-        WHERE m.household_id=? AND m.active=1 AND h.registry_reason IN ("Affected","Monitored and affected") ORDER BY m.full_name');
+        WHERE m.household_id=? AND m.archived_at IS NULL AND h.registry_reason IN ("Affected","Monitored and affected") ORDER BY m.full_name');
     $query->execute([filter_input(INPUT_GET, 'members', FILTER_VALIDATE_INT)]);
     header('Content-Type: application/json');
     echo json_encode($query->fetchAll(PDO::FETCH_COLUMN));

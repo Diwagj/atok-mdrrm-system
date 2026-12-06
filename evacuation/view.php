@@ -62,7 +62,7 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
                     throw new DomainException('Insufficient capacity for this group. Nobody was checked in.');
                 }
                 $member = $pdo->prepare(
-                    'SELECT id FROM household_members WHERE id=? AND household_id=? AND active=1 FOR UPDATE'
+                    'SELECT id FROM household_members WHERE id=? AND household_id=? AND archived_at IS NULL FOR UPDATE'
                 );
                 $insert = $pdo->prepare(
                     'INSERT INTO evacuation_stays(center_id,member_id,arrived_by) VALUES(?,?,?)'
@@ -75,7 +75,7 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
                     $member->execute([$person, $householdId]);
 
                     if (!$member->fetchColumn()) {
-                        throw new DomainException('Choose active members of the selected household.');
+                        throw new DomainException('Choose current members of the selected household.');
                     }
                     $insert->execute([$id, $person, $user['id']]);
                 }
@@ -228,9 +228,9 @@ require __DIR__ . '/../includes/header.php';
 <?php if ($householdId): ?>
     <form method="post">
         <?= csrfField() ?>
-        <p>All active household members are selected by default. Uncheck anyone who has not arrived; people already staying here are marked.</p>
+        <p>All current household members are selected by default. Uncheck anyone who has not arrived; people already staying here are marked.</p>
             <?php
-            $query = $pdo->prepare('SELECT m.id,m.full_name,s.id AS stay FROM household_members m LEFT JOIN evacuation_stays s ON s.member_id=m.id AND s.left_at IS NULL WHERE household_id=? AND active=1 ORDER BY m.full_name,m.id');
+            $query = $pdo->prepare('SELECT m.id,m.full_name,s.id AS stay FROM household_members m LEFT JOIN evacuation_stays s ON s.member_id=m.id AND s.left_at IS NULL WHERE household_id=? AND m.archived_at IS NULL ORDER BY m.full_name,m.id');
             $query->execute([$householdId]);
             $available = 0;
 
@@ -247,7 +247,7 @@ require __DIR__ . '/../includes/header.php';
     <?php if ($available): ?>
         <p id="arrival-preview" role="status"></p>
         <button class="btn btn-primary mt-2" name="action" value="household" data-confirm="Check in the selected household members?">Check in selected people</button>
-<?php else: ?><p>No active members available for check-in.</p><?php endif; ?>
+<?php else: ?><p>No current household members available for check-in.</p><?php endif; ?>
 </form>
 <?php endif; ?>
 <?php elseif ($tab === 'walkin' && $addingWalkin): ?>

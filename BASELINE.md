@@ -4,7 +4,7 @@ Start with the supplied classroom staff account in an isolated database. Use two
 
 | Task | Baseline steps | Expected result |
 | --- | --- | --- |
-| Enroll | Staff add an affected Paoay household at Practice Lane, add Ana Practice and Ben Practice, then issue Ana an account. | One household, two active members, one resident enrollment. Keep this assisted path. |
+| Register household and account | Staff add an affected Paoay household at Practice Lane, add Ana Practice and Ben Practice, choose Ana as representative, then create a separate resident account for Ana. | One household, two current members, one representative, and one independent resident account. |
 | Report | Ana signs in, reports a fire and opens My reports. | One pending report visible to staff and Ana. A second resident has zero reports and cannot open Ana’s private detail. |
 | Respond | Staff open the oldest pending report and verify and assign Practice Team. | Pending drops from one to zero. Responding rises to one. |
 | Evacuate | Open Practice Hall with capacity two, select Ana only and confirm arrival. | One staying, one remaining. Individual checkout restores two available places. |

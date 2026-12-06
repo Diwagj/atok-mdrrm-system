@@ -153,18 +153,20 @@ require __DIR__ . '/../includes/weather.php';
 ?>
 <section class="dashboard-card pagasa-summary mt-3" data-live="weather" aria-labelledby="weather-summary-title">
     <h2 class="h4" id="weather-summary-title">PAGASA weather</h2>
-    <p class="pagasa-location">Planning area: Atok, Benguet<?php if ($forecast): ?><br>Published forecast area: <?= h($forecast['area']) ?><?php endif; ?></p>
+    <p class="pagasa-location">Northern Luzon regional forecast, including Atok; values are regional, not Atok station measurements.</p>
     <?php if ($weatherCheckedLabel): ?><p class="small">Last source check: <?= h($weatherCheckedLabel) ?> Philippine time.</p><?php endif; ?>
     <?php if ($weatherDelayed): ?><p role="status">PAGASA could not be reached on the latest check. Check the official bulletin for urgent updates.</p><?php endif; ?>
     <?php if ($forecast): ?>
-        <p class="pagasa-summary-condition"><?= h($forecast['condition']) ?></p>
-        <?php if ($nationalIssued): ?><p class="pagasa-issued"><strong><?= h($nationalIssued) ?></strong></p><?php endif; ?>
+        <?php foreach (['night' => 'Night', 'day' => 'Day'] as $period => $label): ?>
+            <p class="pagasa-summary-condition"><strong><?= h($label) ?>:</strong> <?= h($forecast['periods'][$period]['condition']) ?> (<?= h($forecast['periods'][$period]['low']) ?>–<?= h($forecast['periods'][$period]['high']) ?> °C)</p>
+        <?php endforeach; ?>
+        <?php if ($regionalIssued): ?><p class="pagasa-issued"><strong>Issued at: <?= h($regionalIssued) ?></strong></p><?php endif; ?>
     <?php else: ?>
-        <p role="status">A current, dated PAGASA forecast could not be verified.</p>
+        <p role="status">A current PAGASA regional forecast could not be verified. No forecast values are shown.</p>
     <?php endif; ?>
     <p class="pagasa-summary-status">
-        <strong>Northern Luzon rainfall advisory:</strong>
-        <a href="https://www.pagasa.dost.gov.ph/regional-forecast/nlprsd">Check latest PAGASA bulletin</a>
+        <strong>Official PAGASA regional advisories:</strong>
+        <a href="<?= h($pagasaUrl) ?>" target="_blank" rel="noopener noreferrer">Open the Northern Luzon bulletin</a>
     </p>
     <a class="btn btn-primary" href="weather.php?barangay=<?= urlencode($area) ?>">View full forecast and advisory</a>
 </section>

@@ -80,7 +80,7 @@ for (const form of document.querySelectorAll('form[method="get"][data-search-res
     function startSearch(resetList) {
         clear();
         const term = input.value.trim();
-        if (!term && !resetList) return;
+        if (!term && !resetList && !new URL(location.href).searchParams.has(input.name)) return;
         const url = new URL(form.action || location.href, location.href);
         url.search = new URLSearchParams(new FormData(form));
         if (term) url.searchParams.set(input.name, term);

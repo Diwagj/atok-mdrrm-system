@@ -68,7 +68,13 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
                 throw new DomainException('Invalid record selection.');
             }
         }
-        sort($items);
+        $typePriority = $action === 'restore'
+            ? ['households' => 0, 'household_members' => 1]
+            : ['household_members' => 0, 'households' => 1];
+        usort($items, static function (array $left, array $right) use ($typePriority): int {
+            $priority = ($typePriority[$left[0]] ?? 2) <=> ($typePriority[$right[0]] ?? 2);
+            return $priority !== 0 ? $priority : [$left[0], $left[1]] <=> [$right[0], $right[1]];
+        });
 
         foreach ($items as [$type, $id]) {
             [$column, $name] = $typeMeta($type);
@@ -81,30 +87,30 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
                 throw new DomainException('Record no longer exists.');
             }
             if ($type === 'households' && $action === 'archive') {
-                $query = $pdo->prepare('SELECT EXISTS(SELECT 1 FROM household_members WHERE household_id=? AND active=1) OR EXISTS(SELECT 1 FROM household_representatives WHERE household_id=?)');
-                $query->execute([$id,$id]);
+                $query = $pdo->prepare('SELECT id FROM household_members WHERE household_id=? AND archived_at IS NULL LIMIT 1 FOR UPDATE');
+                $query->execute([$id]);
                 if ($query->fetchColumn()) {
-                    throw new DomainException('Deactivate active members and clear the household representative first.');
+                    throw new DomainException('Archive all household members before archiving this household.');
                 }
             }
             if ($type === 'household_members') {
-                $query = $pdo->prepare('SELECT member_id FROM household_representatives WHERE member_id=?');
-                $query->execute([$id]);
-                if ($record['active'] || $query->fetchColumn()) {
-                    throw new DomainException('Only inactive members who are not representatives can be archived or removed.');
+                if ($action === 'archive' && !$record['archived_at']) {
+                    $query = $pdo->prepare('SELECT id FROM evacuation_stays WHERE member_id=? AND left_at IS NULL LIMIT 1 FOR UPDATE');
+                    $query->execute([$id]);
+                    if ($query->fetchColumn()) {
+                        throw new DomainException('Check this member out of the evacuation center before archiving them.');
+                    }
+                    $pdo->prepare('DELETE FROM household_representatives WHERE member_id=?')->execute([$id]);
+                    $pdo->prepare('DELETE FROM resident_enrollments WHERE member_id=?')->execute([$id]);
                 }
                 if ($action === 'delete' && $record['archived_at'] && posted('confirm') === 'yes') {
-                    $query = $pdo->prepare('SELECT account_id FROM resident_enrollments WHERE member_id=? FOR UPDATE');
+                    $query = $pdo->prepare('SELECT id FROM evacuation_stays WHERE member_id=? AND left_at IS NULL LIMIT 1 FOR UPDATE');
                     $query->execute([$id]);
-                    $accountId = $query->fetchColumn();
-                    $expected = (string)($postedType !== '' ? ($_POST['accounts'][$id] ?? '') : ($_POST['accounts']["$type:$id"] ?? posted('confirmed_account')));
-                    if ((string)$accountId !== $expected) {
-                        throw new DomainException('Refresh and confirm the current enrolled account.');
+                    if ($query->fetchColumn()) {
+                        throw new DomainException('Check this member out of the evacuation center before deleting them.');
                     }
-                    if ($accountId) {
-                        $pdo->prepare('DELETE FROM resident_enrollments WHERE member_id=?')->execute([$id]);
-                        $pdo->prepare("DELETE FROM accounts WHERE id=? AND role='resident'")->execute([$accountId]);
-                    }
+                    $pdo->prepare('DELETE FROM household_representatives WHERE member_id=?')->execute([$id]);
+                    $pdo->prepare('DELETE FROM resident_enrollments WHERE member_id=?')->execute([$id]);
                 }
             }
             if ($action === 'archive' && !$record[$column]) {
@@ -138,12 +144,32 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
                 }
                 $sql = "UPDATE $type SET $column=NOW() WHERE id=?";
             } elseif ($action === 'restore' && $record[$column]) {
+                if ($type === 'household_members') {
+                    $query = $pdo->prepare('SELECT archived_at FROM households WHERE id=? FOR UPDATE');
+                    $query->execute([$record['household_id']]);
+                    if ($query->fetchColumn() !== null) {
+                        throw new DomainException('Restore the household before restoring a member.');
+                    }
+                }
                 $sql = "UPDATE $type SET $column=NULL WHERE id=?";
             } elseif ($action === 'delete' && $record[$column] && posted('confirm') === 'yes') {
                 if ($type === 'incidents') {
                     $pdo->prepare('DELETE FROM incident_images WHERE incident_id=?')->execute([$id]);
                 }
+                if ($type === 'households') {
+                    $query = $pdo->prepare('SELECT id FROM household_members WHERE household_id=? LIMIT 1 FOR UPDATE');
+                    $query->execute([$id]);
+                    if ($query->fetchColumn()) {
+                        throw new DomainException('Permanently delete this household’s archived members before deleting the household.');
+                    }
+                }
+                if ($type === 'household_members') {
+                    $pdo->prepare('DELETE FROM household_representatives WHERE member_id=?')->execute([$id]);
+                    $pdo->prepare('DELETE FROM resident_enrollments WHERE member_id=?')->execute([$id]);
+                }
                 $pdo->prepare("DELETE FROM $type WHERE id=?")->execute([$id]);
+                $pdo->prepare('INSERT IGNORE INTO removed_archive_entries(record_type,record_id) VALUES(?,?)')
+                    ->execute([$type, $id]);
                 continue;
             } else {
                 throw new DomainException('Check the current record status and confirm any permanent deletion.');
@@ -155,6 +181,7 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
         $_SESSION['archive_notice'] = (count($items)>1 ? count($items).' records' : $record['display_name']) . ' — ' . ['archive'=>'archived','restore'=>'restored','delete'=>'permanently deleted'][$action] . '.';
         if ($returnPage !== null) {
             $_SESSION['list_archive_message'] = $_SESSION['archive_notice'];
+            $_SESSION['list_archive_message_type'] = 'success';
             unset($_SESSION['archive_notice']);
             go($returnPage);
         }
@@ -170,6 +197,7 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
         }
         if ($returnPage !== null) {
             $_SESSION['list_archive_message'] = $error;
+            $_SESSION['list_archive_message_type'] = 'error';
             go($returnPage);
         }
     }
@@ -186,8 +214,7 @@ foreach ($types as $listType => $label) {
     }
     [$column, $name] = $typeMeta($listType);
     $where = "$column IS NOT NULL AND $name LIKE ? ESCAPE '!'";
-    $accountField = $listType === 'household_members' ? ',(SELECT account_id FROM resident_enrollments WHERE member_id=household_members.id) AS enrolled' : ", '' AS enrolled";
-    $parts[] = "SELECT id,'$listType' AS record_type,'{$types[$listType]}' AS type_label,$name AS name,$column AS archive_date$accountField FROM $listType WHERE $where AND NOT EXISTS (SELECT 1 FROM removed_archive_entries x WHERE x.record_type='$listType' AND x.record_id=$listType.id)";
+    $parts[] = "SELECT id,'$listType' AS record_type,'{$types[$listType]}' AS type_label,$name AS name,$column AS archive_date FROM $listType WHERE $where AND NOT EXISTS (SELECT 1 FROM removed_archive_entries x WHERE x.record_type='$listType' AND x.record_id=$listType.id)";
     $args[] = searchPattern($search);
 }
 $union = implode(' UNION ALL ', $parts);
@@ -245,8 +272,8 @@ require __DIR__ . '/includes/header.php';
     <tbody>
     <?php foreach ($records as $row): ?>
         <tr>
-            <td class="archive-select"><input form="archive-batch" type="checkbox" name="ids[]" aria-label="Select <?= h($row['name']) ?>" data-enrolled="<?= !empty($row['enrolled']) ? 1 : 0 ?>" value="<?= h($row['record_type']) ?>:<?= (int)$row['id'] ?>"></td>
-            <td class="archive-record"><?= h($row['name']) ?><?= !empty($row['enrolled']) ? ' <span class="status-badge status-neutral">Enrolled resident</span>' : '' ?><?php if (!empty($row['enrolled'])): ?><input form="archive-batch" type="hidden" name="accounts[<?= h($row['record_type']) ?>:<?= (int)$row['id'] ?>]" value="<?= (int)$row['enrolled'] ?>"><?php endif; ?></td>
+            <td class="archive-select"><input form="archive-batch" type="checkbox" name="ids[]" aria-label="Select <?= h($row['name']) ?>" value="<?= h($row['record_type']) ?>:<?= (int)$row['id'] ?>"></td>
+            <td class="archive-record"><?= h($row['name']) ?></td>
             <td><span class="status-badge status-neutral"><?= h($row['type_label']) ?></span></td>
             <td class="archive-date"><?= h($row['archive_date']) ?></td>
         </tr>
@@ -266,8 +293,7 @@ function countSelected() {
     form.querySelector('#selected-count').textContent = count + ' selected';
     form.querySelectorAll('button').forEach(button => button.disabled = !count);
     const del = document.querySelector('#delete-selection');
-    if (del) del.dataset.confirm = boxes.some(box => box.checked && box.dataset.enrolled === '1')
-        ? 'Permanently delete the selected records and their enrolled accounts?' : 'Permanently delete the selected records?';
+    if (del) del.dataset.confirm = 'Permanently delete the selected records? Historical incident, stay, distribution, and account labels will be preserved.';
     all.checked = boxes.length > 0 && count === boxes.length;
     all.indeterminate = count > 0 && count < boxes.length;
 }

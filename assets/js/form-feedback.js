@@ -1,5 +1,34 @@
 // Keep browser validation feedback visible beside the field after the popup closes.
 let feedbackId = 0;
+const formsWithInvalidFields = new WeakSet();
+
+function revealFeedback(target) {
+    const modal = target.closest('.modal');
+    const reveal = () => {
+        target.scrollIntoView({
+            behavior: window.matchMedia('(prefers-reduced-motion: reduce)').matches ? 'auto' : 'smooth',
+            block: 'center',
+            inline: 'nearest'
+        });
+        if (target.matches('input, select, textarea, button')) {
+            target.focus({preventScroll: true});
+        } else {
+            target.tabIndex = -1;
+            target.focus({preventScroll: true});
+        }
+    };
+
+    if (modal && !modal.classList.contains('show')) {
+        modal.addEventListener('shown.bs.modal', reveal, {once: true});
+        if (window.bootstrap?.Modal) {
+            window.bootstrap.Modal.getOrCreateInstance(modal).show();
+        }
+        return;
+    }
+
+    reveal();
+}
+
 function validationMessage(field) {
     if (field.validity.patternMismatch && field.title) return field.title;
     if (field.validity.valueMissing && field.type === 'checkbox') return 'Select this box to continue.';
@@ -28,9 +57,16 @@ document.addEventListener('invalid', function (event) {
     }
     note.textContent = validationMessage(field);
     field.setAttribute('aria-invalid', 'true');
+    field.classList.add('is-invalid');
     const descriptions = new Set((field.getAttribute('aria-describedby') || '').split(/\s+/).filter(Boolean));
     descriptions.add(note.id);
     field.setAttribute('aria-describedby', Array.from(descriptions).join(' '));
+    const form = field.form;
+    if (form && !formsWithInvalidFields.has(form)) {
+        formsWithInvalidFields.add(form);
+        revealFeedback(field);
+        window.setTimeout(() => formsWithInvalidFields.delete(form), 0);
+    }
 }, true);
 function clearResolvedFeedback(event) {
     const field = event.target;
@@ -43,6 +79,7 @@ function clearResolvedFeedback(event) {
             else field.removeAttribute('aria-describedby');
             note.remove();
             field.removeAttribute('aria-invalid');
+            field.classList.remove('is-invalid');
         } else {
             note.textContent = validationMessage(field);
         }
@@ -66,8 +103,7 @@ for (const form of document.querySelectorAll('form')) {
 }
 
 document.addEventListener('DOMContentLoaded', function () {
-    const error = document.querySelector('main [role="alert"]');
+    const error = document.querySelector('[role="alert"]');
     if (!error) return;
-    error.tabIndex = -1;
-    error.focus({preventScroll: true});
+    revealFeedback(error);
 });

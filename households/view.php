@@ -5,18 +5,14 @@ require __DIR__ . '/household_function.php';
 
 $id = householdId();
 $household = findHousehold($id);
-$query = $pdo->prepare('SELECT m.*,r.member_id AS representative,e.account_id,a.email,a.active AS account_active FROM household_members m
+$query = $pdo->prepare('SELECT m.*,r.member_id AS representative FROM household_members m
     LEFT JOIN household_representatives r ON r.member_id=m.id
-    LEFT JOIN resident_enrollments e ON e.member_id=m.id
-    LEFT JOIN accounts a ON a.id=e.account_id
-    WHERE m.archived_at IS NULL AND m.household_id=? ORDER BY m.active DESC,m.full_name,m.id');
+    WHERE m.archived_at IS NULL AND m.household_id=? ORDER BY m.full_name,m.id');
 $query->execute([$id]);
 $members = $query->fetchAll();
 $representative = 'Representative not selected';
-$count = 0;
 
 foreach ($members as $member) {
-    $count += (int) $member['active'];
     if ($member['representative']) {
         $representative = $member['full_name'];
     }
@@ -31,12 +27,12 @@ if (isset($_GET['print'])) {
     $pdf->fields(['Registry status'=>$household['registry_reason'],'Assistance assessment'=>$household['vulnerability']]);
     $pdf->lineText('Hazard notes: '.($household['hazard_notes'] ?: 'None recorded'));
     $pdf->section('Household members');
-    $pdf->lineText($count.' active / '.count($members).' total');
+    $pdf->lineText(count($members).' current household member'.(count($members) === 1 ? '' : 's'));
     $rows = [];
     foreach ($members as $member) {
-        $rows[] = [$member['full_name'], $member['active'] ? 'Active' : 'Inactive'];
+        $rows[] = [$member['full_name'], $member['representative'] ? 'Representative' : 'Member'];
     }
-    $pdf->table(['Member','Status'], $rows, [116,60]);
+    $pdf->table(['Member','Household role'], $rows, [116,60]);
     $pdf->Output('I','household-information.pdf');
     exit;
 }
@@ -73,6 +69,14 @@ require __DIR__ . '/../includes/header.php';
         <a class="btn btn-outline-primary" href="form.php?id=<?= $id ?>">Edit household</a>
         <a class="btn btn-outline-secondary" href="index.php">Return to registry</a>
         <a class="btn btn-outline-secondary" target="_blank" rel="noopener" href="?id=<?= (int)$id ?>&amp;print=1">Print household info</a>
+        <?php if (!$members): ?>
+            <form method="post" action="../archived.php" class="d-inline">
+                <?= csrfField() ?>
+                <input type="hidden" name="type" value="households">
+                <input type="hidden" name="id" value="<?= $id ?>">
+                <button class="btn btn-outline-danger" name="action" value="archive" data-confirm="Archive this household? All current members must be archived first. Historical distributions and stays will be preserved.">Archive household</button>
+            </form>
+        <?php endif; ?>
     </div>
 </section>
 <section class="household-location" aria-labelledby="household-map-heading">
@@ -86,7 +90,7 @@ require __DIR__ . '/../includes/header.php';
 </section>
 <section class="household-members" data-live="household-members" aria-labelledby="household-members-heading">
     <div class="household-members-heading">
-        <div><h2 id="household-members-heading">Household members</h2><p><?= $count ?> active member<?= $count === 1 ? '' : 's' ?> · <?= count($members) ?> total in the household</p></div>
+        <div><h2 id="household-members-heading">Household members</h2><p><?= count($members) ?> current member<?= count($members) === 1 ? '' : 's' ?></p></div>
         <a class="btn btn-primary" href="member.php?id=<?= $id ?>">Add member</a>
     </div>
     <?php $archiveType = 'household_members'; require __DIR__ . '/../includes/archive_selection.php'; ?>
@@ -95,21 +99,10 @@ require __DIR__ . '/../includes/header.php';
             <li><input type="checkbox" form="record-selection" name="ids[]" aria-label="Select record <?= (int)$member['id'] ?>" value="<?= (int)$member['id'] ?>">
                 <div class="household-member-info">
                     <strong><?= h($member['full_name']) ?></strong>
-                    <span class="household-member-badges">
-                        <span class="status-badge status-<?= $member['active'] ? 'available' : 'neutral' ?>"><?= $member['active'] ? 'Active member' : 'Inactive member' ?></span>
-                        <?php if ($member['representative']): ?><span class="household-representative-badge">Household representative</span><?php endif; ?>
-                    </span>
-                    <?php if ($member['account_id']): ?>
-                        <span class="household-member-account"><?= h($member['email']) ?> · <?= $member['account_active'] ? 'Sign-in active' : 'Sign-in inactive' ?></span>
-                    <?php else: ?>
-                        <span class="household-member-account">No resident sign-in account</span>
-                    <?php endif; ?>
+                    <?php if ($member['representative']): ?><span class="household-representative-badge">Household representative</span><?php endif; ?>
                 </div>
                 <div class="household-member-actions">
-                    <a class="btn btn-outline-secondary btn-sm" href="member.php?id=<?= $id ?>&amp;member=<?= (int)$member['id'] ?>">Manage member</a>
-                    <?php if (!$member['account_id'] && $member['active']): ?>
-                        <a class="btn btn-outline-primary btn-sm" href="enroll.php?id=<?= $id ?>&amp;member=<?= (int)$member['id'] ?>">Enroll resident</a>
-                    <?php endif; ?>
+                    <a class="btn btn-outline-secondary btn-sm" href="member.php?id=<?= $id ?>&amp;member=<?= (int)$member['id'] ?>">Edit member</a>
                 </div>
             </li>
         <?php endforeach; ?>
@@ -118,7 +111,7 @@ require __DIR__ . '/../includes/header.php';
 <?php if ($household['latitude'] !== null): ?>
 <link rel="stylesheet" href="../assets/vendor/leaflet/leaflet.css">
 <script src="../assets/vendor/leaflet/leaflet.js"></script>
-<script src="../assets/js/map.js?v=9"></script>
+<script src="../assets/js/map.js?v=10"></script>
 <script>
 if (window.L) {
     const householdPin = [<?= (float)$household['latitude'] ?>, <?= (float)$household['longitude'] ?>];

@@ -16,15 +16,15 @@ Use Bootstrap modals for short decisions such as checkout or permanent deletion.
 
 **Pass when** users can navigate by keyboard, read forms at 200% zoom, and reach the primary action on a narrow phone.
 
-## 3. Keep resident enrollment staff-managed
+## 3. Separate resident accounts from household membership
 
-Residents do not request accounts from the public sign-in page. Staff verify identity and Atok residency, create the household/member record if needed, then issue the resident account through the member enrollment action. Keep the generated temporary password private and require a change at first sign-in. Preserve existing accounts and avoid importing the optional public-registration upgrade.
+Residents do not request accounts from the public sign-in page. Staff verify identity and create a resident account from the separate Resident accounts page; household members and representatives are managed independently. Keep the generated temporary password private and require a change at first sign-in. Preserve existing accounts and avoid importing the optional public-registration upgrade.
 
-**Pass when** an authorized staff member can enroll the correct active member, duplicate emails and already-enrolled members are rejected, and the resident must change the temporary password before using the system.
+**Pass when** staff can create a resident account without a household/member, duplicate email addresses are rejected, and the resident must change the temporary password before using the system.
 
 ## 4. Review staff enrollment safeguards
 
-Check the member matching flow, account recovery process, and verification checkbox on the staff-assisted enrollment path. Ensure the staff member can identify the intended member from household context and that concurrent or repeated enrollment cannot create duplicate accounts.
+Check the separate resident account recovery process and verification prompts for account changes. Ensure household member archiving/deletion does not delete accounts or operational history.
 
 **Office decision** Confirm acceptable identity and residency evidence before using real resident information.
 

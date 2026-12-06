@@ -333,7 +333,7 @@ require __DIR__ . '/../includes/header.php';
 <?php if ($report['latitude'] !== null): ?>
 <link rel="stylesheet" href="../assets/vendor/leaflet/leaflet.css">
 <script src="../assets/vendor/leaflet/leaflet.js"></script>
-<script src="../assets/js/map.js?v=9"></script>
+<script src="../assets/js/map.js?v=10"></script>
 <script>
 if (window.L) {
     const incident = [<?= (float)$report['latitude'] ?>, <?= (float)$report['longitude'] ?>];

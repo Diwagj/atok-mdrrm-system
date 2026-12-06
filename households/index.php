@@ -36,8 +36,7 @@ $total = (int) $query->fetchColumn();
 $limitClause = $printAll ? '' : " LIMIT 10 OFFSET $offset";
 $query = $pdo->prepare(
     'SELECT h.id,h.barangay,h.address,rep.full_name,
-    (SELECT COUNT(*) FROM household_members m WHERE m.household_id=h.id AND m.active=1) AS people,
-    (SELECT COUNT(*) FROM household_members m WHERE m.household_id=h.id AND m.archived_at IS NULL) AS members_total' .
+    (SELECT COUNT(*) FROM household_members m WHERE m.household_id=h.id AND m.archived_at IS NULL) AS people' .
         $from .
         $where .
         " ORDER BY h.barangay,h.address,h.id" . $limitClause
@@ -48,10 +47,10 @@ if ($printAll) {
     require_once __DIR__ . '/../includes/report_pdf.php';
     $rows = [];
     foreach ($query as $row) {
-        $rows[] = [$row['full_name'] ?? 'Representative not selected', $row['barangay'], $row['address'], $row['people'], $row['members_total']];
+        $rows[] = [$row['full_name'] ?? 'Representative not selected', $row['barangay'], $row['address'], $row['people']];
     }
     $scope = 'Barangay: '.($area ?: 'All').' | Search: '.($search ?: 'All').' | '.($affected ? 'Affected households' : 'All households');
-    printHistoryList('Household registry', $scope, ['Representative','Barangay','Address / landmark','Active','Total'], $rows, [45,30,73,14,14]);
+    printHistoryList('Household registry', $scope, ['Representative','Barangay','Address / landmark','Members'], $rows, [45,30,73,20]);
 }
 
 $pageTitle = 'Household registry';
@@ -88,19 +87,19 @@ require __DIR__ . '/../includes/header.php';
                     <h2><?= h($row['full_name'] ?? 'Representative not selected') ?></h2>
                 </div>
                 <p><?= h($row['barangay'].' · '.$row['address']) ?></p>
-                <p class="household-card-count"><?= (int)$row['people'] ?> active · <?= (int)$row['members_total'] ?> total members</p>
+                <p class="household-card-count"><?= (int)$row['people'] ?> member<?= (int)$row['people'] === 1 ? '' : 's' ?></p>
                 <a class="btn btn-primary" href="view.php?id=<?= (int)$row['id'] ?>">Open household</a>
             </article>
         <?php endforeach; ?>
     </div>
 <div class="table-responsive household-list-table">
         <table class="table household-table">
-            <thead><tr><th>Select</th><th>Representative</th><th>Barangay</th><th>Address / landmark</th><th class="summary-count">Active members</th><th class="summary-count">Total members</th><th>Record</th></tr></thead>
+            <thead><tr><th>Select</th><th>Representative</th><th>Barangay</th><th>Address / landmark</th><th class="summary-count">Members</th><th>Record</th></tr></thead>
             <tbody>
                 <?php foreach ($households as $row): ?>
                     <tr>
                         <td><input type="checkbox" form="record-selection" name="ids[]" aria-label="Select record <?= (int)$row['id'] ?>" value="<?= (int)$row['id'] ?>" data-household-layout="table"></td><td><?= h($row['full_name'] ?? 'Representative not selected') ?></td>
-                        <td><?= h($row['barangay']) ?></td><td><?= h($row['address']) ?></td><td class="summary-count"><?= (int)$row['people'] ?></td><td class="summary-count"><?= (int)$row['members_total'] ?></td>
+                        <td><?= h($row['barangay']) ?></td><td><?= h($row['address']) ?></td><td class="summary-count"><?= (int)$row['people'] ?></td>
                         <td><a class="btn btn-outline-secondary" href="view.php?id=<?= (int)$row['id'] ?>">View</a></td>
                     </tr>
                 <?php endforeach; ?>

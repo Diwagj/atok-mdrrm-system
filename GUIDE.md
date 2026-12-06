@@ -7,32 +7,33 @@ How the website works in practice: who can do what, each module's workflow, and 
 | Role | Who | What they can do |
 |------|-----|------------------|
 | Staff | MDRRM office personnel (BDRRMC, barangay officials, response personnel all use this role) | Everything: registry, incident review and response, evacuation, inventory, distribution, announcements, reports, archive |
-| Resident | Community members with an enrolled account | Submit incident reports, track their own reports, view published announcements |
+| Resident | Community members with a staff-created account | Submit incident reports, track their own reports, view published announcements |
 
 Sign-in rules:
 
 - Every sign-in is throttled: five failed attempts for the same email and client within 15 minutes blocks further tries.
-- Staff create resident accounts by enrolling a household member (`households/enroll.php`). The system generates a temporary password shown exactly once; the resident must change it at first sign-in.
+- Staff create and manage resident accounts separately in `resident-accounts.php`; accounts are not required to be linked to a household member. The system generates a temporary password shown exactly once; the resident must change it at first sign-in.
 - Staff accounts are created and deactivated in `accounts.php`. Deactivating an account immediately ends its sessions (session versioning).
 - All state-changing actions are POST requests checked against a session CSRF token. Session cookies are HTTP-only, SameSite=Lax, and Secure over HTTPS.
 
 ## 2. Household and resident registry
 
-Households are the backbone of the system: distributions, evacuation check-ins, and reports all reference them.
+Households organize members, evacuation check-ins, and relief distributions. Resident accounts are independent and are not linked to household records.
 
 - On phones, the household registry uses cards with one clear **Open household** action; the wider table remains available on desktop. Bulk archive selection remains available in either layout.
 - Fixed barangay list: Abiang, Caliking, Cattubo, Naguey, Paoay, Pasdong, Poblacion, Topdac.
 - Registry status (`registry_reason`): Monitored, Affected, Monitored and affected. Only Affected and Monitored and affected households can receive relief distributions and count in affected-household reports.
 - Vulnerability classification: Not assessed, No additional need identified, Additional assistance needed.
 - Each household has emergency contact details, hazard notes, an optional map pin, and one household representative.
-- Members are active or inactive. The registry table shows both counts: active members and total members currently in the household.
-- A member's resident sign-in is created through enrollment and is linked to the member record.
+- Household members are simple current records; there is no active/inactive member flag. Choose one current member as the household representative.
+- Resident sign-in accounts are independent of household membership and are managed separately.
+- Use **Resident accounts** in staff navigation to register an account, issue its one-time temporary password, reset access, or deactivate/reactivate sign-in. Verify identity before issuing credentials or restoring access.
 
 Rules the system enforces:
 
-- A household can only be archived when every member is inactive and no representative is selected.
-- Only inactive members who are not the representative can be archived.
-- Permanently deleting an archived member also deletes their resident account and enrollment.
+- Archive household members individually before archiving their household; an empty household can be archived directly.
+- A member with an active evacuation stay must be checked out before archiving or permanent deletion. Archiving a representative clears that assignment.
+- Permanently deleting archived households or members removes the current registry record and preserves historical label records for incidents, distributions, stays, and accounts. Deleting a member only unlinks any legacy enrollment; it does not delete the resident login account.
 - Restoring an archived household puts its pin back on the community map immediately.
 
 ## 3. Disaster incident reporting
@@ -121,19 +122,22 @@ One combined page (`archived.php`) for every record type: households, household 
 
 - Two views: **Archived** (restore, delete) and **Current** (archive).
 - Filter by record type and search by name; batch select with checkbox actions.
-- Records listed under Current exclude things that cannot be archived yet (for example, household members who are active or representatives).
+- Records listed under Current exclude things that cannot be archived yet (for example, household members with a current evacuation stay).
 - Archive safeguards per type are enforced server-side and reported inline:
-  - Household: no active members, no representative.
+  - Household: all members must be archived first.
+  - Household members: no current evacuation stay; archiving clears representative assignment.
   - Evacuation center: Closed and empty.
   - Response team: inactive with no open incident.
   - Incident: Resolved only.
   - Relief goods and stock ledger entries: balance zero / keep archived.
 - Permanent delete is a separate confirm action and is blocked when operational history depends on the record.
+- Archived members must be permanently deleted before their archived household can be permanently deleted. Delete archived members first, then the household; historical label rows remain to preserve records.
 
 ## 12. Weather
 
-- The dashboard and weather tab read the current PAGASA national forecast (Cordillera Administrative Region row) and the Northern Luzon rainfall advisory.
-- Pages are fetched server-side with cURL and cached in the session for 15 minutes; when PAGASA is unreachable the page says so instead of failing.
+- The dashboard and weather tab read the official PAGASA Northern Luzon regional forecast and advisories, including its published day/night ranges and issue time. This is regional guidance, not an Atok-specific station observation.
+- The official page is fetched server-side with cURL and cached in the session for up to five minutes. Expired or unverified forecasts are not shown; when PAGASA is unreachable or its bulletin cannot be parsed, the page directs staff to the official source instead of substituting a broad national forecast.
+- Weather-by-location estimates are provided separately by Open-Meteo and are labeled with that source; they are not PAGASA observations or official warnings.
 
 ## 13. Quick data reference
 

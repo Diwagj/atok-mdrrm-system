@@ -22,7 +22,7 @@ $navCurrent = static function (string ...$paths) use ($scriptPath): string {
         <meta name="viewport" content="width=device-width, initial-scale=1">
         <title><?= h($pageTitle) ?> | Atok MDRRM System</title>
         <link rel="stylesheet" href="<?= $base ?>/assets/vendor/bootstrap.min.css">
-        <link rel="stylesheet" href="<?= $base ?>/assets/css/site.css?v=31">
+        <link rel="stylesheet" href="<?= $base ?>/assets/css/site.css?v=34">
     </head>
     <body<?= $embedMode ? ' class="embedded-page"' : '' ?>>
         <a class="visually-hidden-focusable" href="#main">Skip to content</a>
@@ -58,6 +58,7 @@ $navCurrent = static function (string ...$paths) use ($scriptPath): string {
                                 <a class="nav-link text-white" href="<?= $base ?>/relief_distribution.php"<?= $navCurrent('/relief_distribution.php') ?>>Relief distribution</a>
                                 <a class="nav-link text-white" href="<?= $base ?>/relief_inventory/index.php"<?= $navCurrent('/relief_inventory/') ?>>Relief inventory</a>
                                 <a class="nav-link text-white" href="<?= $base ?>/announcement.php"<?= $navCurrent('/announcement.php') ?>>Announcements</a>
+                                <a class="nav-link text-white" href="<?= $base ?>/resident-accounts.php"<?= $navCurrent('/resident-accounts.php') ?>>Resident accounts</a>
                                 <a class="nav-link text-white" href="<?= $base ?>/archived.php"<?= $navCurrent('/archived.php') ?>>Archived records</a>
                                 <a class="nav-link text-white" href="<?= $base ?>/accounts.php"<?= $navCurrent('/accounts.php') ?>>Staff accounts</a>
                             <?php endif; ?>
@@ -73,4 +74,7 @@ $navCurrent = static function (string ...$paths) use ($scriptPath): string {
             </nav>
         <?php endif; ?>
         <main class="container py-3<?= $embedMode ? ' embedded-page' : '' ?>" id="main">
-<?php if (isset($_SESSION['list_archive_message'])): ?><p class="alert alert-info" role="status"><?= h($_SESSION['list_archive_message']) ?></p><?php unset($_SESSION['list_archive_message']); endif; ?>
+<?php if (isset($_SESSION['list_archive_message'])): ?>
+    <?php $archiveMessage = $_SESSION['list_archive_message']; $archiveMessageIsError = ($_SESSION['list_archive_message_type'] ?? '') !== 'success'; unset($_SESSION['list_archive_message'], $_SESSION['list_archive_message_type']); ?>
+    <p class="alert <?= $archiveMessageIsError ? 'alert-danger' : 'alert-success' ?>" role="<?= $archiveMessageIsError ? 'alert' : 'status' ?>"><?= h($archiveMessage) ?></p>
+<?php endif; ?>

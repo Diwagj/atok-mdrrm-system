@@ -64,7 +64,7 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
             $target = $query->fetch();
 
             if (!$target || $target['role'] !== 'staff') {
-                throw new DomainException('Manage resident accounts from their household record.');
+                throw new DomainException('Manage resident accounts from Resident accounts.');
             }
             if ($action === 'edit') {
                 $name = trim(posted('name'));
@@ -136,7 +136,7 @@ $pageTitle = 'Staff accounts';
 require __DIR__ . '/includes/header.php';
 ?>
 <h1>Staff accounts</h1>
-<p class="account-guidance">Manage staff names, login emails, access, and verified password resets here. Resident accounts are managed from their household records. Account roles cannot be changed and records are retained to preserve system history.</p>
+<p class="account-guidance">Manage staff names, login emails, access, and verified password resets here. Resident accounts are managed separately in Resident accounts. Account roles cannot be changed and records are retained to preserve system history.</p>
 <?php if ($error): ?><p class="feedback-error" role="alert"><strong>Account update failed:</strong> <?= h($error) ?></p><?php endif; ?>
 <?php if (isset($_SESSION['notice'])): ?>
     <?php $notice = $_SESSION['notice']; unset($_SESSION['notice']); ?>

@@ -16,26 +16,41 @@ require __DIR__ . '/tabs.php';
 require __DIR__ . '/../includes/weather.php';
 ?>
 <section class="dashboard-card pagasa-panel" data-live="weather" aria-labelledby="weather-title">
-    <h2 class="h4" id="weather-title">PAGASA area forecast</h2>
-    <p class="pagasa-location">Planning area: Atok, Benguet<?php if ($forecast): ?><br>Published forecast area: <?= h($forecast['area']) ?><?php endif; ?></p>
-    <?php if ($nationalIssued): ?><p class="pagasa-issued"><strong><?= h($nationalIssued) ?></strong></p><?php endif; ?>
+    <h2 class="h4" id="weather-title">PAGASA Northern Luzon regional forecast</h2>
+    <p class="pagasa-location">Published area: Northern Luzon, including Atok. These are regional forecast values, not measurements taken in Atok.</p>
+    <?php if ($regionalIssued): ?><p class="pagasa-issued"><strong>Issued at: <?= h($regionalIssued) ?></strong></p><?php endif; ?>
     <?php if ($weatherCheckedLabel): ?><p class="small">Last source check: <?= h($weatherCheckedLabel) ?> Philippine time.</p><?php endif; ?>
     <?php if ($weatherDelayed): ?><p role="status">PAGASA could not be reached on the latest check. Check the official bulletin for urgent updates.</p><?php endif; ?>
     <?php if ($forecast): ?>
-        <div class="pagasa-forecast">
-            <p class="pagasa-condition"><?= h($forecast['condition']) ?></p>
-            <p class="mb-2"><strong>Weather system:</strong> <?= h($forecast['cause']) ?></p>
-            <p class="mb-0"><strong>Potential impacts:</strong> <?= h($forecast['impacts']) ?></p>
+        <div class="pagasa-forecast-grid">
+            <?php foreach (['night' => 'Night forecast', 'day' => 'Day forecast'] as $period => $label): ?>
+                <?php $periodForecast = $forecast['periods'][$period]; ?>
+                <article class="pagasa-forecast">
+                    <h3 class="h5"><?= h($label) ?></h3>
+                    <p class="pagasa-condition"><?= h($periodForecast['condition']) ?></p>
+                    <p class="mb-2"><strong>Regional temperature range:</strong> <?= h($periodForecast['low']) ?>–<?= h($periodForecast['high']) ?> °C</p>
+                    <p class="mb-0"><strong>Wind:</strong> <?= h($periodForecast['wind_speed']) ?>, <?= h($periodForecast['wind_direction']) ?></p>
+                </article>
+            <?php endforeach; ?>
         </div>
     <?php else: ?>
-        <p role="status">A current, dated forecast could not be verified. Check the official bulletin below.</p>
+        <p role="status">A current PAGASA Northern Luzon regional forecast could not be verified. No forecast values are shown; check the official bulletin below.</p>
     <?php endif; ?>
-    <h3 class="h5">Northern Luzon rainfall advisory</h3>
+    <h3 class="h5">Official regional advisories</h3>
+    <?php if ($regionalAdvisories): ?>
+        <ul class="pagasa-advisories">
+            <?php foreach ($regionalAdvisories as $advisory): ?>
+                <li><strong><?= h($advisory['label']) ?>:</strong> <?= h($advisory['message']) ?></li>
+            <?php endforeach; ?>
+        </ul>
+    <?php else: ?>
+        <p>The current regional advisory text could not be read here. Open PAGASA’s bulletin for the latest warnings.</p>
+    <?php endif; ?>
     <p class="d-flex flex-wrap gap-2">
-        <a class="btn btn-outline-primary" href="https://www.pagasa.dost.gov.ph/weather">View official PAGASA national forecast</a>
-        <a class="btn btn-outline-secondary" href="https://www.pagasa.dost.gov.ph/regional-forecast/nlprsd">View official PAGASA regional advisories</a>
+        <a class="btn btn-outline-primary" href="<?= h($pagasaUrl) ?>" target="_blank" rel="noopener noreferrer">Open official PAGASA Northern Luzon forecast and advisories</a>
+        <a class="btn btn-outline-secondary" href="https://www.pagasa.dost.gov.ph/weather" target="_blank" rel="noopener noreferrer">Open official PAGASA national forecast</a>
     </p>
-    <p class="mb-0">Source: PAGASA. While this page is open, the system checks for a new bulletin every five minutes. Follow the official pages for updates and urgent warnings.</p>
+    <p class="mb-0">Source: PAGASA Northern Luzon regional forecast. While this page is open, the system checks for a new bulletin every five minutes. Use the official PAGASA page for urgent warnings and confirmation.</p>
 </section>
 <!-- This panel loads its own readings. The dashboard refresh must preserve its map and table. -->
 <section class="mt-4" data-live="point-weather" aria-labelledby="local-heading">
@@ -61,7 +76,7 @@ require __DIR__ . '/../includes/weather.php';
 </section>
 <link rel="stylesheet" href="../assets/vendor/leaflet/leaflet.css">
 <script src="../assets/vendor/leaflet/leaflet.js"></script>
-<script src="../assets/js/map.js"></script>
+<script src="../assets/js/map.js?v=10"></script>
 <script src="../assets/js/place-search.js"></script>
 <script type="application/json" id="weather-settings"><?= json_encode(['boundary'=>atokBoundary(),'key'=>$cartoApiKey ?? ''], JSON_HEX_TAG) ?></script>
 <script src="../assets/js/point-weather.js?v=3"></script>

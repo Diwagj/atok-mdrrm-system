@@ -43,8 +43,6 @@ require __DIR__ . '/../includes/header.php';
 ?>
 <h1>Community map</h1>
 <p>Open around Sayangan, Paoay. The outline is approximate.</p>
-<p class="small text-secondary">Barangay and public landmark labels appear as you zoom in. Their positions are approximate; verify before relying on them.</p>
-<p class="small text-secondary">Previously viewed map tiles may be reused from your browser cache to reduce data use. The browser controls how long they are kept, so offline access is not guaranteed. Place search and live records still need an internet connection.</p>
 <?php require __DIR__ . '/../includes/map_icons.php'; ?>
 <form class="dashboard-filter filter-panel" method="get">
     <label>Barangay
@@ -77,7 +75,7 @@ require __DIR__ . '/../includes/header.php';
 <p id="empty-map" <?= $points ? 'hidden' : '' ?>>No mapped locations for <?= h($area ?: 'this selection') ?>.</p>
 <link rel="stylesheet" href="../assets/vendor/leaflet/leaflet.css">
 <script src="../assets/vendor/leaflet/leaflet.js"></script>
-<script src="../assets/js/map.js?v=9"></script>
+<script src="../assets/js/map.js?v=10"></script>
 <script src="../assets/js/place-search.js?v=8"></script>
 <script>
 if (window.L) {
@@ -92,8 +90,8 @@ if (window.L) {
     const tileKey = <?= json_encode($cartoApiKey, JSON_HEX_TAG | JSON_HEX_AMP | JSON_HEX_APOS | JSON_HEX_QUOT) ?>;
     addCartoTiles(map, tileKey, () => {
         document.querySelector('#map-status').textContent = tileKey
-            ? 'Some map tiles did not load. Check your connection; previously viewed tiles may still be available in the browser cache.'
-            : 'Map tiles are not configured. Add a CARTO API key to config.local.php.';
+            ? 'Some map tiles did not load. Check your internet connection.'
+            : 'Map tiles are temporarily unavailable. Contact the administrator.';
     });
     let points = <?= json_encode($points, JSON_HEX_TAG | JSON_HEX_AMP) ?>;
     let bounds = L.latLngBounds(points.map(point => [point.latitude, point.longitude]));

@@ -32,6 +32,7 @@ function insideAtok(lat, lng, boundary) {
 }
 
 function addCartoTiles(map, apiKey, onError) {
+    map.attributionControl?.setPrefix(false);
     if (!apiKey) {
         onError();
         return null;

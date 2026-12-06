@@ -1,15 +1,15 @@
 # Atok MDRRM System
 
-A PHP and MySQL website for the Municipal Disaster Risk Reduction and Management Office of Atok, Benguet. Staff coordinate disaster operations, while enrolled residents report incidents and follow their status.
+A PHP and MySQL website for the Municipal Disaster Risk Reduction and Management Office of Atok, Benguet. Staff coordinate disaster operations, while residents with staff-created accounts report incidents and follow their status.
 
 ## Features
 
-- Register households and members, choose a household representative, and issue resident accounts.
+- Register households and members, choose a household representative, and separately register resident accounts.
 - Review incident reports and photos, assign response teams, and record actions taken.
 - Check evacuees in and out of centers and monitor occupancy.
 - Track municipal relief stock and record goods issued to affected households.
 - Publish announcements, review dashboard totals, and generate PDF reports.
-- Locate incidents and evacuation centers on a Leaflet map and view regional PAGASA weather information.
+- Locate incidents and evacuation centers on a Leaflet map and view the official PAGASA Northern Luzon regional forecast and advisories, clearly distinguished from Atok-specific measurements.
 - Use Bootstrap's animated modal dialogs for dedicated create, edit and confirmation workflows across the modules. Longer forms remain scrollable, while dashboards, lists and maps stay on regular pages.
 
 ## Requirements
@@ -31,15 +31,17 @@ Use Apache, PHP 8.1 or newer with PDO MySQL, and MySQL 8.0.16 or newer. MAMP and
    The key is necessarily sent to the browser with map tile requests. Restrict its allowed hostnames and usage in the CARTO dashboard; do not commit it. The map uses CARTO's normal HTTP caching headers, which may reduce repeat tile data use but do not guarantee offline access.
 5. Open [the local website](http://localhost/atok-mdrrm-system/) or [the MAMP website on port 8888](http://localhost:8888/atok-mdrrm-system/), depending on your Apache port.
 
+For an existing database, back it up and run `database/upgrade-02-household-member-lifecycle.sql` once. Change its `USE atok_mdrrm_classroom;` line to the database configured in `config.local.php`. The migration archives members previously marked inactive, clears their representative assignments, detaches their legacy account-enrollment links without deleting the accounts, then removes the obsolete member `active` column. A fresh install already uses the new schema.
+
 ## Try the system
 
-For the classroom demonstration, sign in with **mdrrmo@gmail.com** and password **12345678**. Add a household and a member, then issue the member a resident account. Sign in as that resident to submit an incident. Return to the staff account to review the report and assign a team.
+For the classroom demonstration, sign in with **mdrrmo@gmail.com** and password **12345678**. Add a household and members, then create a separate resident account from **Resident accounts**. Sign in as that resident to submit an incident. Return to the staff account to review the report and assign a team.
 
 Use individual staff credentials before deploying the system with real records.
 
 ## Resident accounts
 
-Residents cannot register from the sign-in page. Staff create accounts from the household registry by opening a member's record and choosing the enrollment action. Verify the resident's identity and Atok residency before issuing an account. Staff-issued temporary passwords must be shared privately and changed at first sign-in.
+Residents cannot register from the sign-in page. Staff create independent resident accounts from **Resident accounts**; household membership and representative selection are managed separately. Verify the resident's identity before creating or restoring an account. Staff-issued temporary passwords must be shared privately and changed at first sign-in. Account deactivation does not delete the account or its incident history.
 
 ## Automatic page updates
 

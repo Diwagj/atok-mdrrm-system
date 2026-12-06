@@ -240,6 +240,11 @@ a:focus-visible {
 .field-feedback {
     font-size: 0.95rem;
     font-weight: 650;
+    margin-top: 0.35rem;
+    padding: 0.25rem 0.5rem;
+    border-left: 3px solid #b02a37;
+    color: #842029;
+    background: #fff0f1;
 }
 
 [data-ajax-feedback]:empty {
@@ -377,22 +382,59 @@ main .list-group-item:hover {
     background: #edf3f5;
 }
 
-main [role='alert'] {
+[role='alert'] {
     padding: 0.75rem 1rem;
-    border-left: 4px solid #953b25;
-    background: #fff2ec;
+    border: 1px solid #e4a4aa;
+    border-left: 6px solid #b02a37;
+    border-radius: 0.4rem;
+    color: #842029;
+    background: #fff0f1;
+    font-weight: 600;
+    scroll-margin-block: 1.5rem;
+}
+
+.alert-info[role='alert'],
+.alert-primary[role='alert'],
+.alert-warning[role='alert'],
+.alert-danger[role='alert'] {
+    color: #842029;
+    border-color: #e4a4aa;
+    border-left-color: #b02a37;
+    background: #fff0f1;
 }
 
 .feedback-error {
-    color: #70251c;
-    border-left-width: 6px !important;
-    font-weight: 500;
+    color: #842029;
+    border-left-width: 8px !important;
+}
+
+.form-control[aria-invalid='true'],
+.form-select[aria-invalid='true'],
+input[aria-invalid='true'],
+select[aria-invalid='true'],
+textarea[aria-invalid='true'] {
+    border-color: #b02a37;
+    box-shadow: 0 0 0 0.2rem rgb(176 42 55 / 18%);
+}
+
+:is(input, select, textarea, button)[aria-invalid='true']:focus {
+    border-color: #842029;
+    box-shadow: 0 0 0 0.25rem rgb(176 42 55 / 28%);
+    outline: 2px solid #842029;
+    outline-offset: 2px;
 }
 
 .feedback-notice {
     padding: 0.75rem 1rem;
     border-left: 4px solid #175b59;
     background: #e8f3f1;
+}
+
+[data-ajax-feedback].text-danger {
+    color: #842029 !important;
+    border-left-color: #b02a37;
+    background: #fff0f1;
+    font-weight: 650;
 }
 
 .password-toggle-control {
@@ -1205,8 +1247,15 @@ main [role='alert'] {
     background: var(--atok-surface);
 }
 
-.pagasa-forecast {
+.pagasa-forecast-grid {
+    display: grid;
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    gap: 1rem;
     margin-bottom: 1rem;
+}
+
+.pagasa-forecast {
+    margin-bottom: 0;
 }
 
 .pagasa-condition {
@@ -1226,6 +1275,12 @@ main [role='alert'] {
 
 .pagasa-advisory-card {
     margin-bottom: 1rem;
+}
+
+@media (max-width: 700px) {
+    .pagasa-forecast-grid {
+        grid-template-columns: 1fr;
+    }
 }
 
 .household-intro {
