@@ -46,3 +46,11 @@ Residents cannot register from the sign-in page. Staff create independent reside
 ## Automatic page updates
 
 Open pages check for updated information with same-origin AJAX requests every 10 seconds while visible, and immediately when returning to a tab. Changing sections such as incident statuses and response history, report queues and lists, dashboard totals, center occupancy and stays, household records, team availability, inventory, archived records, report summaries, announcements, and map markers update in place. Staff incident response actions save through AJAX and update the status/history without navigating away. Unsaved fields, active controls, map view, and open confirmations are preserved; updates may wait until a field is no longer being edited. The page shows its last successful update time or an unavailable notice. This is periodic polling, so other open sessions typically see a change within 10 seconds; it does not require a manual browser refresh.
+
+### Household and relief upgrade
+
+For a fresh installation import database/website.sql once. For the standard schema through upgrade 03, pause writes, back up MySQL, then apply database/upgrade-04-household-relief.sql once. Check for earlier experimental columns or batch tables before applying. Existing balances become opening batches with unknown delivery dates. Verify expiry before enabling tracking. For mixed dates, reconcile the physical stock by recording documented adjustments and separate deliveries.
+
+Staff can select a household head, record optional assistance needs and review actual arrivals at check-in. Restrict access to authorized staff. Confirm local retention rules before collecting sensitive information.
+
+The inventory flags batches due within 30 days. Distribution uses the earliest unexpired batch first. The inventory edit page supports a separate disposal stock-out. Staff confirm eligibility and any additional same-day issue. Print the acknowledgment for a paper signature or thumbmark. Proof photos await office approval.

@@ -32,7 +32,7 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
             'emergency_phone',
             'registry_reason',
             'vulnerability',
-            'hazard_notes'
+            'hazard_notes', 'sitio', 'construction', 'livelihood', 'assets'
         ]
         as $field
     ) {
@@ -55,6 +55,12 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
     } elseif (!validMobileNumber($form['emergency_phone'])) {
         $error = 'Enter a mobile number starting with 09 or +639 followed by nine digits.';
     }
+    $form['assets'] = implode(', ', array_intersect(['Livestock','Pets','Vehicles'], (array)($_POST['assets'] ?? [])));
+    if (!in_array($form['construction'], ['', 'Concrete','Semi-concrete','Light materials','Other'], true)) {
+        $error = 'Choose a listed construction type.';
+    } elseif (mb_strlen($form['sitio']) > 100 || mb_strlen($form['construction']) > 60 || mb_strlen($form['livelihood']) > 120) {
+        $error = 'Shorten the additional household details.';
+    }
     $lat = trim(posted('latitude'));
     $lng = trim(posted('longitude'));
     $problems = locationErrors($form['address'], $lat, $lng);
@@ -72,12 +78,12 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
 
         if ($editing) {
             $query = $pdo->prepare(
-                'UPDATE households SET barangay=?,address=?,emergency_name=?,emergency_phone=?,registry_reason=?,vulnerability=?,hazard_notes=?,latitude=?,longitude=? WHERE archived_at IS NULL AND id=?'
+                'UPDATE households SET barangay=?,address=?,emergency_name=?,emergency_phone=?,registry_reason=?,vulnerability=?,hazard_notes=?,sitio=?,construction=?,livelihood=?,assets=?,latitude=?,longitude=? WHERE archived_at IS NULL AND id=?'
             );
             $values[] = $id;
         } else {
             $query = $pdo->prepare(
-                'INSERT INTO households(barangay,address,emergency_name,emergency_phone,registry_reason,vulnerability,hazard_notes,latitude,longitude) VALUES(?,?,?,?,?,?,?,?,?)'
+                'INSERT INTO households(barangay,address,emergency_name,emergency_phone,registry_reason,vulnerability,hazard_notes,sitio,construction,livelihood,assets,latitude,longitude) VALUES(?,?,?,?,?,?,?,?,?,?,?,?,?)'
             );
         }
         $query->execute($values);
@@ -97,6 +103,20 @@ require __DIR__ . '/../includes/header.php';
 <?php if ($error): ?><p role="alert"><?= h($error) ?></p><?php endif; ?>
 <form method="post" class="household-form form-panel workflow-form">
     <?= csrfField() ?>
+    <label class="d-block mb-2">Sitio / purok (optional)<input class="form-control" name="sitio" maxlength="100" value="<?= h($form['sitio'] ?? '') ?>"></label>
+    <details class="mb-3" <?= $error ? 'open' : '' ?>>
+        <summary>Housing, livelihood and evacuation support</summary>
+        <label class="d-block">Construction<select class="form-select" name="construction">
+            <option value="">Unknown</option>
+            <?php foreach (['Concrete','Semi-concrete','Light materials','Other'] as $choice): ?>
+                <option <?= ($form['construction'] ?? '') === $choice ? 'selected' : '' ?>><?= h($choice) ?></option>
+            <?php endforeach; ?>
+        </select></label>
+        <label class="d-block">Primary livelihood<input name="livelihood" class="form-control" maxlength="120" value="<?= h($form['livelihood'] ?? '') ?>"></label>
+        <?php foreach (['Livestock','Pets','Vehicles'] as $asset): ?>
+            <label><input type="checkbox" name="assets[]" value="<?= $asset ?>" <?= str_contains($form['assets'] ?? '',$asset) ? 'checked' : '' ?>> <?= $asset ?></label>
+        <?php endforeach; ?>
+    </details>
     <div class="d-grid gap-3 align-content-start">
         <section class="form-section">
             <h2>Household address</h2>

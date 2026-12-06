@@ -4,6 +4,9 @@
 require __DIR__ . '/../includes/session.php';
 
 $user = requireRole('staff');
+require_once __DIR__.'/batches.php';
+$pdo->exec("SET time_zone = '+08:00'");
+$today = (new DateTimeImmutable('now',new DateTimeZone('Asia/Manila')))->format('Y-m-d');
 $editing = isset($_GET['id']);
 $adding = ($_GET['action'] ?? '') === 'add';
 $managing = $editing || $adding;
@@ -50,6 +53,8 @@ $oldUnit = $editing ? $good['unit'] : '';
 $error = '';
 
 if ($_SERVER['REQUEST_METHOD'] === 'POST') {
+    $good['category'] = posted('category') ?: 'Unclassified';
+    $good['tracks_expiry'] = posted('tracked') === 'yes' ? 1 : 0;
     $good['name'] = trim(posted('name'));
     $unitIsOther = posted('unit') === 'other';
     $customUnit = $unitIsOther ? goodName(posted('unit_other')) : '';
@@ -79,6 +84,7 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
     } else {
         try {
             $pdo->beginTransaction();
+            if (!in_array($good['category'],['Food','Non-food','Unclassified'],true)) throw new DomainException('Choose a valid category.');
             $key = goodName($good['name']);
             $rows = $pdo->query('SELECT id,name,unit,archived_at,catalog_slot FROM relief_goods ORDER BY id FOR UPDATE');
             foreach ($rows as $row) {
@@ -90,7 +96,7 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
                 }
             }
             if ($editing) {
-                $query = $pdo->prepare('SELECT unit,balance FROM relief_goods WHERE archived_at IS NULL AND id=? FOR UPDATE');
+                $query = $pdo->prepare('SELECT unit,balance,tracks_expiry FROM relief_goods WHERE archived_at IS NULL AND id=? FOR UPDATE');
                 $query->execute([$id]);
                 $locked = $query->fetch();
 
@@ -107,6 +113,14 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
                 }
                 $query = $pdo->prepare('UPDATE relief_goods SET name=?,unit=?,minimum_stock=? WHERE id=?');
                 $query->execute([$good['name'], $good['unit'], $minimum, $id]);
+                if ($locked['balance'] && $locked['tracks_expiry'] && !$good['tracks_expiry']) {
+                    throw new DomainException('Keep expiry tracking enabled while stock remains.');
+                }
+                if ($locked['balance'] && !$locked['tracks_expiry'] && $good['tracks_expiry']) {
+                    $verified = posted('existing_expiry');
+                    if (!validDate($verified)) throw new DomainException('Verify the existing stock expiry first.');
+                    $pdo->prepare('UPDATE relief_batches SET expires_on=? WHERE good_id=? AND remaining>0 AND expires_on IS NULL')->execute([$verified,$id]);
+                }
                 $direction = posted('direction');
                 if ($direction !== '' || posted('quantity') !== '' || trim(posted('reason')) !== '') {
                     $quantity = filter_var(posted('quantity'), FILTER_VALIDATE_INT);
@@ -122,7 +136,9 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
                     $query->execute([$balance,$id]);
                     $query = $pdo->prepare('INSERT INTO stock_movements(good_id,direction,quantity,movement_date,reason,recorded_by) VALUES(?,?,?,CURRENT_DATE,?,?)');
                     $query->execute([$id,$direction,$quantity,$reason,$user['id']]);
+                    recordBatch($pdo,$id,$pdo->lastInsertId(),$direction,$quantity,$today,$good['tracks_expiry']);
                 }
+                $pdo->prepare('UPDATE relief_goods SET category=?, tracks_expiry=? WHERE id=?')->execute([$good['category'],$good['tracks_expiry'],$id]);
                 $pdo->commit();
             } else {
                 $query = $pdo->prepare(
@@ -130,11 +146,14 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
                 );
                 $query->execute([$good['name'], $good['unit'], $minimum, $opening]);
 
+                $id = $pdo->lastInsertId();
                 if ($opening > 0) {
                     $query = $pdo->prepare("INSERT INTO stock_movements(good_id,direction,quantity,movement_date,reason,recorded_by)
                         VALUES(?,'Stock-in',?,CURRENT_DATE,'Opening stock',?)");
-                    $query->execute([$pdo->lastInsertId(), $opening, $user['id']]);
+                    $query->execute([$id, $opening, $user['id']]);
+                    recordBatch($pdo,$id,$pdo->lastInsertId(),'Stock-in',$opening,$today,$good['tracks_expiry']);
                 }
+                $pdo->prepare('UPDATE relief_goods SET category=?, tracks_expiry=? WHERE id=?')->execute([$good['category'],$good['tracks_expiry'],$id]);
                 $pdo->commit();
             }
             go('relief_inventory/index.php');
@@ -158,15 +177,18 @@ if (!$managing) {
     $where = " WHERE archived_at IS NULL AND (name LIKE ? ESCAPE '!' OR unit LIKE ? ESCAPE '!')";
     $attention = ($_GET['attention'] ?? '') === '1';
 
+    // Physical stock includes expired batches until staff record disposal.
+    $usable = '(SELECT COALESCE(SUM(remaining),0) FROM relief_batches b WHERE b.good_id=relief_goods.id
+        AND (b.expires_on >= CURRENT_DATE OR (b.expires_on IS NULL AND relief_goods.tracks_expiry=0)))';
     if ($attention) {
-        $where .= ' AND balance <= minimum_stock';
+        $where .= ' AND '.$usable.' <= minimum_stock';
     }
     $query = $pdo->prepare('SELECT COUNT(*) FROM relief_goods' . $where);
     $query->execute([$term,$term]);
     $total = (int)$query->fetchColumn();
     [$page, $offset, $pages] = pageWindow($total, (int)filter_input(INPUT_GET, 'page', FILTER_VALIDATE_INT));
     $printList = isset($_GET['list_pdf']);
-    $query = $pdo->prepare('SELECT * FROM relief_goods' . $where . ' ORDER BY name,unit,id' . ($printList ? '' : " LIMIT 10 OFFSET $offset"));
+    $query = $pdo->prepare('SELECT *, '.$usable.' AS usable FROM relief_goods' . $where . ' ORDER BY name,unit,id' . ($printList ? '' : " LIMIT 10 OFFSET $offset"));
     $query->execute([$term,$term]);
     if ($printList) {
         require_once __DIR__ . '/../includes/report_pdf.php';
@@ -175,14 +197,14 @@ if (!$managing) {
         $empty = 0;
         foreach ($query as $good) {
             $status = 'In stock';
-            if ((int)$good['balance'] === 0) {
+            if ((int)$good['usable'] === 0) {
                 $status = 'Out of stock';
                 $empty++;
-            } elseif ($good['balance'] <= $good['minimum_stock']) {
+            } elseif ($good['usable'] <= $good['minimum_stock']) {
                 $status = 'Low stock';
                 $low++;
             }
-            $rows[] = [$good['name'], $good['unit'], $status === 'In stock' ? $good['balance'] : $status, $good['minimum_stock']];
+            $rows[] = [$good['name'], $good['unit'], $status === 'In stock' ? $good['usable'] : $status, $good['minimum_stock']];
         }
         $pdf = startOfficeReport('Municipal relief inventory');
         $pdf->lineText(($attention ? 'Goods needing attention' : 'All stock levels') . ' | Search: ' . ($search !== '' ? $search : 'All'));
@@ -215,14 +237,20 @@ require __DIR__ . '/../includes/header.php';
             <tbody>
                 <?php foreach ($query as $row): ?>
                     <tr>
-                        <td><input type="checkbox" form="record-selection" name="ids[]" aria-label="Select record <?= (int)$row['id'] ?>" value="<?= (int)$row['id'] ?>"></td><td><?= h($row['name']) ?></td><td><?= h($row['unit']) ?></td>
+                        <td><input type="checkbox" form="record-selection" name="ids[]" aria-label="Select record <?= (int)$row['id'] ?>" value="<?= (int)$row['id'] ?>"></td><td><?= h($row['name']) ?>
+                        <small class="d-block"><?= h($row['category'] ?? 'Unclassified') ?></small>
+                        <?php $alerts=$pdo->prepare('SELECT expires_on,remaining FROM relief_batches WHERE good_id=? AND remaining>0 AND expires_on <= DATE_ADD(CURRENT_DATE, INTERVAL 30 DAY) ORDER BY expires_on');
+                        $alerts->execute([$row['id']]);
+                        foreach ($alerts as $batch): ?>
+                            <strong class="d-block text-danger"><?= $batch['expires_on'] < $today ? 'Expired' : 'Expiring soon' ?> · <?= h($batch['expires_on'].' · '.$batch['remaining'].' '.$row['unit']) ?></strong>
+                        <?php endforeach; ?></td><td><?= h($row['unit']) ?></td>
                         <td>
-                            <?php if ((int)$row['balance'] === 0): ?>
+                            <?php if ((int)$row['usable'] === 0): ?>
                                 <span class="status-badge status-out">Out of stock</span>
-                            <?php elseif ($row['balance'] <= $row['minimum_stock']): ?>
+                            <?php elseif ($row['usable'] <= $row['minimum_stock']): ?>
                                 <span class="status-badge status-low stock-badge">Low stock</span>
                             <?php else: ?>
-                                <?= (int)$row['balance'] ?>
+                                <?= (int)$row['usable'] ?>
                             <?php endif; ?>
                         </td>
                         <td><?= (int)$row['minimum_stock'] ?></td>
@@ -244,6 +272,24 @@ require __DIR__ . '/../includes/header.php';
     <?php if ($error): ?><p role="alert"><?= h($error) ?></p><?php endif; ?>
     <form method="post" class="w-100 form-panel workflow-form">
         <?= csrfField() ?>
+        <label>Classification<select class="form-select" name="category">
+            <?php foreach (['Unclassified','Food','Non-food'] as $category): ?>
+                <option <?= ($good['category'] ?? '') === $category ? 'selected' : '' ?>><?= $category ?></option>
+            <?php endforeach; ?>
+        </select></label>
+        <label class="d-block my-2"><input type="checkbox" name="tracked" value="yes" <?= !empty($good['tracks_expiry']) ? 'checked' : '' ?>> Track expiry per delivery</label>
+        <?php if ($editing && $good['balance']): ?>
+            <details class="mb-2"><summary>Existing batches and expiry</summary>
+                <?php $batches=$pdo->prepare('SELECT * FROM relief_batches WHERE good_id=? AND remaining>0 ORDER BY expires_on');
+                $batches->execute([$id]);
+                foreach ($batches as $batch): ?>
+                    <p><?= h($batch['source'].' · '.($batch['received_on'] ?? 'Earlier stock').' · '.$batch['remaining'].' remaining · '.($batch['expires_on'] ?? 'Expiry unknown')) ?></p>
+                <?php endforeach; ?>
+                <label>Enabling tracking? Enter one verified expiry only if all existing units share it. Reconcile mixed dates separately.<input class="form-control" type="date" name="existing_expiry" value="<?= h(posted('existing_expiry')) ?>"></label>
+                <label><input type="checkbox" name="dispose" value="yes"> Stock-out for expired disposal only</label>
+            </details>
+        <?php endif; ?>
+        <?php require __DIR__.'/delivery_fields.php'; ?>
         <label class="d-block mb-2">Good name<input class="form-control" name="name" required maxlength="100" value="<?= h($good['name']) ?>"></label>
         <label class="d-block mb-2">Unit<select class="form-select" name="unit" required id="unit-select">
             <option value="">Choose a unit</option>

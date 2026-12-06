@@ -10,7 +10,7 @@ $query = $pdo->prepare('SELECT m.*,r.member_id AS representative FROM household_
     WHERE m.archived_at IS NULL AND m.household_id=? ORDER BY m.full_name,m.id');
 $query->execute([$id]);
 $members = $query->fetchAll();
-$representative = 'Representative not selected';
+$representative = 'Household head not selected';
 
 foreach ($members as $member) {
     if ($member['representative']) {
@@ -21,7 +21,7 @@ foreach ($members as $member) {
 if (isset($_GET['print'])) {
     require_once __DIR__ . '/../includes/report_pdf.php';
     $pdf = startOfficeReport('Household information');
-    $pdf->fields(['Representative'=>$representative,'Barangay'=>$household['barangay']]);
+    $pdf->fields(['Household head'=>$representative,'Barangay'=>$household['barangay']]);
     $pdf->lineText('Address / landmark: '.$household['address']);
     $pdf->fields(['Emergency contact'=>$household['emergency_name'],'Phone'=>$household['emergency_phone']]);
     $pdf->fields(['Registry status'=>$household['registry_reason'],'Assistance assessment'=>$household['vulnerability']]);
@@ -30,7 +30,7 @@ if (isset($_GET['print'])) {
     $pdf->lineText(count($members).' current household member'.(count($members) === 1 ? '' : 's'));
     $rows = [];
     foreach ($members as $member) {
-        $rows[] = [$member['full_name'], $member['representative'] ? 'Representative' : 'Member'];
+        $rows[] = [$member['full_name'], $member['representative'] ? 'Household head' : 'Member'];
     }
     $pdf->table(['Member','Household role'], $rows, [116,60]);
     $pdf->Output('I','household-information.pdf');
@@ -42,6 +42,7 @@ $pageTitle = 'Household details';
 require __DIR__ . '/../includes/header.php';
 ?>
 <h1><?= h($representative) ?></h1>
+<p><?= h(implode(' · ',array_filter([$household['sitio'],$household['construction'],$household['livelihood'],$household['assets']]))) ?></p>
 <?php if (isset($_SESSION['notice'])): ?>
     <?php $notice = $_SESSION['notice']; unset($_SESSION['notice']); ?>
     <?php if (is_array($notice) && is_string($notice['temporary_password'] ?? null)): ?>
@@ -99,7 +100,9 @@ require __DIR__ . '/../includes/header.php';
             <li><input type="checkbox" form="record-selection" name="ids[]" aria-label="Select record <?= (int)$member['id'] ?>" value="<?= (int)$member['id'] ?>">
                 <div class="household-member-info">
                     <strong><?= h($member['full_name']) ?></strong>
-                    <?php if ($member['representative']): ?><span class="household-representative-badge">Household representative</span><?php endif; ?>
+                    <small><?= h(implode(' · ',array_filter([$member['birth_date'] ? (new DateTimeImmutable($member['birth_date']))->diff(new DateTimeImmutable('today',new DateTimeZone('Asia/Manila')))->y.' years' : '',$member['sex'],$member['civil_status'],$member['mobile']]))) ?></small>
+                    <?php if ($member['assistance'] || $member['support_notes']): ?><details><summary>Assistance needs</summary><?= h($member['assistance'].' '.$member['support_notes']) ?></details><?php endif; ?>
+                    <?php if ($member['representative']): ?><span class="household-representative-badge">Household head</span><?php endif; ?>
                 </div>
                 <div class="household-member-actions">
                     <a class="btn btn-outline-secondary btn-sm" href="member.php?id=<?= $id ?>&amp;member=<?= (int)$member['id'] ?>">Edit member</a>

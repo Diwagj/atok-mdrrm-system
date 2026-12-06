@@ -119,15 +119,16 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
                     if (str_starts_with($phone, '+63')) {
                         $phone = '0' . substr($phone, 3);
                     }
-                    $query = $pdo->prepare('INSERT INTO evacuation_walkins(name,address,phone,latitude,longitude)
-                        VALUES(?,?,?,?,?) ON DUPLICATE KEY UPDATE id=LAST_INSERT_ID(id),
+                    $query = $pdo->prepare('INSERT INTO evacuation_walkins(name,address,phone,latitude,longitude,classification)
+                        VALUES(?,?,?,?,?,?) ON DUPLICATE KEY UPDATE id=LAST_INSERT_ID(id),
                         latitude=COALESCE(VALUES(latitude),latitude),longitude=COALESCE(VALUES(longitude),longitude)');
                     $query->execute([
                         $name,
                         $address,
                         $phone,
                         $latitude === '' ? null : $latitude,
-                        $longitude === '' ? null : $longitude
+                        $longitude === '' ? null : $longitude,
+                        in_array(posted('classification'),['Visitor','Transient','Unregistered'],true) ? posted('classification') : 'Unregistered'
                     ]);
                     $person = $pdo->lastInsertId();
                     $query = $pdo->prepare('SELECT c.name FROM evacuation_stays s JOIN evacuation_centers_history_labels c ON c.id=s.center_id
@@ -221,7 +222,7 @@ require __DIR__ . '/../includes/header.php';
             $rows = $pdo->query('SELECT h.id,h.address,h.barangay,m.full_name FROM households h LEFT JOIN household_representatives r ON r.household_id=h.id LEFT JOIN household_members m ON m.id=r.member_id WHERE h.archived_at IS NULL ORDER BY h.barangay,m.full_name,h.address,h.id');
 
             foreach ($rows as $row): ?>
-                <option value="<?= (int)$row['id'] ?>" <?= $householdId == $row['id'] ? 'selected' : '' ?>><?= h(($row['full_name'] ?? 'Representative not selected').' · '.$row['barangay'].' · '.$row['address']) ?></option>
+                <option value="<?= (int)$row['id'] ?>" <?= $householdId == $row['id'] ? 'selected' : '' ?>><?= h(($row['full_name'] ?? 'Household head not selected').' · '.$row['barangay'].' · '.$row['address']) ?></option>
             <?php endforeach; ?>
     </select></label>
 </form>
@@ -230,7 +231,7 @@ require __DIR__ . '/../includes/header.php';
         <?= csrfField() ?>
         <p>All current household members are selected by default. Uncheck anyone who has not arrived; people already staying here are marked.</p>
             <?php
-            $query = $pdo->prepare('SELECT m.id,m.full_name,s.id AS stay FROM household_members m LEFT JOIN evacuation_stays s ON s.member_id=m.id AND s.left_at IS NULL WHERE household_id=? AND m.archived_at IS NULL ORDER BY m.full_name,m.id');
+            $query = $pdo->prepare('SELECT m.id,m.full_name,m.sex,m.assistance,TIMESTAMPDIFF(YEAR,m.birth_date,CURRENT_DATE) AS age,s.id AS stay FROM household_members m LEFT JOIN evacuation_stays s ON s.member_id=m.id AND s.left_at IS NULL WHERE household_id=? AND m.archived_at IS NULL ORDER BY m.full_name,m.id');
             $query->execute([$householdId]);
             $available = 0;
 
@@ -241,7 +242,7 @@ require __DIR__ . '/../includes/header.php';
                 $checked = !$member['stay'] && (!$error || in_array((string)$member['id'], (array)($_POST['members'] ?? []),true));
             ?>
         <label class="d-block"><input type="checkbox" name="members[]" value="<?= (int)$member['id'] ?>" <?= $member['stay'] ? 'disabled' : '' ?> <?= $checked ? 'checked' : '' ?>>
-            <?= h($member['full_name']) ?> <?= $member['stay'] ? '· Already staying' : '' ?>
+            <?= h($member['full_name']) ?> <?= h(implode(' · ',array_filter([$member['age'] !== null ? $member['age'].' years' : '',$member['sex'],$member['assistance']]))) ?> <?= $member['stay'] ? '· Already staying' : '' ?>
         </label>
     <?php endforeach; ?>
     <?php if ($available): ?>
@@ -255,6 +256,9 @@ require __DIR__ . '/../includes/header.php';
 <form method="post" action="?id=<?= (int)$id ?>&amp;tab=walkin&amp;action=add<?= $embedQuery ?>" class="walkin-register-form form-panel workflow-form">
     <?= csrfField() ?>
     <h2 class="h5">Register and check in a walk-in</h2>
+    <label>Classification<select class="form-select" name="classification">
+        <?php foreach (['Unregistered','Visitor','Transient'] as $kind): ?><option <?= posted('classification') === $kind ? 'selected' : '' ?>><?= $kind ?></option><?php endforeach; ?>
+    </select></label>
     <div class="row g-2">
         <label class="col-md-6">Full name<input class="form-control" name="name" maxlength="100" required value="<?= h(posted('name')) ?>"></label>
         <label class="col-md-6">Mobile number (personal or guardian)<input class="form-control" type="tel" name="phone" maxlength="13" pattern="(?:09[0-9]{9}|\+639[0-9]{9})" title="Use 09 or +639 followed by nine digits." required value="<?= h(posted('phone')) ?>"></label>
@@ -291,7 +295,7 @@ require __DIR__ . '/../includes/header.php';
             <tbody>
                 <?php foreach (array_slice($matches,0,20) as $row): ?>
                     <tr>
-                        <td><?= h($row['name']) ?></td>
+                        <td><?= h($row['name']) ?> <?= h($row['classification'] ?? '') ?></td>
                         <td><?= h($row['address']) ?></td>
                         <td><?= h($row['phone']) ?></td>
                         <td><?= $row['stay'] ? h($row['active_center']) : 'Not staying' ?></td>
@@ -316,7 +320,7 @@ require __DIR__ . '/../includes/header.php';
         (int)$query->fetchColumn(),
         (int)filter_input(INPUT_GET, 'page', FILTER_VALIDATE_INT)
     );
-    $query = $pdo->prepare("SELECT s.*,COALESCE(m.full_name,w.name) AS person FROM evacuation_stays s
+    $query = $pdo->prepare("SELECT s.*,w.classification,COALESCE(m.full_name,w.name) AS person FROM evacuation_stays s
         LEFT JOIN household_members_history_labels m ON m.id=s.member_id LEFT JOIN evacuation_walkins w ON w.id=s.walkin_id
         WHERE s.center_id=? AND $where ORDER BY s.id DESC LIMIT 10 OFFSET $offset");
     $query->execute([$id]);
@@ -330,7 +334,7 @@ require __DIR__ . '/../includes/header.php';
             <thead><tr><th>Person</th><th>Arrived</th><th>Left</th><th>Action</th></tr></thead>
             <tbody><?php foreach ($stays as $stay): ?>
                     <tr>
-                        <td><strong><?= h($stay['person']) ?></strong></td>
+                        <td><strong><?= h($stay['person']) ?></strong> <?= h($stay['classification'] ?? '') ?></td>
                         <td class="log-time"><?= h($stay['arrived_at']) ?></td>
                         <td class="log-time"><?= h($stay['left_at'] ?? 'Currently staying') ?></td>
                         <td><?php if (!$stay['left_at']): ?>

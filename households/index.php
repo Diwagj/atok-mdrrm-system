@@ -47,10 +47,10 @@ if ($printAll) {
     require_once __DIR__ . '/../includes/report_pdf.php';
     $rows = [];
     foreach ($query as $row) {
-        $rows[] = [$row['full_name'] ?? 'Representative not selected', $row['barangay'], $row['address'], $row['people']];
+        $rows[] = [$row['full_name'] ?? 'Household head not selected', $row['barangay'], $row['address'], $row['people']];
     }
     $scope = 'Barangay: '.($area ?: 'All').' | Search: '.($search ?: 'All').' | '.($affected ? 'Affected households' : 'All households');
-    printHistoryList('Household registry', $scope, ['Representative','Barangay','Address / landmark','Members'], $rows, [45,30,73,20]);
+    printHistoryList('Household registry', $scope, ['Household head','Barangay','Address / landmark','Members'], $rows, [45,30,73,20]);
 }
 
 $pageTitle = 'Household registry';
@@ -81,10 +81,10 @@ require __DIR__ . '/../includes/header.php';
             <article class="household-card">
                 <div class="household-card-heading">
                     <label class="household-card-select">
-                        <input type="checkbox" form="record-selection" name="ids[]" aria-label="Select household <?= h($row['full_name'] ?? 'Representative not selected') ?>" value="<?= (int)$row['id'] ?>" data-household-layout="cards">
+                        <input type="checkbox" form="record-selection" name="ids[]" aria-label="Select household <?= h($row['full_name'] ?? 'Household head not selected') ?>" value="<?= (int)$row['id'] ?>" data-household-layout="cards">
                         <span class="visually-hidden">Select for archive</span>
                     </label>
-                    <h2><?= h($row['full_name'] ?? 'Representative not selected') ?></h2>
+                    <h2><?= h($row['full_name'] ?? 'Household head not selected') ?></h2>
                 </div>
                 <p><?= h($row['barangay'].' · '.$row['address']) ?></p>
                 <p class="household-card-count"><?= (int)$row['people'] ?> member<?= (int)$row['people'] === 1 ? '' : 's' ?></p>
@@ -94,11 +94,11 @@ require __DIR__ . '/../includes/header.php';
     </div>
 <div class="table-responsive household-list-table">
         <table class="table household-table">
-            <thead><tr><th>Select</th><th>Representative</th><th>Barangay</th><th>Address / landmark</th><th class="summary-count">Members</th><th>Record</th></tr></thead>
+            <thead><tr><th>Select</th><th>Household head</th><th>Barangay</th><th>Address / landmark</th><th class="summary-count">Members</th><th>Record</th></tr></thead>
             <tbody>
                 <?php foreach ($households as $row): ?>
                     <tr>
-                        <td><input type="checkbox" form="record-selection" name="ids[]" aria-label="Select record <?= (int)$row['id'] ?>" value="<?= (int)$row['id'] ?>" data-household-layout="table"></td><td><?= h($row['full_name'] ?? 'Representative not selected') ?></td>
+                        <td><input type="checkbox" form="record-selection" name="ids[]" aria-label="Select record <?= (int)$row['id'] ?>" value="<?= (int)$row['id'] ?>" data-household-layout="table"></td><td><?= h($row['full_name'] ?? 'Household head not selected') ?></td>
                         <td><?= h($row['barangay']) ?></td><td><?= h($row['address']) ?></td><td class="summary-count"><?= (int)$row['people'] ?></td>
                         <td><a class="btn btn-outline-secondary" href="view.php?id=<?= (int)$row['id'] ?>">View</a></td>
                     </tr>
