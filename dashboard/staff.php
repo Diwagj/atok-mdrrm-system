@@ -152,6 +152,9 @@ require __DIR__ . '/../includes/weather.php';
 
 ?>
 <section class="dashboard-card pagasa-summary mt-3" data-live="weather" aria-labelledby="weather-summary-title">
+    <?php if ($bulletin): ?>
+        <?php $forecastHeading = 'weather-summary-title'; require __DIR__.'/../includes/forecast.php'; ?>
+    <?php else: ?>
     <h2 class="h4" id="weather-summary-title">PAGASA weather</h2>
     <p class="pagasa-location">Northern Luzon regional forecast, including Atok; values are regional, not Atok station measurements.</p>
     <?php if ($weatherCheckedLabel): ?><p class="small">Last source check: <?= h($weatherCheckedLabel) ?> Philippine time.</p><?php endif; ?>
@@ -163,6 +166,7 @@ require __DIR__ . '/../includes/weather.php';
         <?php if ($regionalIssued): ?><p class="pagasa-issued"><strong>Issued at: <?= h($regionalIssued) ?></strong></p><?php endif; ?>
     <?php else: ?>
         <p role="status">A current PAGASA regional forecast could not be verified. No forecast values are shown.</p>
+    <?php endif; ?>
     <?php endif; ?>
     <p class="pagasa-summary-status">
         <strong>Official PAGASA regional advisories:</strong>

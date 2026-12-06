@@ -16,6 +16,18 @@ require __DIR__ . '/tabs.php';
 require __DIR__ . '/../includes/weather.php';
 ?>
 <section class="dashboard-card pagasa-panel" data-live="weather" aria-labelledby="weather-title">
+    <?php if ($bulletin): ?>
+        <?php $forecastHeading = 'weather-title'; require __DIR__.'/../includes/forecast.php'; ?>
+        <?php if ($forecast): ?>
+            <details class="mb-3">
+                <summary>Northern Luzon day and night temperatures</summary>
+                <p>Regional forecast issued <?= h($regionalIssued) ?></p>
+                <?php foreach (['day'=>'Day','night'=>'Night'] as $period=>$label): ?>
+                    <p><?= $label ?> · <?= h($forecast['periods'][$period]['low']) ?>–<?= h($forecast['periods'][$period]['high']) ?> °C</p>
+                <?php endforeach; ?>
+            </details>
+        <?php endif; ?>
+    <?php else: ?>
     <h2 class="h4" id="weather-title">PAGASA Northern Luzon regional forecast</h2>
     <p class="pagasa-location">Published area: Northern Luzon, including Atok. These are regional forecast values, not measurements taken in Atok.</p>
     <?php if ($regionalIssued): ?><p class="pagasa-issued"><strong>Issued at: <?= h($regionalIssued) ?></strong></p><?php endif; ?>
@@ -35,6 +47,7 @@ require __DIR__ . '/../includes/weather.php';
         </div>
     <?php else: ?>
         <p role="status">A current PAGASA Northern Luzon regional forecast could not be verified. No forecast values are shown; check the official bulletin below.</p>
+    <?php endif; ?>
     <?php endif; ?>
     <h3 class="h5">Official regional advisories</h3>
     <?php if ($regionalAdvisories): ?>

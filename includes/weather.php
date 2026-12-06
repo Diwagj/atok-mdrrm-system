@@ -169,3 +169,43 @@ $weatherCheckedLabel = $weatherChecked
         ->setTimezone(new DateTimeZone('Asia/Manila'))
         ->format('M j, g:i A')
     : null;
+
+// Keep the national synopsis, weather and winds from the same dated issue.
+$bulletin = null;
+$national = fetchPagasa('national', 'https://www.pagasa.dost.gov.ph/weather');
+$zone = new DateTimeZone('Asia/Manila');
+$now = new DateTimeImmutable('now', $zone);
+if ($national) {
+    $doc = new DOMDocument();
+    $doc->loadHTML('<?xml encoding="UTF-8">' . $national, LIBXML_NONET | LIBXML_NOERROR | LIBXML_NOWARNING);
+    $path = new DOMXPath($doc);
+    $stamp = $path->query('//b[contains(.,"Issued at:")]')->item(0);
+    $synopsis = $path->query('//div[normalize-space(.)="Synopsis"]/following-sibling::div[1]')->item(0);
+    $issue = $stamp ? DateTimeImmutable::createFromFormat('!g:i A, d F Y', trim(str_replace('Issued at:', '', pagasaText($stamp))), $zone) : false;
+    // PAGASA occasionally posts the next issue a few minutes early.
+    if ($issue && $issue > $now) unset($_SESSION['pagasa_weather']['national']);
+    if ($issue && $issue <= $now && $now->getTimestamp() - $issue->getTimestamp() < 86400 && $synopsis) {
+        $bulletin = ['issued'=>$issue->format('g:i A, d F Y'), 'synopsis'=>pagasaText($synopsis)];
+        foreach (['weather'=>'Forecast Weather Conditions','wind'=>'Forecast Wind and Coastal Water Conditions'] as $kind=>$heading) {
+            $best = 0;
+            $rows = $path->query("//h3[normalize-space(.)='$heading']/following-sibling::table[1]//tr[td]");
+            foreach ($rows as $row) {
+                $cells = [];
+                foreach ($path->query('./td', $row) as $cell) $cells[] = pagasaText($cell);
+                if (count($cells) !== 4) continue;
+                $score = 0;
+                foreach (['rest of the country','rest of Luzon','Northern Luzon','Cordillera','CAR','Benguet','Atok'] as $rank=>$place) {
+                    if (preg_match('/\b'.preg_quote($place,'/').'\b/i', $cells[0])) $score = $rank + 1;
+                }
+                if ($score > $best) {
+                    $bulletin[$kind] = $cells;
+                    $best = $score;
+                }
+            }
+        }
+        if (empty($bulletin['weather'])) $bulletin = null;
+    }
+}
+$mapArea = json_decode(file_get_contents(__DIR__.'/../assets/data/atok.geojson'), true);
+[$latSun, $lngSun] = $mapArea['properties']['opening_view'];
+$rise = date_sun_info($now->setTime(12, 0)->getTimestamp(), $latSun, $lngSun)['sunrise'];
