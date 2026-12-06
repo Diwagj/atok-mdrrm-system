@@ -3,7 +3,7 @@
 
 require __DIR__ . '/../includes/session.php';
 
-$user = requireRole('staff');
+$user = requirePermission('dashboard.view');
 
 $pageTitle = 'PAGASA weather';
 

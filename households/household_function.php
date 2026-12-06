@@ -3,7 +3,8 @@
 
 require_once __DIR__ . '/../includes/session.php';
 
-$user = requireRole('staff');
+$user = requirePermission('households.view');
+requireWritePermissionOnPost('households.manage');
 const REASONS = ['Monitored', 'Affected', 'Monitored and affected'];
 const VULNERABILITY = ['Not assessed', 'No additional need identified', 'Additional assistance needed'];
 

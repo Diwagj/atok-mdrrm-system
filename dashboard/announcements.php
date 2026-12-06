@@ -1,6 +1,6 @@
 <?php
 require __DIR__ . '/../includes/session.php';
-requireRole('resident');
+requirePermission('announcements.view');
 $pageTitle = 'Announcements';
 require __DIR__ . '/../includes/header.php';
 ?>

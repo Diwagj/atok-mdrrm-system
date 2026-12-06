@@ -3,7 +3,7 @@
 
 require __DIR__ . '/../includes/session.php';
 
-$user = requireRole('staff');
+$user = requirePermission('dashboard.view');
 
 $pageTitle = 'Staff dashboard';
 
@@ -56,6 +56,42 @@ $query = $pdo->prepare("SELECT COALESCE(SUM(i.quantity),0) FROM distribution_ite
 $query->execute([$distributionFrom, $distributionThrough, $area, $area]);
 $recentUnits = (int) $query->fetchColumn();
 ?>
+<div class="quick-actions quick-actions--wide">
+    <?php if (can('incidents.record')): ?>
+    <a class="quick-action quick-action--primary" href="../incidents/add.php" data-modal data-modal-title="Record an incident">
+        <span class="quick-action__icon"><svg class="icon" aria-hidden="true"><use href="#i-plus"/></svg></span>
+        <span><strong>Record an incident</strong><small>Log a report from a call or walk-in</small></span>
+    </a>
+    <?php endif; ?>
+    <?php if (can('incidents.view') && (int)$incidentStatusTotals['pending'] > 0): ?>
+    <a class="quick-action quick-action--alert" href="../incidents/index.php?status=Pending&amp;barangay=<?= urlencode($area) ?>">
+        <span class="quick-action__icon"><svg class="icon" aria-hidden="true"><use href="#i-report"/></svg></span>
+        <span><strong><?= (int)$incidentStatusTotals['pending'] ?> waiting for review</strong><small>Open the pending reports</small></span>
+    </a>
+    <?php endif; ?>
+    <?php if (can('households.manage')): ?>
+    <a class="quick-action" href="../households/form.php" data-modal data-modal-title="Add household">
+        <span class="quick-action__icon"><svg class="icon" aria-hidden="true"><use href="#i-family"/></svg></span>
+        <span><strong>Add a household</strong><small>Register a family in the registry</small></span>
+    </a>
+    <?php endif; ?>
+    <?php if (can('relief.view')): ?>
+    <a class="quick-action" href="../relief_distribution.php">
+        <span class="quick-action__icon"><svg class="icon" aria-hidden="true"><use href="#i-truck"/></svg></span>
+        <span><strong><?= can('relief.manage') ? 'Give out relief goods' : 'Relief distribution' ?></strong><small><?= can('relief.manage') ? 'Record goods issued to households' : 'View what has been given out' ?></small></span>
+    </a>
+    <?php endif; ?>
+    <?php if (!can('incidents.record')): ?>
+    <a class="quick-action quick-action--primary" href="../incidents/index.php">
+        <span class="quick-action__icon"><svg class="icon" aria-hidden="true"><use href="#i-report"/></svg></span>
+        <span><strong>Incident reports</strong><small>See the latest reports and their status</small></span>
+    </a>
+    <a class="quick-action" href="../evacuation/index.php">
+        <span class="quick-action__icon"><svg class="icon" aria-hidden="true"><use href="#i-shelter"/></svg></span>
+        <span><strong>Evacuation centers</strong><small>Capacity and who is staying</small></span>
+    </a>
+    <?php endif; ?>
+</div>
 <form method="get" class="dashboard-filter filter-panel">
     <label>Barangay
         <select class="form-select" name="barangay">

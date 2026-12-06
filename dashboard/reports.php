@@ -3,7 +3,7 @@
 
 require __DIR__ . '/../includes/session.php';
 
-$user = requireRole('staff');
+$user = requirePermission('reports.view');
 
 // Pluralize count labels and stock units for display.
 function pluralize(string $word, int $count): string

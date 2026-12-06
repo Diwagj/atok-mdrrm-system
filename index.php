@@ -3,7 +3,7 @@
 
 require __DIR__ . '/includes/session.php';
 if ($user) {
-    go($user['must_change'] ? 'change_password.php' : 'dashboard/' . $user['role'] . '.php');
+    go($user['must_change'] ? 'change_password.php' : homePageFor($user['role']));
 }
 $email = is_string($_SESSION['login_email'] ?? null) ? $_SESSION['login_email'] : '';
 $error = is_string($_SESSION['login_error'] ?? null) ? $_SESSION['login_error'] : '';
@@ -13,8 +13,17 @@ $pageTitle = 'Sign in';
 
 require __DIR__ . '/includes/header.php';
 ?>
-<h1>Atok MDRRMO Public Information and Services</h1>
-<div class="login-page-grid">
+<section class="hero" aria-labelledby="page-title">
+    <div>
+        <p class="hero__kicker">Municipality of Atok · Benguet</p>
+        <h1 id="page-title">Atok MDRRMO Public Information and Services</h1>
+        <p class="hero__lead">Report an incident, follow what the office is doing about it, and read notices from the MDRRM Office. In an emergency, call first using the numbers below.</p>
+        <ol class="hero__steps">
+            <li><span>1</span> Sign in with your resident or staff account</li>
+            <li><span>2</span> Send a report or check an update</li>
+            <li><span>3</span> Get notified when the office responds</li>
+        </ol>
+    </div>
     <section class="login-panel" aria-labelledby="sign-in-heading">
         <h2 id="sign-in-heading">Sign in</h2>
         <p>Use your resident or staff account to access this system.</p>
@@ -33,6 +42,8 @@ require __DIR__ . '/includes/header.php';
             <p class="mb-0">Use this system for Atok MDRRMO services. Information you submit, including personal details, is used by the office for incident response and official records. Do not share your password.</p>
         </div>
     </section>
+</section>
+<div class="login-page-grid">
     <aside class="public-info" aria-label="Emergency information">
         <section class="hotline-panel" aria-labelledby="hotline-heading">
             <h2 class="h4" id="hotline-heading">Emergency hotlines</h2>

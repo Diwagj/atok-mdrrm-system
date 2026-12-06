@@ -2,7 +2,7 @@
 // Pass the current barangay along when switching dashboard sections.
 
 
-if (!isset($user) || $user['role'] !== 'staff') {
+if (!isset($user) || !can('dashboard.view')) {
     http_response_code(403);
     exit();
 }

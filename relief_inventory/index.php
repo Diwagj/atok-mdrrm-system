@@ -3,7 +3,14 @@
 
 require __DIR__ . '/../includes/session.php';
 
-$user = requireRole('staff');
+$user = requirePermission('relief.view');
+if (($_GET['action'] ?? '') !== '' || isset($_GET['id'])) {
+    requirePermission('relief.manage');
+}
+requireWritePermissionOnPost('relief.manage');
+if (!can('relief.manage')) {
+    stripWriteControls();
+}
 $editing = isset($_GET['id']);
 $adding = ($_GET['action'] ?? '') === 'add';
 $managing = $editing || $adding;

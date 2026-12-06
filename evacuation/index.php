@@ -4,7 +4,14 @@
 require __DIR__ . '/../includes/session.php';
 require_once __DIR__ . '/../map/boundary.php';
 
-$user = requireRole('staff');
+$user = requirePermission('evacuation.view');
+if (($_GET['action'] ?? '') !== '' || isset($_GET['id'])) {
+    requirePermission('evacuation.manage');
+}
+requireWritePermissionOnPost('evacuation.manage');
+if (!can('evacuation.manage')) {
+    stripWriteControls();
+}
 
 if (isset($_GET['print']) && !isset($_GET['id']) && !isset($_GET['action'])) {
     $printId = filter_input(INPUT_GET, 'print', FILTER_VALIDATE_INT);

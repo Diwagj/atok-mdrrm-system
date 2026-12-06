@@ -9,7 +9,7 @@ $reference =
     'ATOK-IR-' . substr($report['reported_at'], 0, 4) . '-' . str_pad($report['id'], 4, '0', STR_PAD_LEFT);
 
 if ($_SERVER['REQUEST_METHOD'] === 'GET' && isset($_GET['copy'])) {
-    requireRole('staff');
+    requirePermission('incidents.pdf');
     require_once __DIR__ . '/../includes/report_pdf.php';
     $pdf = startOfficeReport('Community emergency and incident report');
     $pdf->fields([
@@ -35,7 +35,7 @@ if ($_SERVER['REQUEST_METHOD'] === 'GET' && isset($_GET['copy'])) {
     $pdf->section('III. Incident narrative');
     $pdf->lineText($report['description']);
 
-    if ($user['role'] === 'staff') {
+    if (can('incidents.pdf')) {
         $pdf->section('Response history');
         $query = $pdo->prepare('SELECT a.recorded_at,a.action_taken,a.remarks,t.name,s.full_name FROM response_actions a
             LEFT JOIN response_teams_history_labels t ON t.id=a.team_id JOIN accounts_history_labels s ON s.id=a.staff_id WHERE a.incident_id=? ORDER BY a.recorded_at,a.id');
@@ -53,26 +53,37 @@ if ($_SERVER['REQUEST_METHOD'] === 'GET' && isset($_GET['copy'])) {
             $pdf->table(['Recorded','Action','Team','Remarks','Staff'], $rows, [33,27,28,58,30]);
         }
     }
-    if ($user['role'] === 'staff') {
+    if (can('incidents.pdf')) {
         $pdf->signatureBlock(['Prepared by', 'Verified by', 'Noted by']);
     }
     $pdf->Output('I', $reference . '.pdf');
     exit();
 }
-$staff = $user['role'] === 'staff';
+$staff = can('incidents.view');
+$canVerify = can('incidents.verify');
+$myTeamIds = $canVerify ? [] : myTeamIds($pdo, (int) $user['id']);
 $error = '';
 
 if ($_SERVER['REQUEST_METHOD'] === 'POST') {
-    $user = requireRole('staff');
+    $user = requirePermission('incidents.respond');
     $action = posted('action');
     $remarks = trim(posted('remarks'));
     $teamId = null;
+    $oldStatus = '';
+
+    // Responders may only record progress or complete work. Verifying, rejecting, assigning,
+    // cancelling and resuming are for the dispatcher (staff or administrator).
+    if (!$canVerify && !in_array($action, ['Complete', 'Record progress'], true)) {
+        http_response_code(403);
+        exit('Access denied.');
+    }
 
     try {
         $pdo->beginTransaction();
         $query = $pdo->prepare('SELECT status FROM incidents WHERE id=? FOR UPDATE');
         $query->execute([$id]);
         $status = $query->fetchColumn();
+        $oldStatus = (string) $status;
 
         if ($remarks === '' || mb_strlen($remarks) > 500) {
             throw new DomainException('Record a short action remark (up to 500 characters).');
@@ -103,6 +114,9 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
 
             if (!$query->fetchColumn()) {
                 throw new DomainException('Activate the team before resuming dispatch.');
+            }
+            if (!$canVerify && !in_array((int) $teamId, $myTeamIds, true)) {
+                throw new DomainException('You can only update incidents that are assigned to your own team.');
             }
             $query = $pdo->prepare(
                 'SELECT status FROM incident_assignments WHERE incident_id=? AND team_id=?'
@@ -148,6 +162,7 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
         );
         $query->execute([$id, $teamId, $user['id'], $action, $remarks, $status]);
         $pdo->commit();
+        notifyIncidentUpdated($pdo, $user, (int) $id, $action, $oldStatus, $status, $teamId ? (int) $teamId : null);
         go('incidents/view.php?id=' . $id);
     } catch (DomainException | PDOException $exception) {
         if ($pdo->inTransaction()) {
@@ -160,7 +175,7 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
     }
 }
 
-if ($user['role'] === 'staff') {
+if ($staff) {
     $history = $pdo->prepare('SELECT a.*,t.name,s.full_name FROM response_actions a LEFT JOIN response_teams_history_labels t ON t.id=a.team_id JOIN accounts_history_labels s ON s.id=a.staff_id WHERE incident_id=? AND a.history_archived_at IS NULL ORDER BY a.id DESC');
     $history->execute([$id]);
 }
@@ -204,7 +219,7 @@ require __DIR__ . '/../includes/header.php';
     $hasActiveAssignment = in_array('Assigned', array_column($assignments, 'status'), true);
     ?>
     <?php if ($error): ?><p role="alert"><?= h($error) ?></p><?php endif; ?>
-    <?php if (!$hasActiveAssignment && in_array($report['status'], ['Pending','Verified','Responding'], true)): ?>
+    <?php if ($canVerify && !$hasActiveAssignment && in_array($report['status'], ['Pending','Verified','Responding'], true)): ?>
         <section aria-labelledby="incident-response">
             <h2 class="h4 mt-4" id="incident-response">Incident response</h2>
             <form method="post" class="w-100 mb-3 form-panel workflow-form">
@@ -236,7 +251,7 @@ require __DIR__ . '/../includes/header.php';
 <?php if ($assignments): ?><h2 class="h4 mt-4">Assigned response teams</h2><?php endif; ?>
 <?php foreach ($assignments as $assignment): ?>
     <h3 class="h5"><?= h($assignment['name']) ?> · <?= h($assignment['status']) ?></h3>
-    <?php if ($assignment['status'] !== 'Completed'): ?>
+    <?php if ($assignment['status'] !== 'Completed' && can('incidents.respond') && ($canVerify || ($assignment['status'] !== 'Cancelled' && in_array((int)$assignment['team_id'], $myTeamIds, true)))): ?>
         <form method="post" class="w-100 mb-3 form-panel workflow-form">
             <?= csrfField() ?>
             <input type="hidden" name="team" value="<?= (int)$assignment['team_id'] ?>">
@@ -247,7 +262,7 @@ require __DIR__ . '/../includes/header.php';
             <?php else: ?>
                 <button class="btn btn-primary" name="action" value="Complete">Complete assignment</button>
                 <button class="btn btn-outline-secondary" name="action" value="Record progress">Record progress</button>
-                <button class="btn btn-outline-danger" name="action" value="Cancel">Cancel assignment</button>
+                <?php if ($canVerify): ?><button class="btn btn-outline-danger" name="action" value="Cancel">Cancel assignment</button><?php endif; ?>
             <?php endif; ?>
         </form>
     <?php endif; ?>

@@ -3,7 +3,7 @@
 
 require __DIR__ . '/includes/session.php';
 
-$user = requireRole('staff');
+$user = requirePermission('announcements.manage');
 $categories = [
     'Disaster advisory',
     'Evacuation instructions',

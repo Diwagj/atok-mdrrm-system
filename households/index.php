@@ -60,19 +60,20 @@ require __DIR__ . '/../includes/header.php';
 ?>
 <h1>Household registry</h1>
 <p class="household-intro">Search the household records by member, barangay, or address. Open a record to review household details and manage members.</p>
-<p class="household-page-actions"><a class="btn btn-primary" href="form.php">Add household</a>
-<a class="btn btn-outline-secondary" target="_blank" rel="noopener" href="?q=<?= urlencode($search) ?>&amp;affected=<?= (int)$affected ?>&amp;barangay=<?= urlencode($area) ?>&amp;print=1">Print list</a></p>
-<form method="get" class="household-filter filter-panel">
+<p class="household-page-actions"><a class="btn btn-primary" href="form.php" data-modal data-modal-title="Add household">Add household</a>
+<a class="btn btn-outline-secondary" target="_blank" rel="noopener" data-live-sync data-live-extra="print=1" href="?q=<?= urlencode($search) ?>&amp;affected=<?= (int)$affected ?>&amp;barangay=<?= urlencode($area) ?>&amp;print=1">Print list</a></p>
+<form method="get" class="household-filter filter-panel" data-live>
     <input type="hidden" name="affected" value="<?= (int)$affected ?>">
     <input type="hidden" name="barangay" value="<?= h($area) ?>">
     <h2 class="h5">Find a household</h2>
     <?php if ($affected): ?><p class="household-filter-note">Affected households · <?= h($area ?: "All barangays") ?></p><?php endif; ?>
     <div class="household-filter-controls">
-        <label>Search by person, barangay or address<input class="form-control" name="q" value="<?= h($search) ?>"></label>
+        <label>Search by person, barangay or address<input class="form-control" type="search" name="q" value="<?= h($search) ?>" autocomplete="off" placeholder="Start typing to filter. Press / to jump here"></label>
         <button class="btn btn-primary">Search</button>
         <a class="btn btn-outline-secondary" href="index.php">Clear search</a>
     </div>
 </form>
+<div data-live-results aria-live="polite">
 <p class="household-results-summary" role="status"><strong><?= $total ?></strong> matching households <?php if (!$printAll): ?><span>Page <?= $page ?> of <?= $pages ?></span><?php endif; ?></p>
 <?php if (!$total): ?><p class="empty-state">No households match this search. Try another name, barangay, or address.</p><?php else: ?>
     <?php $archiveType = 'households'; require __DIR__ . '/../includes/archive_selection.php'; ?>
@@ -99,4 +100,5 @@ require __DIR__ . '/../includes/header.php';
     <?php if ($page < $pages): ?><a class="btn btn-outline-secondary" href="?q=<?= urlencode($search) ?>&amp;affected=<?= (int)$affected ?>&amp;barangay=<?= urlencode($area) ?>&amp;page=<?= $page+1 ?>">Next</a><?php endif; ?>
     <?php endif; ?>
 </nav>
+</div>
 <?php require __DIR__ . '/../includes/footer.php'; ?>

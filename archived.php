@@ -1,6 +1,6 @@
 <?php
 require __DIR__ . '/includes/session.php';
-$user = requireRole('staff');
+$user = requirePermission('archive.manage');
 
 // Table names are chosen only from this list. The record ID is always bound.
 $types = ['households'=>'Households','household_members'=>'Household members', 'response_teams'=>'Response teams', 'evacuation_centers'=>'Evacuation centers',

@@ -3,7 +3,14 @@
 
 require __DIR__ . '/includes/session.php';
 
-$user = requireRole('staff');
+$user = requirePermission('relief.view');
+if (isset($_GET['members']) || ($_GET['action'] ?? '') !== '') {
+    requirePermission('relief.manage');
+}
+requireWritePermissionOnPost('relief.manage');
+if (!can('relief.manage')) {
+    stripWriteControls();
+}
 if (isset($_GET['members'])) {
     $query = $pdo->prepare('SELECT m.full_name FROM household_members m JOIN households h ON h.id=m.household_id
         WHERE m.household_id=? AND m.active=1 AND h.registry_reason IN ("Affected","Monitored and affected") ORDER BY m.full_name');

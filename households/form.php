@@ -2,6 +2,7 @@
 // Add and edit use the same address, contact, and assessment fields.
 
 require __DIR__ . '/household_function.php';
+requirePermission('households.manage');
 require_once __DIR__ . '/../map/boundary.php';
 
 $editing = isset($_GET['id']);

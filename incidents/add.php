@@ -4,7 +4,12 @@
 require __DIR__ . '/access.php';
 require_once __DIR__ . '/../map/boundary.php';
 
-$staff = $user['role'] === 'staff';
+$staff = can('incidents.record');
+
+if (!$staff && !can('incidents.report')) {
+    http_response_code(403);
+    exit('Access denied.');
+}
 $name = '';
 $phone = '';
 $source = $staff ? 'Walk-in' : 'Resident';
@@ -105,6 +110,7 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
                 $query->execute([$id, $mime, $image]);
             }
             $pdo->commit();
+            notifyIncidentReported($pdo, $user, (int) $id);
             go('incidents/view.php?id=' . $id);
         } catch (PDOException $exception) {
             if ($pdo->inTransaction()) {

@@ -3,7 +3,14 @@
 
 require __DIR__ . '/../includes/session.php';
 
-$user = requireRole('staff');
+$user = requirePermission('evacuation.view');
+if (($_GET['action'] ?? '') !== '') {
+    requirePermission('evacuation.manage');
+}
+requireWritePermissionOnPost('evacuation.manage');
+if (!can('evacuation.manage')) {
+    stripWriteControls();
+}
 
 require_once __DIR__ . '/../map/boundary.php';
 

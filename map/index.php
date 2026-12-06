@@ -4,7 +4,7 @@
 require __DIR__ . '/../includes/session.php';
 
 $user = requireLogin();
-$user = requireRole($user['role']);
+$user = requirePermission('map.view');
 
 require_once __DIR__ . '/boundary.php';
 
@@ -18,7 +18,7 @@ $queries = [
         WHERE archived_at IS NULL AND status='Open' AND latitude IS NOT NULL AND longitude IS NOT NULL"
 ];
 
-if ($user['role'] === 'staff') {
+if (can('map.households')) {
     $queries[
         'households'
     ] = "SELECT registry_reason AS label,'Household' AS status,barangay,latitude,longitude FROM households
@@ -62,7 +62,7 @@ require __DIR__ . '/../includes/header.php';
     <li><span class="map-legend-symbol"><?= mapIcon('road') ?></span> Road obstruction</li>
     <li><span class="map-legend-symbol"><?= mapIcon('emergency') ?></span> Other emergency</li>
     <li><span class="map-legend-symbol"><?= mapIcon('center') ?></span> Open evacuation center</li>
-    <?php if ($user['role'] === 'staff'): ?><li><span class="map-legend-symbol"><?= mapIcon('household') ?></span> Household (staff only)</li><?php endif; ?>
+    <?php if (can('map.households')): ?><li><span class="map-legend-symbol"><?= mapIcon('household') ?></span> Household (staff only)</li><?php endif; ?>
 </ul>
 <div class="d-flex flex-wrap gap-2 mb-2">
     <button class="btn btn-outline-secondary" id="show-atok" disabled>Show all Atok</button>

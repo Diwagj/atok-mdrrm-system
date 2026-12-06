@@ -122,6 +122,8 @@ function requireLogin(): array
     return $user;
 }
 
+// Kept for the pages that check a single role. Administrators pass any staff check; every other role must match exactly.
+// New code should call requirePermission() from permissions.php instead.
 function requireRole(string $role): array
 {
     $user = requireLogin();
@@ -129,9 +131,11 @@ function requireRole(string $role): array
     if ($user['must_change']) {
         go('change_password.php');
     }
-    if ($user['role'] !== $role) {
+    if ($user['role'] !== $role && !($user['role'] === 'admin' && $role === 'staff')) {
         http_response_code(403);
         exit('Access denied.');
     }
     return $user;
 }
+
+require_once __DIR__ . '/permissions.php';

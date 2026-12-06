@@ -3,7 +3,14 @@
 
 require __DIR__ . '/../includes/session.php';
 
-$user = requireRole('staff');
+$user = requirePermission('relief.view');
+if (($_GET['action'] ?? '') !== '' || isset($_GET['issue'])) {
+    requirePermission('relief.manage');
+}
+requireWritePermissionOnPost('relief.manage');
+if (!can('relief.manage')) {
+    stripWriteControls();
+}
 $today = $pdo->query('SELECT CURRENT_DATE')->fetchColumn();
 $adding = ($_GET['action'] ?? '') === 'add';
 $correcting = ($_GET['action'] ?? '') === 'correct';

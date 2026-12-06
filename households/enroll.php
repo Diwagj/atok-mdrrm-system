@@ -2,6 +2,7 @@
 // Link the new resident login to an existing active household member.
 
 require __DIR__ . '/household_function.php';
+requirePermission('households.manage');
 require_once __DIR__ . '/../includes/password.php';
 
 $id = householdId();

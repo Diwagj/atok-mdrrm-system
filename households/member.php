@@ -2,6 +2,7 @@
 // Membership and login access are separate. Restoring access does not reset a password.
 
 require __DIR__ . '/household_function.php';
+requirePermission('households.manage');
 require_once __DIR__ . '/../includes/password.php';
 
 $id = householdId();
