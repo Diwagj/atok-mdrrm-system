@@ -41,7 +41,7 @@
 }
 
 /* ============ 2. Base type ============ */
-html { font-size: 112.5%; scroll-padding-top: 5rem; }   /* 18px */
+html { font-size: 112.5%; scroll-padding-top: 5rem; scroll-behavior: smooth; }   /* 18px */
 html.ts-lg { font-size: 125%; }                          /* 20px */
 html.ts-xl { font-size: 140%; }                          /* 22.4px */
 
@@ -383,8 +383,9 @@ main .filter-panel:not(.row), .archive-actions, .archive-tabs { display: flex; f
 .password-toggle-button svg { display: block; }
 
 /* ============ 9. Buttons ============ */
-.btn { display: inline-flex; align-items: center; justify-content: center; gap: .5rem; min-height: 3.1rem; padding: .55rem 1.3rem; font-size: 1rem; font-weight: 800; line-height: 1.2; border-width: 2px; border-radius: var(--radius); text-decoration: none !important; }
-.btn-sm { min-height: 2.75rem; padding: .4rem .95rem; font-size: .95rem; white-space: nowrap; }
+.btn { display: inline-flex; align-items: center; justify-content: center; gap: .5rem; max-width: 100%; min-height: 3.1rem; padding: .55rem 1.3rem; font-size: 1rem; font-weight: 800; line-height: 1.25; text-align: center; white-space: normal; overflow-wrap: break-word; border-width: 2px; border-radius: var(--radius); text-decoration: none !important; }
+.btn-sm { min-height: 2.75rem; padding: .4rem .95rem; font-size: .95rem; }
+@media (min-width: 576px) { td .btn { white-space: nowrap; } }
 .btn-primary { --bs-btn-color: #fff; --bs-btn-bg: var(--pine-700); --bs-btn-border-color: var(--pine-700); --bs-btn-hover-color: #fff; --bs-btn-hover-bg: var(--pine-800); --bs-btn-hover-border-color: var(--pine-800); --bs-btn-active-color: #fff; --bs-btn-active-bg: var(--pine-900); --bs-btn-active-border-color: var(--pine-900); --bs-btn-disabled-bg: #7c9a91; --bs-btn-disabled-border-color: #7c9a91; box-shadow: 0 2px 0 var(--pine-950); }
 .btn-outline-primary, .btn-outline-secondary { --bs-btn-color: var(--pine-800); --bs-btn-border-color: var(--pine-700); --bs-btn-hover-color: #fff; --bs-btn-hover-bg: var(--pine-700); --bs-btn-hover-border-color: var(--pine-700); --bs-btn-active-color: #fff; --bs-btn-active-bg: var(--pine-800); --bs-btn-active-border-color: var(--pine-800); background: #fff; }
 .btn-danger { --bs-btn-bg: var(--red); --bs-btn-border-color: var(--red); --bs-btn-hover-bg: #8c1d13; --bs-btn-hover-border-color: #8c1d13; }
@@ -392,11 +393,12 @@ main .filter-panel:not(.row), .archive-actions, .archive-tabs { display: flex; f
 .btn-outline-light { --bs-btn-color: #fff; --bs-btn-border-color: rgba(255, 255, 255, .7); --bs-btn-hover-color: var(--pine-900); --bs-btn-hover-bg: #fff; --bs-btn-hover-border-color: #fff; }
 .btn-link { font-weight: 700; color: #0b5a8a; }
 .btn.is-saving { opacity: .75; cursor: progress; }
-main p:has(> .btn + .btn) { display: flex; flex-wrap: wrap; gap: .6rem; }
-.btn + .btn, .btn + button, button + .btn, form .btn + a.btn { margin-left: .6rem; }
+/* Two or more buttons side by side become one wrapping row with an even gap. The rule has zero specificity,
+   so anything that already sets its own layout (grids, toolbars, form actions) keeps it. No margins are used,
+   so a button can never be pushed off-centre. */
+:where(p, div, form, section, li):where(:has(> .btn + .btn, > .btn + button, > button + .btn, > button + a.btn, > a.btn + button)) { display: flex; flex-wrap: wrap; align-items: stretch; gap: .6rem; }
 .form-actions, .team-member-list, .inline-form { margin-top: .25rem; }
-.form-actions { display: flex; flex-wrap: wrap; gap: .6rem; }
-.form-actions .btn + .btn { margin-left: 0; }
+.form-actions { display: flex; flex-wrap: wrap; align-items: stretch; gap: .6rem; }
 .team-member-list { display: grid; gap: .6rem; margin: 0 0 1rem; padding: 0; list-style: none; }
 .team-member-list > li { display: flex; align-items: center; justify-content: space-between; gap: 1rem; max-width: none; padding: .8rem 1rem; background: var(--sand-50); border: 1px solid var(--line); border-radius: var(--radius); }
 .team-member-info { display: grid; gap: .1rem; min-width: 0; }
@@ -551,7 +553,10 @@ main p:has(> .btn + .btn) { display: flex; flex-wrap: wrap; gap: .6rem; }
 .incident-location-row { display: flex; flex-wrap: wrap; gap: 1.25rem; align-items: stretch; }
 .incident-location-details { flex: 1 1 260px; }
 .incident-location-map { display: flex; flex: 1.6 1 340px; flex-direction: column; }
-.picker-location-actions { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: .5rem; }
+.picker-toolbar, .picker-location-actions { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(100%, 13rem), 1fr)); align-items: stretch; gap: .6rem; max-width: 60rem; }
+.picker-toolbar .btn, .picker-location-actions .btn { width: 100%; }
+.location-picker legend { float: none; width: auto; padding: 0; margin: 0 0 .75rem; font-size: 1.25rem; font-weight: 800; line-height: 1.25; color: var(--pine-900); }
+.location-picker .row > div > .btn { width: 100%; }
 .incident-report-form .location-picker .row > div, .household-form .location-picker .row > div { width: 100%; min-width: 0; }
 
 /* ============ 15. Dialog, notifications, toasts, motion, print ============ */
@@ -596,6 +601,26 @@ html.modal-open { overflow: hidden; }
 .toast button { font-size: 1.4rem; line-height: 1; color: #fff; background: transparent; border: 0; cursor: pointer; }
 @keyframes toast-in { from { opacity: 0; transform: translateY(.5rem); } to { opacity: 1; transform: none; } }
 
+/* Tables that do not fit their box (any screen size, any text size) turn each row into a labelled card, so no
+   button or value is hidden off to the side. nav.js adds .is-stacked and copies each column heading onto its cells. */
+.table-responsive.is-stacked { overflow: visible; background: transparent; border: 0; box-shadow: none; }
+.is-stacked .table, .is-stacked .table tbody, .is-stacked .table tr, .is-stacked .table td { display: block; width: 100%; min-width: 0; }
+.is-stacked .table thead { position: absolute; width: 1px; height: 1px; overflow: hidden; clip: rect(0 0 0 0); white-space: nowrap; }
+.is-stacked .table tbody tr { margin-bottom: .9rem; padding: .35rem 0; background: #fff; border: 1px solid var(--line); border-radius: var(--radius-lg); box-shadow: var(--shadow); }
+.is-stacked .table tbody tr > * { border: 0; background: transparent !important; }
+.is-stacked .table td { display: grid; grid-template-columns: minmax(6rem, 36%) minmax(0, 1fr); align-items: start; gap: .25rem .75rem; padding: .5rem 1rem; text-align: left; white-space: normal; overflow-wrap: anywhere; }
+.is-stacked .table td::before { content: attr(data-label); font-weight: 800; color: var(--pine-900); }
+.is-stacked .table td:not([data-label]) { display: block; }
+.is-stacked .table td:not([data-label])::before { content: none; }
+.is-stacked .table td .btn, .is-stacked .team-member-list .btn { white-space: normal; }
+.is-stacked .table td > * { grid-column: 2; min-width: 0; }
+.is-stacked td .btn { width: 100%; }
+.is-stacked td form, .is-stacked .account-buttons, .is-stacked .account-actions { display: grid; grid-template-columns: minmax(0, 1fr); grid-auto-rows: auto; gap: .45rem; justify-items: stretch; min-width: 0; width: 100%; }
+.is-stacked .account-verify { justify-content: flex-start; }
+.is-stacked .team-member-list .btn { width: auto; }
+.is-stacked .log-time, .is-stacked code { white-space: normal; overflow-wrap: anywhere; }
+.is-stacked .record-list-table td:nth-child(n + 2) { min-width: 0; }
+
 /* Phones: stack the grids and make the main buttons full width */
 @media (max-width: 991.98px) {
     .dashboard-grid, .household-form, .incident-report-form, .household-profile-grid, .household-member-form, .summary-filter-grid { grid-template-columns: 1fr; }
@@ -607,12 +632,14 @@ html.modal-open { overflow: hidden; }
     .household-member-list > li { align-items: flex-start; flex-direction: column; }
 }
 @media (max-width: 575.98px) {
-    .btn { width: 100%; }
-    .btn + .btn, .btn + button, button + .btn, form .btn + a.btn { margin-left: 0; margin-top: .6rem; }
-    .form-actions { flex-direction: column; gap: .6rem; }
-    .form-actions .btn { margin: 0; }
+    .btn, .btn-sm { width: 100%; min-height: 3rem; padding: .5rem 1rem; font-size: 1rem; line-height: 1.25; }
+    /* A group made only of buttons becomes one column of equal-size buttons, even when one label wraps to two lines. */
+    :where(p, div, form, section, li):where(:has(> .btn + .btn, > .btn + button, > button + .btn)):where(:not(:has(> :not(.btn, button, input[type="hidden"])))) { display: grid; grid-template-columns: minmax(0, 1fr); grid-auto-rows: 1fr; gap: .6rem; }
+    .picker-toolbar, .form-actions { grid-template-columns: minmax(0, 1fr); grid-auto-rows: 1fr; }
+    .form-actions { display: grid; gap: .6rem; }
     .team-member-list > li { flex-direction: column; align-items: flex-start; }
-    td .btn, .household-member-actions .btn, .modal-sheet__close, .toast button, .account-actions .btn { width: auto; }
+    td .btn, .household-member-actions .btn, .modal-sheet__close, .toast button, .account-actions .btn, .team-member-list .btn, .nav-logout .btn, .notif-bell { width: auto; }
+    td .btn, .team-member-list .btn { min-height: 2.75rem; }
     .household-page-actions, .household-form-actions, .incident-form-actions { display: grid; }
     .quick-actions { grid-template-columns: 1fr; }
     .household-filter-controls { grid-template-columns: 1fr; }
@@ -628,7 +655,21 @@ html.modal-open { overflow: hidden; }
     .dashboard-metrics, .summary-metrics { grid-template-columns: 1fr; }
 }
 
+/* Gentle section snapping. nav.js adds html.snap-on only when it is safe: the contact section must fit on screen,
+   the page must be long enough to scroll, and the person must not have asked for reduced motion.
+   "proximity" means the page only settles on a section when you stop close to it, so long sections
+   are never cut off and nothing traps the scroll. */
+html.snap-on { scroll-snap-type: y proximity; }
+/* Only the Contact section is a snap point. The long section above it scrolls freely, so nothing in it is skipped or cut off. */
+html.snap-on .site-footer { scroll-snap-align: end; }
+.topbar-link { display: inline-flex; align-items: center; min-height: 3rem; padding: 0 .5rem; font-weight: 800; color: #fff; text-decoration: underline; text-underline-offset: .2em; }
+.topbar-link:hover { color: var(--amber); }
+.site-footer:focus { outline: 0; }
+@media (max-width: 575.98px) { .topbar-link { display: none; } }
+
 @media (prefers-reduced-motion: reduce) {
+    html { scroll-behavior: auto; }
+    html.snap-on { scroll-snap-type: none; }
     * { transition: none !important; animation: none !important; }
 }
 

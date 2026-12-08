@@ -2,7 +2,7 @@
             </main>
 <?php $inModal = ($_GET['modal'] ?? '') === '1'; ?>
 <?php if (!$inModal): ?>
-            <footer class="site-footer">
+            <footer class="site-footer" id="contact" tabindex="-1">
                 <p class="footer-kicker">Municipality of Atok · Benguet</p>
                 <p class="footer-office">Atok Municipal Disaster Risk Reduction and Management Office</p>
                 <ul class="footer-contact-row" aria-label="Contact the office">

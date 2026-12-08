@@ -111,7 +111,87 @@
         });
     }
 
+    /* ---------- Tables: give every cell its column heading, for the card layout on small screens ---------- */
+
+    function labelTables(root) {
+        (root || document).querySelectorAll('table.table').forEach(function (table) {
+            var heads = Array.prototype.slice.call(table.querySelectorAll('thead th')).map(function (th) { return th.textContent.trim(); });
+            if (!heads.length || table.querySelector('[colspan], [rowspan]')) { return; }
+            table.querySelectorAll('tbody tr').forEach(function (row) {
+                Array.prototype.forEach.call(row.children, function (cell, index) {
+                    if (cell.tagName === 'TD' && heads[index] && !cell.hasAttribute('data-label')) { cell.setAttribute('data-label', heads[index]); }
+                });
+            });
+        });
+    }
+
+    // A table that is wider than its box becomes a list of cards. Measured from the normal table each time,
+    // so it switches back by itself when the window or the text size gives it enough room.
+    function fitTables() {
+        document.querySelectorAll('.table-responsive').forEach(function (box) {
+            var table = box.querySelector('table.table');
+            if (!table) { return; }
+            box.classList.remove('is-stacked');
+            if (table.scrollWidth > box.clientWidth + 1) { box.classList.add('is-stacked'); }
+        });
+    }
+
+    function initTables() {
+        var pending = false;
+        function refresh() {
+            labelTables(document);
+            fitTables();
+        }
+        function schedule() {
+            if (pending) { return; }
+            pending = true;
+            window.requestAnimationFrame(function () { pending = false; refresh(); });
+        }
+        refresh();
+        window.atokLabelTables = refresh;
+        window.addEventListener('resize', schedule);
+        window.addEventListener('load', schedule);
+        // Live search and other updates replace table rows, so check new ones as they arrive.
+        if (window.MutationObserver) {
+            var observer = new MutationObserver(function (records) {
+                var tableChanged = records.some(function (r) { return r.target.nodeType === 1 && !r.target.classList.contains('table-responsive') ? !!r.target.closest('.table-responsive, [data-live-results]') || r.target.matches('[data-live-results]') : false; });
+                if (tableChanged) { schedule(); }
+            });
+            observer.observe(document.body, { childList: true, subtree: true });
+        }
+        // Text size changes alter the room available.
+        if (window.MutationObserver) { new MutationObserver(schedule).observe(document.documentElement, { attributes: true, attributeFilter: ['class'] }); }
+    }
+
+    /* ---------- Gentle section snapping ---------- */
+
+    function initSnap() {
+        var footer = document.querySelector('.site-footer');
+        if (!footer || document.body.hasAttribute('data-no-snap')) { return; }
+        var root = document.documentElement;
+        var reduce = window.matchMedia ? window.matchMedia('(prefers-reduced-motion: reduce)') : null;
+
+        // Snapping is allowed only when it can never hide anything.
+        function evaluate() {
+            var bar = document.querySelector('.topbar');
+            var visible = window.innerHeight - (bar ? bar.offsetHeight : 0);
+            var contactFits = footer.offsetHeight <= visible - 24;
+            var longEnough = root.scrollHeight > window.innerHeight * 1.3;
+            var allowed = !(reduce && reduce.matches) && contactFits && longEnough;
+            root.classList.toggle('snap-on', allowed);
+        }
+
+        evaluate();
+        window.addEventListener('resize', evaluate);
+        window.addEventListener('load', evaluate);
+        if (window.ResizeObserver) { new ResizeObserver(evaluate).observe(document.body); }
+        if (window.MutationObserver) { new MutationObserver(evaluate).observe(root, { attributes: true, attributeFilter: ['class'] }); }
+        if (reduce && reduce.addEventListener) { reduce.addEventListener('change', evaluate); }
+    }
+
     initSidebar();
+    initTables();
+    initSnap();
     initTextSize();
     initOffline();
     initSaving();

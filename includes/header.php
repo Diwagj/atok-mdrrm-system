@@ -114,7 +114,7 @@ $textSizeButtons = static function (): void {
                     </a>
                 <?php endif; ?>
                 <div class="topbar__tools">
-                    <?php if ($user): ?><div class="show-lg"><?php $textSizeButtons(); ?></div><?php else: ?><?php $textSizeButtons(); ?><?php endif; ?>
+                    <?php if ($user): ?><div class="show-lg"><?php $textSizeButtons(); ?></div><?php else: ?><a class="topbar-link" href="#contact">Contact</a><?php $textSizeButtons(); ?><?php endif; ?>
                     <?php if ($user && !$user['must_change']): ?>
                         <div class="notif" data-notif data-endpoint="<?= $base ?>/notifications.php" data-user="<?= (int) $user['id'] ?>" data-token="<?= h($_SESSION['token']) ?>">
                             <button type="button" class="notif-bell" aria-haspopup="true" aria-expanded="false" aria-label="Notifications">
