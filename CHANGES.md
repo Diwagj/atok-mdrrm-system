@@ -1,3 +1,27 @@
+# Update 5: button alignment, mobile sizing, scroll snapping
+
+No database changes. Copy these files over the previous update:
+`assets/css/app.css`, `assets/js/nav.js`, `includes/header.php`, `includes/footer.php`, `map/picker.php`
+
+## Button fixes
+- **Cause of the off-centre button.** A spacing rule from the last update (`.btn + .btn { margin-left }`) also hit buttons inside grids, so the second button of a pair was pushed sideways (and, on phones, downward). It is removed. Side-by-side buttons now sit in a wrapping row with an even gap and no margins, so they cannot be pushed off-centre.
+- **Map picker (the screenshots).** The three map buttons (Use my current location, Show all Atok, Clear pin) are now one evenly spaced row of equal-size buttons above the address field and the map, so the two columns line up. "Location" is a bold heading like the others.
+- **Text wraps inside the button.** Small buttons no longer refuse to wrap, and words are only broken as a last resort.
+- **Uniform on phones.** Every button is full width with the same height, text size and padding. Buttons stacked in one group are exactly the same size, even when one label wraps to two lines.
+- **Tables.** A table that does not fit its box (any screen, any text size) turns each row into a labelled card, so Edit, Deactivate and similar buttons are never hidden off the right edge.
+
+## Scroll snapping
+- The Contact section (footer) is the snap point. Scrolling is smooth, and stopping near the Contact section glides the rest of the way. On public pages a "Contact" link in the top bar jumps there.
+- The long section above is not a snap point, so no content is skipped or cut off.
+- Snapping turns on only when the Contact section fits on screen and the page is long enough to scroll. It stays off for short pages, short landscape screens, extra-large text that makes the section too tall, and for anyone whose device is set to reduced motion. It re-checks when the window or text size changes.
+- To exclude a page, add `data-no-snap` to its `<body>`.
+
+## Tested
+- Button audit: every button on 22 pages (and 7 sample-data pages) at desktop, tablet, phone, small phone and phone with extra-large text. It checks text overflow, buttons outside their container or the screen, rows that are not level or not equal height, stacked buttons with different widths or heights, words split mid-word, and sideways scrolling. The audit reproduced the original bug when the old rule was put back, and now finds nothing.
+- Snapping: real browser, 42 page/size combinations. Never on when it would clip.
+- Everything from earlier updates still passes (82 permission checks, notification and role tests, live search, pop-up forms, phone menu).
+- Not tested: the evacuation add form, relief distribution, archived records and staff dashboard against a real database (they need MySQL); they were checked through sample-data previews instead.
+
 # Atok MDRRM System, update 4: roles, notifications, team members, UI fixes
 
 ## Install, in this order
